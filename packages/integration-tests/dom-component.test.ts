@@ -161,6 +161,23 @@ describe('a DOM component in the app', () => {
     );
   });
 
+  it("logs the page's console output on the app's console, after the page's name", async () => {
+    const logged: unknown[][] = [];
+    const warn = console.warn;
+    console.warn = (...args: unknown[]) => logged.push(args);
+    try {
+      await post({ type: 'console', level: 'warn', args: ['measured', '{"height":28}'] });
+      // A level the app's console has no method for is dropped.
+      await post({ type: 'console', level: 'constructor', args: ['x'] });
+    } finally {
+      console.warn = warn;
+    }
+    assert.equal(logged.length, 1);
+    assert.match(String(logged[0]![0]), /note\.ts/);
+    assert.deepEqual(logged[0]!.slice(1), ['measured', '{"height":28}']);
+    assert.deepEqual(errors, []);
+  });
+
   it("hands the page's errors to the app's ErrorHandler", async () => {
     await post({ type: 'error', message: 'the note failed' });
     assert.match(String(errors[0]), /note\.ts.*the note failed/);

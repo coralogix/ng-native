@@ -89,6 +89,11 @@ warning. The component
 mounts into a root of its own, the page's body has no margin, and its background is transparent, so
 whatever is behind the web view shows through anything the component does not paint.
 
+Angular's default emulated encapsulation scopes `styles` to the elements the component's own
+template creates, so DOM a library builds inside it (CodeMirror's `.cm-editor`, a chart's SVG) is
+not reached. Set `encapsulation: ViewEncapsulation.None` with a `styleUrl` for page-level CSS and
+`@font-face`, or use the library's own theming API.
+
 ## Using one
 
 Import the file from native code and hand it to `<dom-component [src]>`:
@@ -189,6 +194,10 @@ An error in the DOM component reaches the app's `ErrorHandler`, prefixed with th
 from, so in development it shows in the terminal and on the red screen like any other. That covers
 errors from the component once Angular is running, and anything thrown before that: an import that
 fails, or a module that throws as it loads.
+
+Its `console.log`, `info`, `warn`, `error` and `debug` calls are logged on the app's console too in
+a development build, after the file's name, with each argument as text, so they show in Metro's
+terminal.
 
 For anything else, the page is a real web page. In a development build the web view is
 inspectable: open Safari, then **Develop**, then the simulator or device, and pick the page to get
