@@ -774,7 +774,11 @@ static BOOL focusFromKeyboard() {
   layer.cornerCurve = box.continuousCorners ? kCACornerCurveContinuous : kCACornerCurveCircular;
   layer.borderWidth = box.borderWidth;
   layer.borderColor = box.borderColor ? cgColor(*box.borderColor) : nil;
-  layer.masksToBounds = viewProps->yogaStyle.overflow() != facebook::yoga::Overflow::Visible;
+  // Both: since the macOS 14 SDK a view does not clip its drawing (an AppKit subview's drawRect:
+  // included) to its bounds unless clipsToBounds says so, whatever its layer masks.
+  bool clips = viewProps->yogaStyle.overflow() != facebook::yoga::Overflow::Visible;
+  self.clipsToBounds = clips;
+  layer.masksToBounds = clips;
   layer.mask = box.clip ? shapeLayer(*box.clip, NO, self.bounds) : nil;
   [self applyShadows:box.shadows];
   [self applyEffects:*viewProps];
