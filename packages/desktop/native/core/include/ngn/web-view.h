@@ -73,6 +73,10 @@ struct WebViewConfig {
   // Whether a navigation waits for the app's answer (shouldStartLoadWithRequest), as
   // react-native-webview's does. Expo's DOM web view (dom-web-view.h) lets each one go ahead.
   bool asksApp{true};
+  // Whether the page keeps running (animation frames, timers at full rate) while its window is
+  // covered or the app is in the background, as native views keep drawing. Expo's DOM web view
+  // does: it is part of the app's own UI, and a screen share captures a covered window.
+  bool runsWhenCovered{false};
   bool operator==(const WebViewConfig &) const = default;
 };
 

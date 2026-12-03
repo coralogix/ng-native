@@ -43,12 +43,14 @@
   if (!config) {
     return;
   }
-  [_controller apply:*config];
+  // In the view tree before the first page starts, so the page sees its size and window.
+  [_controller prepare:*config];
   if (_controller.webView.superview != self) {
     _controller.webView.frame = self.bounds;
     _controller.webView.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
     [self addSubview:_controller.webView positioned:NSWindowBelow relativeTo:nil];
   }
+  [_controller apply:*config];
 }
 
 - (void)handleCommand:(const std::string &)name args:(const folly::dynamic &)args {
