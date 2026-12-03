@@ -74,6 +74,7 @@
     "./updates": "./src/updates.ts",
     "./video": "./src/video.ts",
     "./watch": "./src/watch.ts",
+    "./web-view": "./src/web-view.ts",
     "./widget": "./src/widget.ts",
     "./app.plugin.cjs": "./app.plugin.cjs",
     "./package.json": "./package.json"
@@ -302,6 +303,10 @@
       "./watch": {
         "types": "./dist/watch.d.ts",
         "default": "./dist/watch.js"
+      },
+      "./web-view": {
+        "types": "./dist/web-view.d.ts",
+        "default": "./dist/web-view.js"
       },
       "./widget": {
         "types": "./dist/widget.d.ts",

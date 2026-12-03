@@ -225,7 +225,11 @@ and not of the library's React component: `newSource` for `source`, and `loading
 page's `url`, `title`, `loading`, `canGoBack` and `canGoForward`. `goBack`, `goForward`, `reload`
 and `stopLoading` are commands, sent with the engine's `dispatchCommand`. On iOS and the desktop a
 navigation waits until the app answers its `shouldStartLoadWithRequest` event through
-`RNCWebViewModule.shouldStartLoadWithLockIdentifier`. The desktop host draws it on macOS over
+`RNCWebViewModule.shouldStartLoadWithLockIdentifier`, so a bare `<web-view>` never loads its page.
+Import `WebView` from `@ng-native/expo` into the component's `imports` instead: it registers the
+element, and lets each navigation go ahead unless the template binds
+`(shouldStartLoadWithRequest)`, whose handler then answers with `allowNavigation($event, true)` or
+`allowNavigation($event, false)`. The desktop host draws it on macOS over
 WKWebView and on Linux over WebKitGTK, when the app has the library installed: see
 [Libraries compiled in](/packages/desktop/views#libraries-compiled-in).
 
