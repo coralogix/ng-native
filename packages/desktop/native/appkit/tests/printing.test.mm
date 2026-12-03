@@ -19,6 +19,18 @@
 // A content view as the host's surface view is: flipped, y down.
 @interface NGNPrintTestFlippedView : NSView
 @end
+// An app's view that clears its rect before drawing, as SwiftTerm's terminal does, and draws a
+// blue square in its bottom left corner: on screen the clear reaches only its own layer.
+@interface PrintTestClearingView : NSView
+@end
+@implementation PrintTestClearingView
+- (void)drawRect:(NSRect)dirtyRect {
+  CGContextClearRect(NSGraphicsContext.currentContext.CGContext, dirtyRect);
+  [NSColor.blueColor setFill];
+  NSRectFill(NSMakeRect(0, 0, 20, 20));
+}
+@end
+
 @implementation NGNPrintTestFlippedView
 - (BOOL)isFlipped {
   return YES;
@@ -189,6 +201,39 @@ TEST_CASE("a window prints as what its content view draws, on one page of its si
   NSPrintOperation *operation = ngn::appkit::printOperation(pdf, true);
   CHECK(operation.showsPrintPanel);
   CHECK(operation.printInfo.orientation == NSPaperOrientationLandscape);
+  [window close];
+}
+
+TEST_CASE("an app's view that clears what it draws on leaves the views under it in the drawing") {
+  [NSApplication sharedApplication];
+  NSWindow *window = [[NSWindow alloc] initWithContentRect:NSMakeRect(0, 0, 300, 200)
+                                                 styleMask:NSWindowStyleMaskTitled
+                                                   backing:NSBackingStoreBuffered
+                                                     defer:NO];
+  window.releasedWhenClosed = NO;
+  NSView *content = window.contentView;
+  content.wantsLayer = YES;
+  NSView *box = [[NSView alloc] initWithFrame:NSMakeRect(0, 0, 300, 200)];
+  box.wantsLayer = YES;
+  box.layer.backgroundColor = NSColor.redColor.CGColor;
+  [content addSubview:box];
+  // In the right half; its square is in the bottom left corner of that half.
+  NSView *clearing = [[PrintTestClearingView alloc] initWithFrame:NSMakeRect(150, 0, 150, 200)];
+  [box addSubview:clearing];
+
+  PDFDocument *pdf = captured(content);
+  REQUIRE((pdf != nil));
+  // The box's red shows through the cleared view, as on screen.
+  NSColor *under = colorAt(pdf, 0.75, 0.5);
+  CHECK(under.redComponent > 0.9);
+  CHECK(under.alphaComponent > 0.9);
+  NSColor *square = colorAt(pdf, 0.52, 0.05);
+  CHECK(square.blueComponent > 0.9);
+  CHECK(square.redComponent < 0.2);
+  // And the view is shown again afterwards.
+  CHECK_FALSE(clearing.isHidden);
+  CHECK((clearing.superview == box));
+  CHECK(box.subviews.count == 1);
   [window close];
 }
 

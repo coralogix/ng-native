@@ -285,6 +285,23 @@ void collectWebViews(NSView *view, NSMutableArray<WKWebView *> *found) {
   }
 }
 
+// The views an app or a library brought (a terminal, a custom control) showing in `view`'s tree:
+// the topmost of each, by its class being the app's own and not the host's (NGN, or NGNSwift.).
+// One drawn into the shared bitmap of the window's drawing can clear what is under it, as a view
+// that clears its rect before it draws does (SwiftTerm), where on screen it clears only its layer.
+void collectAppViews(NSView *view, NSMutableArray<NSView *> *found) {
+  if (view.isHidden || view.alphaValue <= 0 || [view isKindOfClass:WKWebView.class]) {
+    return;
+  }
+  if ([NSBundle bundleForClass:view.class] == NSBundle.mainBundle && ![NSStringFromClass(view.class) hasPrefix:@"NGN"]) {
+    [found addObject:view];
+    return;
+  }
+  for (NSView *child in view.subviews) {
+    collectAppViews(child, found);
+  }
+}
+
 // Whether `view` still shows within `content`: neither it nor a view between them is hidden or
 // transparent, as when the web views were collected.
 bool showing(NSView *view, NSView *content) {
@@ -312,6 +329,7 @@ PDFDocument *pageOf(NSBitmapImageRep *drawn, NSSize size) {
 // The content drawn as the screen draws it, layers and all, at the window's scale, with each web
 // view's snapshot shown in its place for the drawing: an image view just above the web view, so
 // the views that cover the web view cover its snapshot too, and everything is drawn in one layout.
+// Each app view (collectAppViews) is stood in for the same way, by a drawing of it on its own.
 NSBitmapImageRep *drawnRep(NSView *content, NSRect bounds, NSArray<WKWebView *> *webViews, NSArray *snapshots) {
   if (NSWidth(bounds) < 1 || NSHeight(bounds) < 1) {
     return nil;
@@ -329,12 +347,32 @@ NSBitmapImageRep *drawnRep(NSView *content, NSRect bounds, NSArray<WKWebView *> 
     [web.superview addSubview:image positioned:NSWindowAbove relativeTo:web];
     [stand addObject:image];
   }
+  NSMutableArray<NSView *> *appViews = [NSMutableArray array];
+  collectAppViews(content, appViews);
+  for (NSView *view in appViews) {
+    NSBitmapImageRep *alone = NSIsEmptyRect(view.bounds) ? nil : [view bitmapImageRepForCachingDisplayInRect:view.bounds];
+    if (alone == nil || view.superview == nil) {
+      continue;
+    }
+    [view cacheDisplayInRect:view.bounds toBitmapImageRep:alone];
+    NSImage *picture = [[NSImage alloc] initWithSize:view.bounds.size];
+    [picture addRepresentation:alone];
+    NSImageView *image = [NSImageView imageViewWithImage:picture];
+    image.imageScaling = NSImageScaleAxesIndependently;
+    image.frame = view.frame;
+    [view.superview addSubview:image positioned:NSWindowAbove relativeTo:view];
+    [stand addObject:image];
+    view.hidden = YES;
+  }
   NSBitmapImageRep *drawn = [content bitmapImageRepForCachingDisplayInRect:bounds];
   if (drawn != nil) {
     [content cacheDisplayInRect:bounds toBitmapImageRep:drawn];
   }
   for (NSView *image in stand) {
     [image removeFromSuperview];
+  }
+  for (NSView *view in appViews) {
+    view.hidden = NO;
   }
   return drawn;
 }
