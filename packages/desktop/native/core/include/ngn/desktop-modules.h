@@ -42,6 +42,7 @@
 #include "ngn/text-recognition.h"
 #include "ngn/tracking.h"
 #include "ngn/tray-and-dock.h"
+#include "ngn/global-shortcuts.h"
 #include "ngn/undo.h"
 #include "ngn/updates.h"
 #include "ngn/video.h"
@@ -76,6 +77,8 @@ struct DesktopModuleSources {
   // Null leaves NgNativeTray or NgNativeDock out, so the app's Tray or Dock reads as absent.
   std::shared_ptr<TrayHost> tray;
   std::shared_ptr<DockHost> dock;
+  // Null leaves NgNativeGlobalShortcuts out, so the app's GlobalShortcuts reads as absent.
+  std::shared_ptr<GlobalShortcutHost> globalShortcuts;
 
   ProcessesSetup processes;
   std::shared_ptr<ShellOpener> shell;

@@ -94,3 +94,9 @@ only when a StatusNotifierWatcher runs as the app starts, which stock GNOME and 
 extension have none of: then `Tray.available()` is `false`. Linux has no Dock, so `Dock.available()`
 is `false`. The badge count goes out as the Unity launcher entry's count for the app's desktop
 entry, which KDE Plasma and Ubuntu's dock show and stock GNOME does not.
+
+## Global shortcuts
+
+Each of [`GlobalShortcuts`](/packages/device/global-shortcuts)' shortcuts is a Carbon hot key
+(`NgNativeGlobalShortcuts`), registered on the main thread. Its key is the key in that place on a US
+keyboard. Linux has none.

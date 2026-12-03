@@ -123,6 +123,7 @@ add_library(ngn_core STATIC
     core/src/text-input.cpp
     core/src/text-layout-manager.cpp
     core/src/tray-and-dock.cpp
+    core/src/global-shortcuts.cpp
     core/src/undo-stacks.cpp
     core/src/safe-areas.cpp
     core/src/scrollers.cpp
@@ -232,6 +233,7 @@ if(NGN_TESTS)
         appkit/app-info.mm appkit/tests/app-info.test.mm
         appkit/network-state.mm appkit/tests/network-state.test.mm
         appkit/battery.mm appkit/tests/battery.test.mm
+        appkit/global-shortcuts.mm appkit/tests/global-shortcuts.test.mm
         appkit/fonts.mm appkit/monospaced-font.mm appkit/text-layout.mm appkit/tests/fonts.test.mm appkit/tests/text-layout.test.mm
         appkit/text-recognition.mm appkit/tests/text-recognition.test.mm
         appkit/calendar.mm appkit/tests/calendar.test.mm
@@ -278,7 +280,7 @@ if(NGN_TESTS)
         appkit/test-launch.mm appkit/desktop-expo.mm appkit/tests/test-launch.test.mm appkit/tests/locales.test.mm
         appkit/tests/desktop-expo.test.mm)
     target_compile_options(ngn_core_tests PRIVATE $<$<COMPILE_LANGUAGE:OBJCXX>:-fobjc-arc>)
-    target_link_libraries(ngn_core_tests PRIVATE "-framework Foundation" "-framework Security" "-framework IOKit" "-framework SystemConfiguration" "-framework Network" "-framework AppKit" "-framework CoreText" "-framework ImageIO" "-framework Vision" "-framework UniformTypeIdentifiers" "-framework EventKit" "-framework AVFoundation" "-framework CoreMedia" "-framework Photos" "-framework PhotosUI" "-framework AppTrackingTransparency" "-framework AdSupport" "-framework CoreLocation" "-framework MapKit" "-framework WebKit" "-framework PDFKit" "-framework CoreImage" "-framework AuthenticationServices" "-framework AVKit" "-framework UserNotifications")
+    target_link_libraries(ngn_core_tests PRIVATE "-framework Foundation" "-framework Security" "-framework IOKit" "-framework SystemConfiguration" "-framework Network" "-framework AppKit" "-framework CoreText" "-framework ImageIO" "-framework Vision" "-framework UniformTypeIdentifiers" "-framework EventKit" "-framework AVFoundation" "-framework CoreMedia" "-framework Photos" "-framework PhotosUI" "-framework AppTrackingTransparency" "-framework AdSupport" "-framework CoreLocation" "-framework MapKit" "-framework WebKit" "-framework PDFKit" "-framework CoreImage" "-framework AuthenticationServices" "-framework AVKit" "-framework UserNotifications" "-framework Carbon")
   endif()
   enable_testing()
   if(NGN_HERMES_TEST_RPATH)
