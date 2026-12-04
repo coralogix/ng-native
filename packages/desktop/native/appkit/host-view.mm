@@ -709,10 +709,19 @@ static BOOL focusFromKeyboard() {
 }
 
 - (void)updateLayout:(const LayoutMetrics &)metrics {
+  // A view that only moved keeps its visuals and its drawing: they are in its own coordinates. A
+  // list that loses a row moves every row below it, and redrawing each of them was most of the
+  // cost of the removal.
+  LayoutMetrics moved = _layout;
+  moved.frame.origin = metrics.frame.origin;
+  BOOL onlyMoved = moved == metrics;
   _layout = metrics;
   const auto &f = metrics.frame;
   self.frame = NSMakeRect(f.origin.x + _swipeOffset, f.origin.y, f.size.width, f.size.height);
   [self updateHidden];
+  if (onlyMoved) {
+    return;
+  }
   [self applyVisuals];
   [self setNeedsDisplay:YES];
 }
@@ -852,6 +861,20 @@ static BOOL focusFromKeyboard() {
     [self.layer addSublayer:layer];
     [_shadowLayers addObject:layer];
   }
+}
+
+// A plain View whose box the layer draws on its own (its background, corners and border) draws
+// nothing in drawRect:, so it asks for no backing store: AppKit then calls updateLayer instead,
+// and the view's layer holds no bitmap to allocate, fill and composite. A subclass, which may draw,
+// a paragraph, and a box drawRect: draws (ngn/view-box.h) keep drawRect:. AppKit asks at each
+// display, so a box that comes to need drawing gets it.
+- (BOOL)wantsUpdateLayer {
+  return self.class == NGNView.class && !_boxDrawn && ![_componentName isEqualToString:@"Paragraph"];
+}
+
+- (void)updateLayer {
+  // What drawRect: drew while the box needed it.
+  self.layer.contents = nil;
 }
 
 - (void)drawRect:(NSRect)dirtyRect {
