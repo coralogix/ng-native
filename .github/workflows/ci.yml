@@ -202,6 +202,33 @@ jobs:
           if-no-files-found: error
           retention-days: 1
 
+  # The `css-*` tests once more with every engine checking that no box is laid out by something no
+  # declaration asked for (`layout-asks-check.mjs`): the package's `test` script ends with this run,
+  # and the coverage shards, which call `node --test` through scripts/coverage.mjs, never make it.
+  # About 40 seconds of tests on a laptop, so a job beside the shards, which take minutes: it adds
+  # no wall time, and costs no shard its balance. Both Nodes, as the shards run.
+  layout-asks:
+    name: layout-asks (node ${{ matrix.node }})
+    needs: changes
+    if: >-
+      !cancelled() && github.event.pull_request.draft != true &&
+      needs.changes.outputs.coverage != 'false'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        node: ['24', '22.18']
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: ./.github/actions/setup
+        with:
+          node-version: ${{ matrix.node }}
+
+      - name: Check that every layout is asked for
+        run: pnpm --filter @ng-native/integration-tests run test:layout-asks
+
   # The floor, on what the shards measured together. It runs when a shard failed too, and fails
   # then on the report that shard never uploaded: skipped, it would read as a check that passed.
   coverage:
