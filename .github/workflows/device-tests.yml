@@ -212,7 +212,9 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
 
-      # The emulator is up while the script runs, and the tests find it running.
+      # The emulator is up while the script runs, and the tests find it running. It is gone once the
+      # step ends, so a failed run keeps its logcat here: the app and React Native log there, as they
+      # log to os_log on iOS. Each script line runs in a shell of its own, hence one line.
       - name: Run the device tests on an emulator
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         with:
@@ -222,7 +224,7 @@ jobs:
           disable-animations: true
           emulator-boot-timeout: 180
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -no-snapshot
-          script: cd examples/canary && npx vitest run --project android
+          script: cd examples/canary && npx vitest run --project android || { mkdir -p "$RUNNER_TEMP/emulator-logs" && adb logcat -d -v threadtime > "$RUNNER_TEMP/emulator-logs/logcat.txt" 2>&1; exit 1; }
 
       # Keep a completed build even if the tests failed after installing it.
       - if: ${{ !cancelled() && steps.build.outcome == 'success' && steps.cached.outputs.cache-hit != 'true' }}
@@ -240,6 +242,14 @@ jobs:
           path: ${{ steps.build.outputs.directory }}/*.apk
           key: device-test-build-${{ runner.arch }}-${{ steps.build.outputs.fingerprint }}
 
+      - name: Upload the emulator's logs
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: emulator-logs-android
+          path: ${{ runner.temp }}/emulator-logs
+          if-no-files-found: ignore
+
       - name: Upload the screenshots that did not match
         if: failure()
         uses: actions/upload-artifact@v7
@@ -247,3 +257,24 @@ jobs:
           name: screenshots-android
           path: examples/canary/src/device-tests/**/__screenshots__
           if-no-files-found: ignore
+
+  # The one check to require on `main` for this workflow. Path filters skip jobs here, and GitHub keeps a
+  # skipped required check pending, so no job is required itself: this one needs them all, always
+  # runs, and passes only when each ended `success` or `skipped`. `failure`, `cancelled` and anything
+  # unexpected fail it. A matrix job reports one result. A job added here goes in `needs`
+  # (`ci-gate.test.ts` fails otherwise).
+  device-tests-ok:
+    name: device-tests-ok
+    needs:
+      - changes
+      - ios
+      - android
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: |
+          echo "$NEEDS" | jq -r 'to_entries[] | "\(.key): \(.value.result)"'
+          echo "$NEEDS" | jq -e 'all(.[]; .result == "success" or .result == "skipped")' > /dev/null

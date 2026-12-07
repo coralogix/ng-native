@@ -8,7 +8,7 @@
 
 ## Checklist
 
-- [ ] Tests added or updated
+- [ ] Tests added or updated, and each fails with the change it covers reverted ([AGENTS.md](../AGENTS.md))
 - [ ] Docs updated (`apps/documentation`, package README, or both), following [docs/README.md](../docs/README.md)
 - [ ] A version plan in `.nx/version-plans/`, if someone using the packages would notice the change
 - [ ] `pnpm lint typecheck test` is green locally
