@@ -28,9 +28,10 @@
  * longer than `trimBudgetMs`: a collection costs what is still live, and an app holding a lot of
  * data should not have its JavaScript wait that long, again and again, for memory it may grow back
  * into. The trim stays out of the app's way: it follows only the idle collection, never the one
- * `maxWaitMs` forced on a busy app; a commit that changed something stops it; and so does a turn
- * that comes more than twice `trimMs` late, because something else held the JavaScript thread. The
- * app's next idle collection starts it again.
+ * `maxWaitMs` forced on a busy app, which leaves it owed to the idle collection that comes once the
+ * app is idle again, however few nodes have been destroyed since; a commit that changed something
+ * stops it; and so does a turn that comes more than twice `trimMs` late, because something else
+ * held the JavaScript thread. The app's next idle collection starts it again.
  */
 export class IdleCollector {
   private destroyed = 0;
@@ -40,6 +41,8 @@ export class IdleCollector {
   private deadline: ReturnType<typeof setTimeout> | null = null;
   /** The next collection that trims the heap, after the idle one. */
   private trim: ReturnType<typeof setTimeout> | null = null;
+  /** The collection `maxWaitMs` forced on a busy app skipped the trim: the next idle one runs it. */
+  private trimOwed = false;
   private disposed = false;
   private readonly collect: (() => void) | undefined;
   private readonly heapSize: (() => number | undefined) | undefined;
@@ -96,13 +99,17 @@ export class IdleCollector {
    */
   committed(changed: boolean): void {
     if (changed) this.stopTrimming();
-    if (this.disposed || !this.collect || this.destroyed < this.threshold) return;
-    this.deadline ??= setTimeout(() => this.run(false), this.maxWaitMs);
+    if (this.disposed || !this.collect) return;
+    if (this.destroyed >= this.threshold) {
+      this.deadline ??= setTimeout(() => this.collectBusy(), this.maxWaitMs);
+    } else if (!this.trimOwed) {
+      return;
+    }
     if (this.timer !== null) {
       if (!changed) return;
       clearTimeout(this.timer);
     }
-    this.timer = setTimeout(() => this.run(true), this.idleMs);
+    this.timer = setTimeout(() => this.collectIdle(), this.idleMs);
   }
 
   /** The engine is going away: no collection on its behalf, from a commit after it either. */
@@ -112,15 +119,25 @@ export class IdleCollector {
     this.stopTrimming();
   }
 
-  /**
-   * Only a commit sets the timers, and one that destroyed enough changed something: no trim runs.
-   * The heap is trimmed only after the collection the app's being idle (`idle`) set off: the one
-   * `maxWaitMs` forced finds it busy, and the trim would land among its work.
-   */
-  private run(idle: boolean): void {
+  /** The collection once the app is idle, then the trim. */
+  private collectIdle(): void {
     this.stop();
     this.destroyed = 0;
-    this.collectAndTrim(idle ? this.size() : undefined, 0, 0);
+    this.trimOwed = false;
+    this.collectAndTrim(this.size(), 0, 0);
+  }
+
+  /**
+   * The collection `maxWaitMs` forced finds the app busy, and a trim would land among its work: it
+   * is owed to an idle collection, `idleMs` after this one or after the commit that next changes
+   * something.
+   */
+  private collectBusy(): void {
+    this.stop();
+    this.destroyed = 0;
+    this.collect!();
+    this.trimOwed = this.heapSize !== undefined;
+    if (this.trimOwed) this.timer = setTimeout(() => this.collectIdle(), this.idleMs);
   }
 
   /**
