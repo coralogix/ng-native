@@ -227,7 +227,10 @@ See [RELEASING.md](./docs/RELEASING.md) for how an actual release goes out.
 
 ## Pull requests
 
-- CI must be green.
+- CI must be green. Path filters skip jobs, and GitHub keeps a skipped required check pending, so
+  require the aggregate jobs, not the jobs behind them: `ci-ok`, `native-ok`, `device-tests-ok` and
+  `desktop-ok`, one per workflow (`ci-gate.test.ts` keeps each one's `needs` complete). The Web
+  Platform Tests workflow has a path filter of its own and no aggregate job.
 - Describe why the change is needed, not just what changed - the diff already says what.
 - A change someone using the packages would notice comes with a version plan in
   `.nx/version-plans/` - `npx nx release plan` writes one. The release's notes on the

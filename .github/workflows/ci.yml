@@ -295,3 +295,28 @@ jobs:
 
       - if: failure()
         run: cat verdaccio.log
+
+  # The one check to require on `main` for this workflow. Path filters skip jobs here, and GitHub keeps a
+  # skipped required check pending, so no job is required itself: this one needs them all, always
+  # runs, and passes only when each ended `success` or `skipped`. `failure`, `cancelled` and anything
+  # unexpected fail it. A matrix job reports one result. A job added here goes in `needs`
+  # (`ci-gate.test.ts` fails otherwise).
+  ci-ok:
+    name: ci-ok
+    needs:
+      - changes
+      - verify
+      - tests
+      - coverage-shard
+      - coverage
+      - docs
+      - distribution
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: |
+          echo "$NEEDS" | jq -r 'to_entries[] | "\(.key): \(.value.result)"'
+          echo "$NEEDS" | jq -e 'all(.[]; .result == "success" or .result == "skipped")' > /dev/null
