@@ -7319,6 +7319,8 @@ const ALIKE_MISSES = 16;
 /** An element made in the commit running, which a sibling alike it may be a copy of. */
 interface AlikeModel {
   readonly node: EngineNode;
+  /** The share of matches it was styled in: see `StyleResolver.alikeStill`. */
+  readonly share: object | null;
   /** Whether it can be copied from, once that has been asked: see `Engine.plainlyMade`. */
   plain: boolean | undefined;
   copies: number;
@@ -7350,14 +7352,15 @@ export const alikeCheck = !!(globalThis as { ÉµngNativeAlikeCheck?: boolean }).É
 /**
  * Whether the engine has written nothing of its own to a node beyond what it was made with. A
  * field of another's, as Angular's `__ngContext__`, is nothing the engine reads; one of the
- * engine's left undefined is as good as not there.
+ * engine's left undefined is as good as not there. Nor is `tagged`, which a component sets to be
+ * told the node's view: nothing a node is made as reads it, and a copy tells it as `create` does.
  */
 function nothingWritten(node: EngineNode): boolean {
   const fields = node as unknown as Record<string, unknown>;
   let at = 0;
   // Its own fields come first, in the order they were written: no list of them is made.
   for (const name in fields) {
-    if (at++ < MADE_WITH) continue;
+    if (at++ < MADE_WITH || name === 'tagged') continue;
     if (fields[name] !== undefined && name in ENGINE_NODE_FIELDS) return false;
   }
   return true;
@@ -7433,11 +7436,15 @@ function sameFields(node: RetainedNode, model: RetainedNode): boolean {
  * it holds: every field a node is made with that the engine reads to make it, and nothing of
  * the engine's written to it since. Its words are its own, but for whether a paragraph's are one.
  */
-function alikeNode(node: EngineNode, model: EngineNode): boolean {
+function alikeNode(
+  node: EngineNode,
+  model: EngineNode,
+  takers: WeakMap<EngineNode, unknown>,
+): boolean {
   if (node.tag !== model.tag || node.nodeKind !== model.nodeKind) return false;
   if (node.nodeKind === 'anchor') return true;
   if (node.committed !== null || node.bornIn !== undefined) return false;
-  if (node.nodeKind === 'element' && !alikeElement(node, model)) return false;
+  if (node.nodeKind === 'element' && !alikeElement(node, model, takers)) return false;
   const [made, like] = [node, model] as unknown as [RetainedNode, RetainedNode];
   return sameFields(made, like) && nothingWritten(node);
 }
@@ -7447,15 +7454,21 @@ const alikeGiven = (node: EngineNode, model: EngineNode): boolean =>
   sameClasses(node.classes, model.classes) && sameRecord(node.props, model.props);
 
 /** `alikeNode` for an element: what it is given in its template, and each node it holds. */
-function alikeElement(node: EngineNode, model: EngineNode): boolean {
+function alikeElement(
+  node: EngineNode,
+  model: EngineNode,
+  takers: WeakMap<EngineNode, unknown>,
+): boolean {
   if (!alikeGiven(node, model)) return false;
+  // Whether it takes a touch, which a view with no opacity is committed by: see `stillTouched`.
+  if (takers.has(node) !== takers.has(model)) return false;
   // Who listens is read when an event comes, and a view is asked for one by a prop.
   if (!sameRecord(node.keptAttributes, model.keptAttributes)) return false;
   const children = node.childList;
   const alike = model.childList;
   if (children.length !== alike.length) return false;
   for (let at = 0; at < children.length; at++) {
-    if (!alikeNode(children[at]!, alike[at]!)) return false;
+    if (!alikeNode(children[at]!, alike[at]!, takers)) return false;
   }
   return model.oneWord === undefined || unbroken(node) === model.oneWord;
 }
@@ -7473,8 +7486,12 @@ function plainView(node: EngineNode, viewName: string): boolean {
 }
 
 /** Keep `node` to copy from under its parent, in place of one nothing was copied from. */
-function keptToCopy(models: AlikeModel[] | undefined, node: EngineNode): AlikeModel[] {
-  const model: AlikeModel = { node, plain: undefined, copies: 0 };
+function keptToCopy(
+  models: AlikeModel[] | undefined,
+  node: EngineNode,
+  share: object | null,
+): AlikeModel[] {
+  const model: AlikeModel = { node, share, plain: undefined, copies: 0 };
   if (models === undefined) return [model];
   if (models.length < ALIKE_MODELS) models.push(model);
   else {
@@ -8323,6 +8340,8 @@ export interface EngineStats {
    */
   worstRenderMs: number;
   createdNodes: number;
+  /** Those of `createdNodes` made as a copy of a sibling alike them: see `Engine.copiedAlike`. */
+  copiedNodes: number;
   clonedNodes: number;
   /** Changes of paint native was given in place of a commit: see `paintNatively`. */
   paintedNatively: number;
@@ -8497,6 +8516,7 @@ export class Engine implements HostEngine {
     slowCommits: 0,
     worstRenderMs: 0,
     createdNodes: 0,
+    copiedNodes: 0,
     clonedNodes: 0,
     paintedNatively: 0,
   };
@@ -17311,6 +17331,8 @@ export class Engine implements HostEngine {
       let checked: AlikeChecked | undefined;
       // Null where it is alike none, and false where it is alike one that nothing is copied from.
       let model: EngineNode | null | false = null;
+      // What is matched alike in the commit, before this child is styled: see `alikeStill`.
+      const share = fresh ? this.styles.alikeShare() : null;
       if (fresh && models !== undefined) {
         model = this.copiedAlike(child, models);
         if (model && !alikeCheck) {
@@ -17344,7 +17366,9 @@ export class Engine implements HostEngine {
       if (fresh && handle) {
         if (checked !== undefined) this.checkCopy(child, checked);
         // Kept to copy from, but for one alike what is not copied from: it is not either.
-        if (model !== false && child.committedUnder === node) models = keptToCopy(models, child);
+        if (model !== false && child.committedUnder === node) {
+          models = keptToCopy(models, child, share);
+        }
         if (!model && ++misses > ALIKE_MISSES) copies = false;
       }
     }
@@ -17389,14 +17413,14 @@ export class Engine implements HostEngine {
       // Alike one that is no plain element, as far as a glance tells, it is taken for none
       // either: a list of rows styled inline asks this of each row, and no more.
       if (model.plain === false && alikeGiven(child, model.node)) return false;
-      if (model.plain === false || !alikeNode(child, model.node)) continue;
+      if (model.plain === false || !alikeNode(child, model.node, this.responders)) continue;
       // Asked of the engine again: an element made since the first can have asked a layout of it.
       if (!this.copiesAlike()) return false;
       model.plain ??= this.plainlyMade(model.node);
       if (!model.plain) return false;
       // The share of matches it was styled in is gone, as a child list changed since: what it
       // matched is no longer any other's.
-      if (!this.styles.alikeStill(model.node)) continue;
+      if (!this.styles.alikeStill(model.share)) continue;
       model.copies++;
       return model.node;
     }
@@ -17471,6 +17495,7 @@ export class Engine implements HostEngine {
     node.propsDirty = false;
     node.structureDirty = false;
     node.subtreeDirty = false;
+    node.tagged?.(tag);
     return handle;
   }
 
@@ -17488,6 +17513,7 @@ export class Engine implements HostEngine {
   private noteCopy(node: EngineNode, element: boolean): void {
     alikeStats.copied++;
     this.stats.createdNodes++;
+    this.stats.copiedNodes++;
     if (this.notesMoves) (element ? this.movedBoxes : this.grownBoxes).add(node);
     if (!(this.asked & LAYOUTS)) return;
     // As `reconcile` notes a node styled anew, and `clearFlags` one whose props were marked.
@@ -17503,8 +17529,15 @@ export class Engine implements HostEngine {
   private registriesNow(): readonly Registry[] {
     if (this.registriesIn === this.styleEpoch) return this.registries;
     this.registriesIn = this.styleEpoch;
-    // What a copy is put in, as every node made is: see `copyAlike`.
-    const made = new Set<unknown>([this.changed, this.movedBoxes, this.grownBoxes, this.restyled]);
+    // What a copy is put in, as every node made is (`copyAlike`), and what says whether a node
+    // takes a touch, which a copy is alike in (`alikeElement`).
+    const made = new Set<unknown>([
+      this.changed,
+      this.movedBoxes,
+      this.grownBoxes,
+      this.restyled,
+      this.responders,
+    ]);
     this.registries = [
       ...Object.values(this),
       ...Object.values(this.styles),

@@ -17,6 +17,7 @@ import type { Type } from '@angular/core';
 import { mount } from '@ng-native/platform';
 import { Engine, StyleResolver, type StyleSheet, type StyleTarget } from '@ng-native/fabric';
 import { resetStyleStats, setMatchSharing, styleStats } from '../fabric/src/css.ts';
+import { setAlikeCopies } from '../fabric/src/engine.ts';
 import { createFakeFabric } from '@ng-native/testing';
 import { compileFixture } from './compile.ts';
 
@@ -36,12 +37,18 @@ async function mountRows(Component: Type<unknown>, rows: number) {
   await settle();
 
   resetStyleStats();
-  const started = performance.now();
-  (app.componentRef.instance as Scale).setRows(makeRows(rows));
-  await settle();
-  const elapsed = performance.now() - started;
-
-  return { elapsed, stats: { ...styleStats } };
+  // Each row styled on its own, so that what is counted is matching: a row made as a copy of one
+  // alike it is not matched at all (`css-alike-copies.test.ts`).
+  setAlikeCopies(false);
+  try {
+    const started = performance.now();
+    (app.componentRef.instance as Scale).setRows(makeRows(rows));
+    await settle();
+    const elapsed = performance.now() - started;
+    return { elapsed, stats: { ...styleStats } };
+  } finally {
+    setAlikeCopies(true);
+  }
 }
 
 describe('what CSS costs', () => {

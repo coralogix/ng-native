@@ -4846,23 +4846,28 @@ export class StyleResolver {
   /**
    * Whether `model`, styled in the commit running, stands for an element alike it under the same
    * parent: no rule that asks around an element can be for it (`matchedAlone`), so an element
-   * alike it in all `signature` reads matches the same rules, under the same inherited values and
-   * tokens, and is styled the same.
+   * alike it in all that matching reads matches the same rules, under the same inherited values
+   * and tokens, and is styled the same. Asked of the element itself, not of its key in the share:
+   * one whose props no text can stand for has no key, and is still alike one with the same props.
    */
   alikeStands(model: StyleTarget): boolean {
     const share = this.share;
-    // A key alone says nothing of the element itself (`alikeStill`): one is worked out for each
-    // element over one that shares, whether or not a rule that asks around can be for it.
     return share !== null && this.matchedAlone(model, share);
   }
 
+  /** The commit's share of matches as it is now, for `alikeStill` to tell from one begun since. */
+  alikeShare(): object | null {
+    return this.share;
+  }
+
   /**
-   * Whether the share of matches `model` was found to stand in (`alikeStands`) is still the
-   * commit's: asked for each copy of it, as something matching reads can change while a commit
-   * runs (`forgetShared`).
+   * Whether `share`, as it was before an element was styled, is still the commit's, and nothing
+   * animates a value an element inherits: asked for each copy of that element, as something
+   * matching reads can change while a commit runs (`forgetShared`).
    */
-  alikeStill(model: StyleTarget): boolean {
-    return !!this.share?.keys.get(model) && !this.anyAnimating && this.handedOver.size === 0;
+  alikeStill(share: object | null): boolean {
+    if (share === null || this.share !== share) return false;
+    return !this.anyAnimating && this.handedOver.size === 0;
   }
 
   /**

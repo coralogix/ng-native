@@ -176,6 +176,9 @@ describe('alike copies', () => {
       assert.equal(label.parentContext, style.context);
       assert.equal(label.parentScope, style.scope);
       assert.equal(copy.row.styleDirty || copy.label.styleDirty, false);
+      // And the engine counts each copy among the nodes it created.
+      assert.equal(s.engine.stats.createdNodes, 1 + 50 * 5);
+      assert.equal(s.engine.stats.copiedNodes, alikeStats.copied);
     });
     // Every row but the first of each tint, with the two texts and the two runs of text in it.
     copies(copied, (50 - 2) * 5);
@@ -727,6 +730,52 @@ describe('alike copies', () => {
       s.commit();
     });
     copies(copied, 0);
+  });
+
+  it('copies rows under an element whose props no text stands for, where a selector names one', () => {
+    // What is matched is shared by a key written from each element's props down to it, and an
+    // object in a prop a selector names has none: the rows are alike all the same.
+    const css = '.row { padding: 4px; } [accessibilityState] { opacity: 0.9; }';
+    const state = { busy: true };
+    const copied = compare(css, (s) => {
+      const list = s.add(s.engine.root, 'list');
+      s.engine.setProp(list, 'accessibilityState', state);
+      rows(s, list, 6);
+      s.commit();
+    });
+    copies(copied, (6 - 2) * 5);
+  });
+
+  it('copies a row that takes a touch from one that does, and one that takes none from one like it', () => {
+    // A view with no opacity that takes a touch is committed with the least there is to be sent one.
+    const copied = compare('.row { opacity: 0; padding: 4px; }', (s) => {
+      const list = s.add(s.engine.root, '');
+      const made = [0, 1, 2, 3, 4, 5, 6, 7].map(() => s.add(list, 'row'));
+      for (const at of [0, 1, 2, 5]) s.engine.setResponder(made[at]!, {});
+      // The one prop taking a touch gives a view, given to the others too: all are given the same.
+      for (const at of [3, 4, 6, 7]) s.engine.setProp(made[at]!, 'collapsable', false);
+      s.commit();
+    });
+    // All but the first that takes a touch and the first that takes none.
+    copies(copied, 6);
+  });
+
+  it('copies a row that asks to be told its view, and tells each its own', () => {
+    // As a view that takes the keyboard's focus on iOS asks, to report it by its tag.
+    const told = new Map<EngineNode, number[]>();
+    let made: Row[] = [];
+    const copied = compare(LIST, (s) => {
+      told.clear();
+      made = rows(s, s.add(s.engine.root, 'list'), 6);
+      for (const { row } of made) {
+        (row as { tagged?: (tag: number) => void }).tagged = (tag) => {
+          told.set(row, [...(told.get(row) ?? []), tag]);
+        };
+      }
+      s.commit();
+    });
+    copies(copied, (6 - 2) * 5);
+    for (const { row } of made) assert.deepEqual(told.get(row), [row.committed!.tag]);
   });
 
   it('reads every field a node is made with, or writes it', () => {
