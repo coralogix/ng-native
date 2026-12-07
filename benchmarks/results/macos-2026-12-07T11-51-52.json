@@ -1,0 +1,192 @@
+{
+  "platform": "macos",
+  "machine": {
+    "cpu": "Apple M4 Pro",
+    "memoryGb": 48,
+    "macos": "26.6.2"
+  },
+  "date": "2026-12-07T11:51:52.482Z",
+  "options": {
+    "launches": 5,
+    "iterations": 10,
+    "idleSecs": 10
+  },
+  "results": [
+    {
+      "id": "flutter",
+      "platform": "macos",
+      "size": {
+        "appMb": 37.51,
+        "zippedMb": 15.39
+      },
+      "launches": [
+        744,
+        155,
+        155,
+        168,
+        151,
+        156
+      ],
+      "coldLaunchMs": 744,
+      "launchMs": 155,
+      "idleMb": 67,
+      "idleProcesses": [
+        {
+          "pid": 4423,
+          "mb": 67,
+          "name": "bench"
+        }
+      ],
+      "idleCpu": 0.012,
+      "idleWakeups": 0.8,
+      "ops": {
+        "create1k": {
+          "median": 65.48,
+          "min": 62.43,
+          "max": 70.24,
+          "samples": [
+            64.2,
+            70.24,
+            64.26,
+            69.26,
+            64.92,
+            66.04,
+            62.43,
+            66.6
+          ]
+        },
+        "replace1k": {
+          "median": 63.17,
+          "min": 60.34,
+          "max": 66.02,
+          "samples": [
+            62.88,
+            62.84,
+            62.85,
+            66.02,
+            63.46,
+            65,
+            60.34,
+            64.97
+          ]
+        },
+        "update10th": {
+          "median": 25.08,
+          "min": 13.89,
+          "max": 26.79,
+          "samples": [
+            26.63,
+            24.96,
+            18.16,
+            13.89,
+            17.03,
+            26.45,
+            26.79,
+            25.2
+          ]
+        },
+        "select": {
+          "median": 22.3,
+          "min": 9.35,
+          "max": 25.18,
+          "samples": [
+            23.91,
+            23.27,
+            25.18,
+            9.44,
+            20.35,
+            21.95,
+            9.35,
+            22.66
+          ]
+        },
+        "swap": {
+          "median": 23.53,
+          "min": 10.35,
+          "max": 26.75,
+          "samples": [
+            24.29,
+            26.24,
+            18.17,
+            22.77,
+            26.14,
+            26.75,
+            10.35,
+            21.1
+          ]
+        },
+        "remove": {
+          "median": 13.46,
+          "min": 9.85,
+          "max": 14.48,
+          "samples": [
+            13.95,
+            14.48,
+            13.51,
+            13.91,
+            10.46,
+            13.41,
+            13.36,
+            9.85
+          ]
+        },
+        "create10k": {
+          "median": 508.64,
+          "min": 446.25,
+          "max": 522.17,
+          "samples": [
+            522.17,
+            510.64,
+            509.57,
+            446.25,
+            471.34,
+            507.72,
+            461.75,
+            520.91
+          ]
+        },
+        "append1k": {
+          "median": 66.78,
+          "min": 64.28,
+          "max": 75.35,
+          "samples": [
+            65.4,
+            75.35,
+            67.15,
+            66.42,
+            64.28,
+            71.88,
+            65.42,
+            67.25
+          ]
+        },
+        "clear": {
+          "median": 13.7,
+          "min": 7.82,
+          "max": 23.69,
+          "samples": [
+            11.05,
+            13.32,
+            13.33,
+            14.83,
+            16.78,
+            7.82,
+            14.07,
+            23.69
+          ]
+        }
+      },
+      "memory": {
+        "rows1k": 123.41,
+        "rows10k": 806.7,
+        "afterClear": 528.89,
+        "afterOps": 299.61
+      }
+    },
+    {
+      "id": "tauri",
+      "platform": "macos",
+      "error": "the app never reported its first frame (POST /ready)\n (the app still running)"
+    }
+  ]
+}

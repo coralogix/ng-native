@@ -1,12 +1,14 @@
 # Results
 
 The latest run of the suite in [WORKLOAD.md](WORKLOAD.md), produced by `harness/report.mjs`. macOS:
-[`results/macos-2026-12-02.json`](results/macos-2026-12-02.json), a full run with every change in
-[FINDINGS.md](FINDINGS.md) in place, except Tauri, which did not reach the harness that day and is
-from [`results/macos-2026-12-01.json`](results/macos-2026-12-01.json). iOS:
-[`results/ios-2026-12-01.json`](results/ios-2026-12-01.json), with ng-native measured again with
-every change in place
-([`results/ios-2026-12-01-ng-native.json`](results/ios-2026-12-01-ng-native.json)). Android:
+[`results/macos-2026-12-07T11-49-37.json`](results/macos-2026-12-07T11-49-37.json), a full run
+with `main` as of 2026-12-07, with Flutter run again on its own
+([`results/macos-2026-12-07T11-51-52.json`](results/macos-2026-12-07T11-51-52.json)) after an idle
+reading of 198.5 MB that did not repeat, and Tauri, which did not reach the harness that day, from
+[`results/macos-2026-12-01.json`](results/macos-2026-12-01.json). iOS:
+[`results/ios-2026-12-04T17-09-59.json`](results/ios-2026-12-04T17-09-59.json), SwiftUI, ng-native
+and React Native in one run with `main` as of 2026-12-04, and Flutter from
+[`results/ios-2026-12-01.json`](results/ios-2026-12-01.json). Android:
 [`results/android-2026-12-04.json`](results/android-2026-12-04.json), on a Pixel 9a, with `main`
 as of 2026-12-04. Release builds, the screen unlocked, App Nap off, one app at a time. [FINDINGS.md](FINDINGS.md) says
 what the numbers mean for ng-native.
@@ -35,117 +37,117 @@ Read with these in mind:
 
 ## macOS
 
-Apple M4 Pro, 48 GB, macOS 26.6.2. 2026-12-01 and 2026-12-02. 5 timed launches after a warm-up, 8 timed iterations of each operation after two warm-ups; medians. Lower is better; the best in each row is bold.
+Apple M4 Pro, 48 GB, macOS 26.6.2. 2026-12-01 and 2026-12-07. 5 timed launches after a warm-up, 8 timed iterations of each operation after two warm-ups; medians. Lower is better; the best in each row is bold.
 
 ### Size, launch and idle
 
-|                                 | SwiftUI (native baseline) | ng-native | Flutter | Tauri | Electron |
-| ------------------------------- | ------------------------: | --------: | ------: | ----: | -------: |
-| App size (MB)                   |                   **0.2** |      40.3 |    37.5 |   3.9 |    251.1 |
-| Download, zipped (MB)           |                   **0.1** |      13.8 |    15.4 |   1.6 |    113.7 |
-| Launch to first frame (ms)      |                       197 |   **153** |     169 |   331 |      316 |
-| First launch after install (ms) |                       222 |   **178** |     452 |   878 |      722 |
-| Idle memory (MB)                |                  **23.6** |      31.7 |    73.1 |  80.7 |     91.9 |
-| Processes                       |                     **1** |     **1** |   **1** |     5 |        4 |
-| Idle CPU (%)                    |                  **0.02** |      0.02 |    0.02 |  0.29 |     0.07 |
-| Idle wakeups (/s)               |                   **0.4** |       0.8 |     0.7 |   9.8 |      5.7 |
+|                                 | SwiftUI (native baseline) | ng-native |  Flutter | Tauri | Electron |
+| ------------------------------- | ------------------------: | --------: | -------: | ----: | -------: |
+| App size (MB)                   |                   **0.2** |      40.3 |     37.5 |   3.9 |    251.1 |
+| Download, zipped (MB)           |                   **0.1** |      13.8 |     15.4 |   1.6 |    113.7 |
+| Launch to first frame (ms)      |                       173 |   **146** |      155 |   331 |      315 |
+| First launch after install (ms) |                   **557** |       728 |      744 |   878 |     2400 |
+| Idle memory (MB)                |                  **24.8** |      32.1 |     67.0 |  80.7 |     92.9 |
+| Processes                       |                     **1** |     **1** |    **1** |     5 |        4 |
+| Idle CPU (%)                    |                      0.01 |      0.02 | **0.01** |  0.29 |     0.06 |
+| Idle wakeups (/s)               |                   **0.6** |       0.7 |      0.8 |   9.8 |      5.5 |
 
 ### Memory under load (MB)
 
 |                                  | SwiftUI (native baseline) | ng-native | Flutter |     Tauri | Electron |
 | -------------------------------- | ------------------------: | --------: | ------: | --------: | -------: |
-| 1,000 rows                       |                     110.1 |     118.6 |   129.4 | **106.1** |    120.4 |
-| 10,000 rows                      |                     896.2 |     777.2 |   619.9 | **196.5** |    226.3 |
-| Cleared again                    |                     229.3 |     152.3 |   437.0 | **135.6** |    226.6 |
-| Empty again after the operations |                 **182.2** |     254.0 |   210.9 |     207.8 |    413.6 |
+| 1,000 rows                       |                     111.0 |     118.1 |   123.4 | **106.1** |    121.7 |
+| 10,000 rows                      |                     896.9 |     778.8 |   806.7 | **196.5** |    227.5 |
+| Cleared again                    |                     228.7 |     151.2 |   528.9 | **135.6** |    227.8 |
+| Empty again after the operations |                     499.2 |     215.8 |   299.6 | **207.8** |    413.2 |
 
 ### Operations (ms, median)
 
-|              | SwiftUI (native baseline) | ng-native | Flutter |  Tauri |   Electron |
-| ------------ | ------------------------: | --------: | ------: | -----: | ---------: |
-| `create1k`   |                    238.95 |    292.36 |   69.75 |  28.00 |  **13.41** |
-| `replace1k`  |                    279.68 |    396.45 |   63.59 |  19.00 |  **16.60** |
-| `update10th` |                     22.29 |     20.65 |   19.45 |   6.00 |   **2.09** |
-| `select`     |                     12.46 |     10.02 |   24.48 |   1.00 |   **0.89** |
-| `swap`       |                     16.73 |     22.08 |   24.51 |   6.00 |   **1.43** |
-| `remove`     |                     30.19 |     73.02 |   13.56 |   6.00 |   **2.85** |
-| `create10k`  |                   2219.39 |   3069.06 |  505.18 | 898.00 | **100.23** |
-| `append1k`   |                    205.85 |    262.54 |   67.69 |  29.50 |   **9.43** |
-| `clear`      |                     46.56 |     97.28 |   13.70 |   2.00 |   **1.28** |
+|              | SwiftUI (native baseline) | ng-native | Flutter |  Tauri |  Electron |
+| ------------ | ------------------------: | --------: | ------: | -----: | --------: |
+| `create1k`   |                    247.94 |    295.52 |   65.48 |  28.00 | **10.00** |
+| `replace1k`  |                    293.65 |    398.77 |   63.17 |  19.00 | **13.02** |
+| `update10th` |                     24.16 |     20.32 |   25.08 |   6.00 |  **1.69** |
+| `select`     |                     13.39 |      9.13 |   22.30 |   1.00 |  **0.77** |
+| `swap`       |                     17.74 |     20.96 |   23.53 |   6.00 |  **1.19** |
+| `remove`     |                     30.41 |     72.89 |   13.46 |   6.00 |  **2.12** |
+| `create10k`  |                   2308.12 |   3099.28 |  508.64 | 898.00 | **87.75** |
+| `append1k`   |                    218.64 |    322.25 |   66.78 |  29.50 |  **9.07** |
+| `clear`      |                     48.60 |    100.87 |   13.70 |   2.00 |  **1.19** |
 
 ### Relative to the native baseline
 
 |                                | SwiftUI (native baseline) | ng-native | Flutter | Tauri | Electron |
 | ------------------------------ | ------------------------: | --------: | ------: | ----: | -------: |
-| Operations, geometric mean (x) |                      1.00 |      1.35 |    0.49 |  0.15 | **0.06** |
-| Idle memory (x)                |                  **1.00** |      1.34 |    3.09 |  3.41 |     3.89 |
-| Launch (x)                     |                      1.00 |  **0.78** |    0.86 |  1.68 |     1.60 |
-| App size (x)                   |                   **1.0** |     191.7 |   178.6 |  18.4 |   1195.6 |
+| Operations, geometric mean (x) |                      1.00 |      1.30 |    0.47 |  0.14 | **0.05** |
+| Idle memory (x)                |                  **1.00** |      1.29 |    2.70 |  3.25 |     3.74 |
+| Launch (x)                     |                      1.00 |  **0.84** |    0.89 |  1.91 |     1.82 |
+| App size (x)                   |                   **1.0** |     191.8 |   178.6 |  18.4 |   1195.6 |
 
 <details><summary>Idle memory by process</summary>
 
-- **SwiftUI (native baseline)**: Bench 23.6
-- **ng-native**: Benchmark 31.7
-- **Flutter**: bench 73.1
+- **SwiftUI (native baseline)**: Bench 24.8
+- **ng-native**: Benchmark 32.1
+- **Flutter**: bench 67.0
 - **Tauri**: tauri-bench 30.2, com.apple.audio.SandboxHelper 5.2, com.apple.WebKit.WebContent 22.7, com.apple.WebKit.Networking 7.0, com.apple.WebKit.GPU 15.7
-- **Electron**: ElectronBench 44.5, ElectronBench Helper (Renderer) 20.4, ElectronBench Helper 7.0, ElectronBench Helper 20.0
+- **Electron**: ElectronBench 44.9, ElectronBench Helper (Renderer) 20.5, ElectronBench Helper 7.1, ElectronBench Helper 20.4
 
 </details>
 
 ## iOS simulator
 
-Apple M4 Pro, 48 GB, macOS 26.6.2. 2026-12-01 and 2026-12-02. 5 timed launches after a warm-up, 8 timed iterations of each operation after two warm-ups; medians. Lower is better; the best in each row is bold.
+Apple M4 Pro, 48 GB, macOS 26.6.2. 2026-12-01 and 2026-12-04. 5 timed launches after a warm-up, 8 timed iterations of each operation after two warm-ups; medians. Lower is better; the best in each row is bold.
 
 ### Size, launch and idle
 
 |                                 | SwiftUI (native baseline) | ng-native | React Native | Flutter |
 | ------------------------------- | ------------------------: | --------: | -----------: | ------: |
-| App size (MB)                   |                   **0.2** |      31.0 |         28.7 |   167.7 |
+| App size (MB)                   |                   **0.2** |      31.1 |         28.8 |   167.7 |
 | Download, zipped (MB)           |                   **0.1** |       8.8 |          7.7 |    52.4 |
-| Launch to first frame (ms)      |                      2046 |  **1853** |         1866 |    2270 |
-| First launch after install (ms) |                      2026 |      1958 |     **1894** |    2359 |
-| Idle memory (MB)                |                  **51.4** |      61.4 |         54.7 |   159.1 |
+| Launch to first frame (ms)      |                   **473** |      1663 |         1672 |    2270 |
+| First launch after install (ms) |                   **502** |      1746 |         1729 |    2359 |
+| Idle memory (MB)                |                  **16.7** |      27.3 |         20.4 |   159.1 |
 | Processes                       |                     **1** |     **1** |        **1** |   **1** |
-| Idle CPU (%)                    |                      0.28 |  **0.27** |     **0.27** |    2.44 |
-| Idle wakeups (/s)               |                      20.3 |      19.9 |     **19.0** |    24.3 |
+| Idle CPU (%)                    |                  **0.02** |  **0.02** |     **0.02** |    2.44 |
+| Idle wakeups (/s)               |                   **1.1** |   **1.1** |          1.2 |    24.3 |
 
 ### Memory under load (MB)
 
-|                                  | SwiftUI (native baseline) | ng-native | React Native |   Flutter |
-| -------------------------------- | ------------------------: | --------: | -----------: | --------: |
-| 1,000 rows                       |                 **138.6** |     144.4 |        140.5 |     225.7 |
-| 10,000 rows                      |                    1004.0 |     925.2 |        888.0 | **861.0** |
-| Cleared again                    |                  **71.1** |     239.1 |        396.6 |     289.3 |
-| Empty again after the operations |                  **71.4** |     171.6 |        140.8 |     203.9 |
+|                                  | SwiftUI (native baseline) | ng-native | React Native | Flutter |
+| -------------------------------- | ------------------------: | --------: | -----------: | ------: |
+| 1,000 rows                       |                 **103.6** |     111.5 |        104.4 |   225.7 |
+| 10,000 rows                      |                     963.4 |     885.2 |    **843.8** |   861.0 |
+| Cleared again                    |                  **36.3** |     212.6 |        363.6 |   289.3 |
+| Empty again after the operations |                  **36.0** |     190.5 |        122.1 |   203.9 |
 
 ### Operations (ms, median)
 
 |              | SwiftUI (native baseline) | ng-native | React Native |   Flutter |
 | ------------ | ------------------------: | --------: | -----------: | --------: |
-| `create1k`   |                **146.84** |    377.37 |       235.87 |    167.90 |
-| `replace1k`  |                **230.31** |    799.28 |       640.93 |    329.12 |
-| `update10th` |                 **31.46** |     54.70 |        48.16 |     96.73 |
-| `select`     |                 **14.22** |     33.85 |        33.53 |     36.22 |
-| `swap`       |                 **14.93** |    544.36 |       548.10 |     95.03 |
-| `remove`     |                 **31.23** |    143.38 |       138.33 |    122.62 |
-| `create10k`  |               **1735.46** |   3840.49 |      2561.50 |   7324.51 |
-| `append1k`   |                **163.94** |    404.19 |       280.12 |    361.99 |
-| `clear`      |                     47.97 |    421.18 |       399.96 | **25.82** |
+| `create1k`   |                **139.43** |    394.92 |       240.97 |    167.90 |
+| `replace1k`  |                **213.86** |    433.67 |       655.95 |    329.12 |
+| `update10th` |                 **31.12** |     47.61 |        45.33 |     96.73 |
+| `select`     |                 **13.47** |     33.42 |        33.41 |     36.22 |
+| `swap`       |                 **15.34** |     35.27 |       564.46 |     95.03 |
+| `remove`     |                 **30.61** |     43.59 |       142.13 |    122.62 |
+| `create10k`  |               **1390.81** |   3942.10 |      2573.13 |   7324.51 |
+| `append1k`   |                **148.20** |    424.97 |       285.36 |    361.99 |
+| `clear`      |                     48.53 |     51.81 |       429.17 | **25.82** |
 
 ### Relative to the native baseline
 
 |                                | SwiftUI (native baseline) | ng-native | React Native | Flutter |
 | ------------------------------ | ------------------------: | --------: | -----------: | ------: |
-| Operations, geometric mean (x) |                  **1.00** |      4.05 |         3.36 |    2.27 |
-| Idle memory (x)                |                  **1.00** |      1.20 |         1.07 |    3.10 |
-| Launch (x)                     |                      1.00 |  **0.91** |         0.91 |    1.11 |
-| App size (x)                   |                   **1.0** |     163.1 |        151.0 |   882.4 |
+| Operations, geometric mean (x) |                  **1.00** |      2.04 |         3.61 |    2.40 |
+| Idle memory (x)                |                  **1.00** |      1.63 |         1.22 |    9.54 |
+| Launch (x)                     |                  **1.00** |      3.52 |         3.54 |    4.80 |
+| App size (x)                   |                   **1.0** |     163.5 |        151.5 |   882.4 |
 
 <details><summary>Idle memory by process</summary>
 
-- **SwiftUI (native baseline)**: Bench 51.4
-- **ng-native**: Benchmark 61.4
-- **React Native**: Benchmark 54.7
+- **SwiftUI (native baseline)**: Bench 16.7
+- **ng-native**: Benchmark 27.3
+- **React Native**: Benchmark 20.4
 - **Flutter**: Runner 159.1
 
 </details>
