@@ -243,17 +243,18 @@ code, walking the app's dependencies and theirs:
 
 - **The app's own modules** are each `modules/<name>/macos/`, beside `ios/` and `android/`. The
   module's `expo-module.config.json` can name its CMake target the same way. With no
-  `CMakeLists.txt` the folder's sources are compiled into the host as they are, and cannot link
-  another framework. A module that needs one (Carbon, say) names a target and declares it:
+  `macos.cmakeTarget` there, every source in the folder is compiled into the host as it is (a
+  `CMakeLists.txt` beside them is ignored), and cannot link another framework. A module that needs
+  one (IOKit, say) names a target and supplies its `CMakeLists.txt`:
 
   ```json
-  { "macos": { "cmakeTarget": "hotkeys" } }
+  { "macos": { "cmakeTarget": "sensors" } }
   ```
 
   ```cmake
-  # modules/hotkeys/macos/CMakeLists.txt
-  add_library(hotkeys STATIC hotkeys.mm)
-  target_link_libraries(hotkeys PRIVATE "-framework Carbon")
+  # modules/sensors/macos/CMakeLists.txt
+  add_library(sensors STATIC sensors.mm)
+  target_link_libraries(sensors PRIVATE "-framework IOKit")
   ```
 
 - **`deny`** in the plugin options keeps a package out, whatever it ships.
@@ -311,13 +312,12 @@ with no view registered mounts as a plain view, and the host's own components ke
 An app's own TurboModule in C++ subclasses `facebook::react::TurboModule`, lists its methods in
 `methodMap_` as `MethodMetadata{argc, invoker}`, and registers itself with
 `registerCxxModuleToGlobalModuleMap` from a constructor function that runs as the host loads. It
-calls back into JavaScript with `jsInvoker_->invokeAsync`, and JavaScript reads it with
-`nativeModule<T>('Clock')` from `@ng-native/device`.
+calls back into JavaScript with `jsInvoker_->invokeAsync`, and JavaScript reads it with React
+Native's `TurboModuleRegistry.get('Clock')`.
 
 ```cpp
 #include <ReactCommon/CxxTurboModuleUtils.h>
 #include <ReactCommon/TurboModule.h>
-#include <dispatch/dispatch.h>
 
 #include <memory>
 #include <thread>
@@ -334,6 +334,9 @@ class ClockModule : public react::TurboModule {
  private:
   static jsi::Value tick(jsi::Runtime &rt, react::TurboModule &self, const jsi::Value *args,
                          size_t count) {
+    if (count < 1 || !args[0].isObject() || !args[0].asObject(rt).isFunction(rt)) {
+      throw jsi::JSError(rt, "tick takes a callback");
+    }
     auto invoker = static_cast<ClockModule &>(self).jsInvoker_;
     auto callback = std::make_shared<jsi::Function>(args[0].asObject(rt).asFunction(rt));
     std::thread([invoker, callback = std::move(callback)]() mutable {
@@ -354,9 +357,10 @@ __attribute__((constructor)) static void registerClock() {
 
 Two things to know:
 
-- **Methods run on the JavaScript thread.** An AppKit or Carbon API that needs the main thread
-  (registering a global hotkey, say) goes through `dispatch_sync(dispatch_get_main_queue(), ...)`.
-  Called from the JavaScript thread, a Carbon hotkey reports success and never fires.
+- **Methods run on the JavaScript thread.** An AppKit API that needs the main thread (opening a
+  panel, say) goes through `dispatch_async(dispatch_get_main_queue(), ...)`, or `dispatch_sync`
+  when the method answers with its result. Called from another thread, AppKit can fail without an
+  error.
 - **Blocking work gets its own `std::thread`.** A GCD worker that waits on more GCD work can exhaust
   the pool, and its promises never resolve.
 
@@ -376,7 +380,3 @@ Keep the code in one place: the same sources under `modules/` and as a package b
 collide. A prebuilt archive the CMake fragment links with `-force_load` (a Swift package's output)
 is not a dependency, so add it to the target's `INTERFACE_LINK_DEPENDS` for the host to relink when
 it changes.
-
-AppKit views do not clip their subviews on macOS 14 and later: `clipsToBounds` defaults to `NO`. A
-view hosting AppKit subviews of its own (a terminal, say) draws over its neighbors unless its
-`NGNView` subclass sets `self.clipsToBounds = YES`.

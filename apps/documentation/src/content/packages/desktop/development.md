@@ -106,6 +106,6 @@ after two seconds, whichever is first. With no app listening it ends at once.
 
 The host `npm run macos` opens is a child of your terminal, so macOS treats the terminal as the app
 responsible for it. Screen Recording, Accessibility and similar permissions the terminal already
-has work in a dev run with no prompt. A packaged `.app` is its own app and asks for itself, so
+has can work in a dev run with no prompt. A packaged `.app` is its own app and asks for itself, so
 check those features in a package before you ship. An ad-hoc signed package gets a new signature
 with each build, so macOS can ask again after a rebuild; a Developer ID signature keeps its grant.
