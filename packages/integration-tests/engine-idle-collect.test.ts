@@ -285,6 +285,116 @@ describe('trimming the heap after the idle collection', () => {
     }
   });
 
+  it('trims after an idle collection that took longer than 8 ms', () => {
+    const had = Object.getOwnPropertyDescriptor(globalThis, 'performance');
+    let clock = 0;
+    Object.defineProperty(globalThis, 'performance', {
+      configurable: true,
+      value: { now: () => clock },
+    });
+    try {
+      // The idle collection also frees what the removed rows left, so it is the long one.
+      gcTakes = (count) => {
+        clock += count === 1 ? 40 : 2;
+      };
+      removeRows(600);
+      elapse(10_000);
+      // 116 down to the 20 MB floor, a segment a collection, then two that leave it no smaller.
+      assert.equal(heap, 20 * MB);
+      assert.equal(collections, 26);
+    } finally {
+      if (had) Object.defineProperty(globalThis, 'performance', had);
+    }
+  });
+
+  /** A change every half second until `until` ms: the idle collection never comes before it. */
+  function busyUntil(until: number): void {
+    for (let at = 500; at < until; at += 500) {
+      elapse(500);
+      engine.appendChild(engine.root, engine.createElement('view'));
+      engine.commit();
+    }
+  }
+
+  it('does not trim or collect again while the app it collected at ten seconds stays busy', () => {
+    removeRows(600);
+    busyUntil(22_000);
+    assert.equal(
+      collections,
+      1,
+      'the collection at ten seconds, and nothing among the work of the app',
+    );
+  });
+
+  it('trims once the app it collected at ten seconds goes idle', () => {
+    removeRows(600);
+    busyUntil(12_000);
+    elapse(60_000);
+    // The one at ten seconds takes 116 MB to 112, the idle one to 108, 22 more to the 20 MB floor,
+    // then two that leave it there.
+    assert.equal(heap, floor);
+    assert.equal(collections, 1 + 1 + 22 + 2);
+  });
+
+  it('trims once idle when the app stops just before the collection at ten seconds', () => {
+    removeRows(600);
+    busyUntil(9_600);
+    elapse(60_000);
+    assert.equal(heap, floor);
+  });
+
+  it('does not trim twice for one collection at ten seconds', () => {
+    removeRows(600);
+    busyUntil(12_000);
+    elapse(60_000);
+    const after = collections;
+    engine.appendChild(engine.root, engine.createElement('view'));
+    engine.commit();
+    elapse(60_000);
+    assert.equal(collections, after, 'nothing more was destroyed');
+  });
+
+  /** The collections the trim runs when other work holds the turn after the fourth up by `late` ms. */
+  function trimWithALateTurn(late: number, gcMs = 0): number {
+    const had = Object.getOwnPropertyDescriptor(globalThis, 'performance');
+    let clock = 0;
+    Object.defineProperty(globalThis, 'performance', {
+      configurable: true,
+      value: { now: () => clock },
+    });
+    try {
+      gcTakes = () => {
+        clock += gcMs;
+      };
+      removeRows(600);
+      for (let at = 0; at < 10_000; at++) {
+        if (at === 1000 + 16 * 4 + 1) clock += late;
+        clock++;
+        mock.timers.tick(1);
+      }
+      return collections;
+    } finally {
+      if (had) Object.defineProperty(globalThis, 'performance', had);
+    }
+  }
+
+  it('stops trimming at a turn that comes more than 32 ms late, the thread held up by other work', () => {
+    // The idle collection and four trimming ones, then the late turn gives up.
+    assert.equal(trimWithALateTurn(17 + 16), 5);
+    assert.ok(heap > floor);
+  });
+
+  it('keeps trimming at a turn 32 ms late, as late as a timer waiting on a frame comes', () => {
+    assert.equal(trimWithALateTurn(16 + 16), 26);
+    assert.equal(heap, floor);
+  });
+
+  it('counts a turn late from when the collection before it ended, not from when it began', () => {
+    // Collections of 6 ms, within the budget, and a turn 30 ms late: on time but for the 6 ms.
+    assert.equal(trimWithALateTurn(14 + 16, 6), 26);
+    assert.equal(heap, floor);
+  });
+
   it('collects once where the runtime reports no heap size', () => {
     delete scope.HermesInternal;
     engine.dispose();
