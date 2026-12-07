@@ -84,6 +84,15 @@ jobs:
           markdown-files.test.ts markdown-line-length.test.ts offline-guide.test.ts
           os-support.test.ts service-platforms.test.ts theming-guide.test.ts watch-conditions-stop.test.ts
 
+      # A change to the site's prose alone selects no `tests`, and the site's own suites read it:
+      # `page-structure` holds every page to the section order, the lesson suites load each
+      # `lesson.md`, and the registry and course tests look pages and lessons up. The whole project
+      # runs, about 20 seconds, so a suite that starts reading prose is never left out. With other
+      # changes the `tests` job runs it.
+      - name: Test the documentation prose
+        if: needs.changes.outputs.workspace == 'false' && needs.changes.outputs.check-markdown == 'true'
+        run: pnpm --filter documentation test
+
       # Through Nx, always: `@nx/enforce-module-boundaries` needs the project graph and skips
       # itself with only a warning when there is none, which is silent enforcement of nothing.
       # The template is a project too, so this is also what typechecks the starter.
