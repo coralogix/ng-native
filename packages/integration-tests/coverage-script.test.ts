@@ -15,7 +15,16 @@ import { describe, it } from 'node:test';
 import { pathToFileURL } from 'node:url';
 
 const script = new URL('../../scripts/coverage.mjs', import.meta.url);
-const reports = ['native.info', 'web.info', 'testing.info', 'web-compat.info', 'browser/lcov.info'];
+// The tooling packages, whose own `test` scripts the script reads to run them as they are.
+const tooling = ['nx', 'schematics', 'eslint-plugin', 'desktop'];
+const reports = [
+  'native.info',
+  'web.info',
+  'testing.info',
+  'web-compat.info',
+  ...tooling.map((name) => `${name}.info`),
+  'browser/lcov.info',
+];
 const lcov = (hits = 1, source = '../fabric/src/engine.ts') =>
   `TN:\nSF:${source}\nFN:1,run\nFNDA:${hits},run\nFNF:1\nFNH:${hits > 0 ? 1 : 0}\n` +
   `BRDA:1,0,0,${hits}\nBRDA:1,0,1,-\nBRF:2\nBRH:${hits > 0 ? 1 : 0}\n` +
@@ -28,6 +37,11 @@ function workspace(check: (root: string) => void) {
     mkdirSync(path.join(root, 'coverage/browser'), { recursive: true });
     copyFileSync(script, path.join(root, 'scripts/coverage.mjs'));
     for (const report of reports) writeFileSync(path.join(root, 'coverage', report), lcov());
+    for (const name of tooling) {
+      const own = path.join(import.meta.dirname, '..', name, 'package.json');
+      mkdirSync(path.join(root, 'packages', name), { recursive: true });
+      copyFileSync(own, path.join(root, 'packages', name, 'package.json'));
+    }
     check(root);
   } finally {
     rmSync(root, { recursive: true, force: true });
@@ -235,7 +249,10 @@ describe('coverage script integrity', () => {
         .trim()
         .split('\n')
         .map((line) => JSON.parse(line));
-      assert.deepEqual(calls[0], [false, false, false, false, false]);
+      assert.deepEqual(
+        calls[0],
+        reports.map(() => false),
+      );
       assert.equal(summary(root).overall, 0);
       assert.equal(cli(root, ['--report']).status, 0);
       assert.equal(cli(root, ['--min', '95'], true).status, 1);
@@ -337,7 +354,7 @@ describe('coverage script integrity', () => {
 
   // Stands in for the suites, as `suites` does, and keeps the arguments each was started with.
   function shardRun(root: string, shard: string, status = 0) {
-    if (!existsSync(path.join(root, 'packages'))) nativeTests(root);
+    if (!existsSync(path.join(root, 'packages/integration-tests'))) nativeTests(root);
     writeFileSync(
       path.join(root, 'suites.mjs'),
       `
@@ -380,6 +397,7 @@ syncBuiltinESMExports();
         'web-compat-2.info',
         'web.info',
         'testing.info',
+        ...tooling.map((name) => `${name}.info`),
       ]);
       assert.ok(second.calls[1]?.includes('--test-shard=2/2'));
       assert.equal(existsSync(path.join(root, 'coverage/summary.json')), false, 'no report yet');
@@ -391,6 +409,34 @@ syncBuiltinESMExports();
       assert.ok(first.calls[1]?.includes('--test-shard=1/2'));
       assert.ok(existsSync(path.join(root, 'coverage/native-2.info')), 'the other shard is kept');
       assert.equal(cli(root, sharded).status, 0);
+    }));
+
+  it('runs each tooling package on the files its own test script names, and no others', () =>
+    workspace((root) => {
+      const { result, calls } = shardRun(root, '2/2');
+      assert.equal(result.status, 0, result.stderr);
+      for (const name of tooling) {
+        const call = calls.find((args) => args.some((arg) => arg.endsWith(`/${name}.info`)));
+        const { scripts } = JSON.parse(
+          readFileSync(path.join(import.meta.dirname, '..', name, 'package.json'), 'utf8'),
+        );
+        const files = [...scripts.test.matchAll(/"([^"]+)"/g)].map(([, file]) => file);
+        assert.ok(files.length > 0, name);
+        assert.deepEqual(call?.slice(-files.length), files, name);
+        assert.ok(call?.includes('--experimental-test-coverage'), name);
+        assert.ok(!call?.includes('--import'), `${name} runs without a loader, as its script does`);
+      }
+    }));
+
+  it('refuses a tooling test script it cannot copy, rather than measuring something else', () =>
+    workspace((root) => {
+      writeFileSync(
+        path.join(root, 'packages/nx/package.json'),
+        JSON.stringify({ scripts: { test: 'node --import ./hook.mjs --test "*.test.ts"' } }),
+      );
+      const { result } = shardRun(root, '2/2');
+      assert.equal(result.status, 1);
+      assert.match(result.stderr, /packages\/nx: its test script is not/);
     }));
 
   it('runs every native file on one shard, the slowest apart, and fewer beside the whole suites', () =>
