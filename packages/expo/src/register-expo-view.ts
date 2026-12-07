@@ -28,9 +28,10 @@ export interface ExpoViewOptions {
   /**
    * A named view on a module that has several. Omit for the module's default view. A module whose
    * view is named differently on each platform names both: `expo-video`'s is `VideoView` on iOS
-   * and `SurfaceVideoView` on Android.
+   * and `SurfaceVideoView` on Android. `null` is a platform the module has no view on, where the
+   * element is a plain view, and an omitted one is the module's default view there.
    */
-  readonly viewName?: string | { readonly ios: string | null; readonly android: string | null };
+  readonly viewName?: string | { readonly ios?: string | null; readonly android?: string | null };
   /**
    * Props the module's React component would have applied before native saw them. Expo's
    * wrappers do less of this than React Native's, but they do some: `expo-image` resolves a
@@ -89,7 +90,7 @@ export function registerExpoView(
 }
 
 /** A module's view, or a plain view for a platform the module has none on. */
-const named = (moduleName: string, view: string | null): string =>
+const named = (moduleName: string, view: string | null | undefined): string =>
   view === null ? 'View' : expoViewName(moduleName, view);
 
 /**
@@ -104,7 +105,9 @@ const named = (moduleName: string, view: string | null): string =>
  * Android and macOS each drop for a boolean prop.
  *
  * A module still has to be installed for its element to commit as anything: this is the
- * JavaScript half. An element whose native side is missing commits as `UnimplementedNativeView`.
+ * JavaScript half. An element whose native side is missing commits as `UnimplementedNativeView` on
+ * iOS, and on Android React Native ends the app: a view a module has only on iOS is a plain view
+ * on Android here.
  */
 export const EXPO_VIEWS: Readonly<Record<string, [string, ExpoViewOptions?]>> = {
   /** `expo-image`. Takes `source` as a list, so a single `{uri}` is wrapped by the caller. */
@@ -133,20 +136,35 @@ export const EXPO_VIEWS: Readonly<Record<string, [string, ExpoViewOptions?]>> = 
    * iOS, after the Swift class, and commits as nothing on Android. `Camera` takes its pictures.
    */
   'expo-camera': ['ExpoCamera'],
-  /** `expo-apple-authentication`: Apple's Sign in with Apple button. iOS only. */
-  'apple-sign-in-button': ['ExpoAppleAuthentication'],
-  /** `expo-symbols`: SF Symbols, iOS only, and the reason `icons` is not needed for them. */
-  'expo-symbol': ['SymbolModule', { defaultProps: { type: 'monochrome' } }],
+  /**
+   * `expo-apple-authentication`: Apple's Sign in with Apple button. iOS only: a plain view on
+   * Android, where the module has no view, and where React Native would end the app for one.
+   */
+  'apple-sign-in-button': ['ExpoAppleAuthentication', { viewName: { android: null } }],
+  /**
+   * `expo-symbols`: SF Symbols, and the reason `icons` is not needed for them. A plain view on
+   * Android, where the module has no view.
+   */
+  'expo-symbol': [
+    'SymbolModule',
+    { viewName: { android: null }, defaultProps: { type: 'monochrome' } },
+  ],
   /** `expo-gl`, whose context is reached through an event rather than a prop. */
   'expo-gl': ['ExpoGL'],
-  /** `expo-glass-effect`: the iOS 26 material. Renders as a plain view where it is unavailable. */
-  'expo-glass': ['ExpoGlassEffect', { viewName: 'GlassView' }],
+  /**
+   * `expo-glass-effect`: the iOS 26 material. Renders as a plain view where it is unavailable, and
+   * is one on Android, where the module has no view.
+   */
+  'expo-glass': ['ExpoGlassEffect', { viewName: { ios: 'GlassView', android: null } }],
   /** Glass views that merge into one another when they come within `spacing` points. */
-  'expo-glass-container': ['ExpoGlassEffect', { viewName: 'GlassContainer' }],
+  'expo-glass-container': [
+    'ExpoGlassEffect',
+    { viewName: { ios: 'GlassContainer', android: null } },
+  ],
   /** `expo-mesh-gradient`: the one gradient CSS cannot express, because it has no CSS spelling. */
   'expo-mesh-gradient': ['ExpoMeshGradient', { viewName: 'MeshGradientView' }],
-  /** `expo-live-photo`, iOS only. */
-  'expo-live-photo': ['ExpoLivePhoto', { viewName: 'LivePhotoView' }],
+  /** `expo-live-photo`, iOS only: a plain view on Android, where the module has no view. */
+  'expo-live-photo': ['ExpoLivePhoto', { viewName: { ios: 'LivePhotoView', android: null } }],
   /**
    * `expo-maps`, Google's on Android and Apple's on iOS: two modules, each with one view, so each
    * its module's default. `ExpoMaps` itself is the permissions module and has no view.

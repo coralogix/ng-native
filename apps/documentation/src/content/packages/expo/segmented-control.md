@@ -7,7 +7,8 @@ summary: The platform's segmented control as a typed component, with the segment
 
 `<segmented-control>` is the native segmented control, typed for strict templates: UIKit's
 `UISegmentedControl` on iOS, AppKit's segmented control on macOS, and grouped GTK buttons on Linux.
-The desktop hosts need no community library.
+The desktop hosts need no community library. On Android the library has no native view, so the
+element is an empty view there.
 
 ## Install
 

@@ -13,12 +13,16 @@
  * as a host binding - which keeps its template checked; see `ExpoImage` for the shape.
  *
  * A library still has to be installed for its element to commit as anything. This is the
- * JavaScript half; an element whose native side is missing commits as `UnimplementedNativeView`.
+ * JavaScript half; an element whose native side is missing commits as `UnimplementedNativeView` on
+ * iOS, and on Android React Native ends the app. A view a library has no Android view for is a
+ * plain view on Android here, as the library's own component draws none there.
  */
-import { registerViewName } from '@ng-native/fabric';
+import { registerViewName, type PlatformViewName } from '@ng-native/fabric';
 
 /** Element name -> the Fabric component name, and the props its React wrapper would default. */
-export const NATIVE_VIEWS: Readonly<Record<string, [string, Record<string, unknown>?]>> = {
+export const NATIVE_VIEWS: Readonly<
+  Record<string, [string | PlatformViewName, Record<string, unknown>?]>
+> = {
   /** `react-native-webview`. */
   'web-view': ['RNCWebView', { javaScriptEnabled: true, domStorageEnabled: true }],
   /**
@@ -26,8 +30,11 @@ export const NATIVE_VIEWS: Readonly<Record<string, [string, Record<string, unkno
    * `ui-slider` from `@expo/ui`, a SwiftUI slider there.
    */
   slider: ['RNCSlider', { maximumValue: 1, minimumValue: 0, step: 0 }],
-  /** `@react-native-community/datetimepicker`. iOS and macOS: on Android the library has no view. */
-  'date-time-picker': ['RNDateTimePicker'],
+  /**
+   * `@react-native-community/datetimepicker`. iOS and macOS. A plain view on Android, where the
+   * library has no view: its component there opens a dialog and draws nothing.
+   */
+  'date-time-picker': [{ ios: 'RNDateTimePicker', android: 'View' }],
   /**
    * `@react-native-picker/picker`, whose items are `<picker-item>` children. Absent on macOS, where
    * the library has no view: use `ui-picker` from `@expo/ui`, a SwiftUI picker there.
@@ -35,13 +42,14 @@ export const NATIVE_VIEWS: Readonly<Record<string, [string, Record<string, unkno
   picker: ['RNCPicker'],
   'picker-item': ['RNCPickerItem'],
   /**
-   * `@react-native-segmented-control/segmented-control`. iOS and macOS.
+   * `@react-native-segmented-control/segmented-control`. iOS and macOS. A plain view on Android,
+   * where the library has no view: its component there is drawn in JavaScript.
    *
    * A view manager from before Fabric, run through the interop layer, which only installs the
    * `onChange` block when the prop is set - as React's handler does by being there. Without it
    * the control changes on screen and nothing hears about it.
    */
-  'segmented-control': ['RNCSegmentedControl', { onChange: true }],
+  'segmented-control': [{ ios: 'RNCSegmentedControl', android: 'View' }, { onChange: true }],
   /**
    * `@react-native-masked-view/masked-view`: its `maskElement` is a prop, not a child. On macOS
    * and Linux the desktop host draws the view itself.
