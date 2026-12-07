@@ -4843,6 +4843,52 @@ export class StyleResolver {
     return (key.rules = this.matchedBy(node));
   }
 
+  /**
+   * Whether `model`, styled in the commit running, stands for an element alike it under the same
+   * parent: no rule that asks around an element can be for it (`matchedAlone`), so an element
+   * alike it in all `signature` reads matches the same rules, under the same inherited values and
+   * tokens, and is styled the same.
+   */
+  alikeStands(model: StyleTarget): boolean {
+    const share = this.share;
+    // A key alone says nothing of the element itself (`alikeStill`): one is worked out for each
+    // element over one that shares, whether or not a rule that asks around can be for it.
+    return share !== null && this.matchedAlone(model, share);
+  }
+
+  /**
+   * Whether the share of matches `model` was found to stand in (`alikeStands`) is still the
+   * commit's: asked for each copy of it, as something matching reads can change while a commit
+   * runs (`forgetShared`).
+   */
+  alikeStill(model: StyleTarget): boolean {
+    return !!this.share?.keys.get(model) && !this.anyAnimating && this.handedOver.size === 0;
+  }
+
+  /**
+   * Style `node` as `model` was, which stands for it (`alikeStands`): the same style, inherited
+   * values, tokens and rules, in a cache of its own under its own parent, as `styledAgain` makes
+   * one. What `model` matched is not found again, nor its declarations laid over each other.
+   */
+  styledAlike(node: StyleTarget, model: StyleTarget, epoch: number): StyleCache {
+    const above = node.parent!.styleCache!;
+    const context = {};
+    const cache: StyleCache = {
+      ...model.styleCache!,
+      epoch,
+      context,
+      parentContext: above.context,
+      scope: context,
+      parentScope: above.scope,
+    };
+    node.styleCache = cache;
+    node.styleDirty = false;
+    node.ownDirty = false;
+    node.hasDirty = false;
+    node.stateDirty = false;
+    return cache;
+  }
+
   /** What is shared in the commit running, or null for none: see `matchedShared`. */
   private share: MatchShare | null = null;
   private readonly sheetIds = new WeakMap<StyleSheet, number>();

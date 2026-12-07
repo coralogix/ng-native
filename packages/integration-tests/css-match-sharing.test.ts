@@ -20,6 +20,7 @@ import {
 } from '@ng-native/fabric';
 import { compileCss, createFakeFabric, type FakeFabricNode } from '@ng-native/testing';
 import { resetStyleStats, setMatchSharing, styleStats } from '../fabric/src/css.ts';
+import { setAlikeCopies } from '../fabric/src/engine.ts';
 
 const BASE = { width: 400, height: 800, colorScheme: 'light' as const };
 
@@ -53,6 +54,9 @@ interface Scene {
 function compare(css: string | StyleSheet, steps: (scene: Scene) => void) {
   const run = (share: boolean) => {
     setMatchSharing(share);
+    // Each element matched, so that what is counted is matching: a row made as a copy of one
+    // alike it is not matched at all (`css-alike-copies.test.ts`).
+    setAlikeCopies(false);
     try {
       const fabric = createFakeFabric();
       const globalStyles = typeof css === 'string' ? sheet(css) : css;
@@ -79,6 +83,7 @@ function compare(css: string | StyleSheet, steps: (scene: Scene) => void) {
       return { commits, shared: styleStats.matchesShared, tests: styleStats.ruleTests };
     } finally {
       setMatchSharing(true);
+      setAlikeCopies(true);
     }
   };
   const off = run(false);

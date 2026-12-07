@@ -5264,7 +5264,10 @@ function unbroken(node: EngineNode): boolean {
       else if (child.inlineBox === 'drawn') text += BOX_ON_LINE;
     }
   };
-  collect(node);
+  // Asked of every text made: most hold one run of words, read as it is.
+  const held = node.childList;
+  if (held.length === 1 && held[0]!.nodeKind === 'text') text = held[0]!.nodeText;
+  else collect(node);
   const words = trimEnds(text);
   return words !== '' && !BREAKS.test(words);
 }
@@ -7237,6 +7240,293 @@ const NODE_FIELDS = new Set([
   }),
   '__ngContext__',
 ]);
+
+/**
+ * How an alike copy treats each field a node is made with (`Engine.copiedAlike`): `same` is
+ * compared between a new node and the one it would be a copy of, `own` is the node's own, compared
+ * in a way of its own or not at all, and `made` is what making a node writes, which a copy writes
+ * too. A field written to a node later is none of these: a node that holds one of the engine's
+ * is no copy of another, and nothing is copied from it (`nothingWritten`).
+ */
+export const ALIKE_FIELDS = {
+  props: 'own',
+  nodeText: 'own',
+  childList: 'own',
+  parent: 'own',
+  listeners: 'own',
+  classes: 'own',
+  keptAttributes: 'own',
+  templateSheet: 'same',
+  hostSheet: 'same',
+  customProperties: 'same',
+  styleCache: 'made',
+  styleDirty: 'made',
+  ownDirty: 'made',
+  styleCommitted: 'made',
+  fitContainer: 'same',
+  heightBasis: 'same',
+  hasDirty: 'made',
+  stateDirty: 'made',
+  ownStyle: 'same',
+  claimed: 'same',
+  dormantHoists: 'same',
+  committed: 'made',
+  committedUnder: 'made',
+  kept: 'same',
+  remeasure: 'same',
+  oneWord: 'made',
+  raised: 'same',
+  propsDirty: 'made',
+  structureDirty: 'made',
+  subtreeDirty: 'made',
+  touchWithin: 'same',
+  box: 'same',
+  words: 'same',
+  anonymous: 'same',
+  spanned: 'same',
+  inlineBox: 'same',
+  plainSpan: 'same',
+  outsideCascade: 'same',
+  styled: 'same',
+  browserStyled: 'same',
+  bornIn: 'made',
+  truncates: 'same',
+  inlineInherits: 'same',
+  line: 'same',
+  inside: 'same',
+  wrapper: 'same',
+  transitions: 'same',
+  playing: 'same',
+  scrolled: 'same',
+  owned: 'same',
+  nodeKind: 'own',
+  tag: 'own',
+  engine: 'own',
+} as const satisfies Record<string, 'same' | 'own' | 'made'>;
+
+/** How many fields a node is made with: one after them was written to it later. */
+const MADE_WITH = Object.keys(new RetainedNode('element', '', undefined as never)).length;
+
+/** How many elements under one parent are kept to copy from in a commit: see `copiedAlike`. */
+const ALIKE_MODELS = 4;
+
+/**
+ * How many new elements in a row under one parent may be a copy of none before no more are
+ * asked: a list whose rows each differ is asked this of its first rows, and not of the rest.
+ */
+const ALIKE_MISSES = 16;
+
+/** An element made in the commit running, which a sibling alike it may be a copy of. */
+interface AlikeModel {
+  readonly node: EngineNode;
+  /** Whether it can be copied from, once that has been asked: see `Engine.plainlyMade`. */
+  plain: boolean | undefined;
+  copies: number;
+}
+
+/** What an element would be a copy of, in a run that checks, and what the engine kept before it. */
+interface AlikeChecked {
+  readonly model: EngineNode;
+  readonly sizes: readonly number[];
+}
+
+/** What a test reads: how many nodes were made as a copy of one alike. */
+export const alikeStats = { copied: 0 };
+
+/** Whether `Engine.copiedAlike` copies anything: off only in a test, to compare with. */
+let alikeCopies = true;
+
+/** Make alike elements as copies, or each on its own: for a test that compares the two. */
+export function setAlikeCopies(on: boolean): void {
+  alikeCopies = on;
+}
+
+/**
+ * Set by a test run to have every element that would be made as a copy made on its own as well,
+ * and the two compared: see `Engine.checkCopy`.
+ */
+export const alikeCheck = !!(globalThis as { ɵngNativeAlikeCheck?: boolean }).ɵngNativeAlikeCheck;
+
+/**
+ * Whether the engine has written nothing of its own to a node beyond what it was made with. A
+ * field of another's, as Angular's `__ngContext__`, is nothing the engine reads; one of the
+ * engine's left undefined is as good as not there.
+ */
+function nothingWritten(node: EngineNode): boolean {
+  const fields = node as unknown as Record<string, unknown>;
+  let at = 0;
+  // Its own fields come first, in the order they were written: no list of them is made.
+  for (const name in fields) {
+    if (at++ < MADE_WITH) continue;
+    if (fields[name] !== undefined && name in ENGINE_NODE_FIELDS) return false;
+  }
+  return true;
+}
+
+/** Whether two nodes have the same classes in the same order. */
+function sameClasses(classes: Set<string> | null, others: Set<string> | null): boolean {
+  if (classes === others) return true;
+  if (classes === null || others === null || classes.size !== others.size) return false;
+  const theirs = others.values();
+  for (const name of classes) if (name !== theirs.next().value) return false;
+  return true;
+}
+
+/** Whether two records hold the same keys, each with the very same value. */
+function sameRecord(
+  own: Readonly<Record<string, unknown>> | undefined,
+  theirs: Readonly<Record<string, unknown>> | undefined,
+): boolean {
+  if (own === theirs) return true;
+  if (own === undefined || theirs === undefined) return false;
+  let count = 0;
+  for (const key in own) {
+    if (own[key] !== theirs[key] || !(key in theirs)) return false;
+    count++;
+  }
+  for (const _ in theirs) count--;
+  return count === 0;
+}
+
+/**
+ * Whether a new node has every `same` field of `ALIKE_FIELDS` as `model` has it, once made. Read
+ * by name, not from the table: this is asked of every node that could be a copy.
+ */
+// eslint-disable-next-line complexity
+function sameFields(node: RetainedNode, model: RetainedNode): boolean {
+  return (
+    node.templateSheet === model.templateSheet &&
+    node.hostSheet === model.hostSheet &&
+    node.customProperties === model.customProperties &&
+    node.fitContainer === model.fitContainer &&
+    node.heightBasis === model.heightBasis &&
+    node.ownStyle === model.ownStyle &&
+    node.claimed === model.claimed &&
+    node.dormantHoists === model.dormantHoists &&
+    node.kept === model.kept &&
+    node.remeasure === model.remeasure &&
+    node.raised === model.raised &&
+    node.touchWithin === model.touchWithin &&
+    node.box === model.box &&
+    node.words === model.words &&
+    node.anonymous === model.anonymous &&
+    node.spanned === model.spanned &&
+    node.inlineBox === model.inlineBox &&
+    node.plainSpan === model.plainSpan &&
+    node.outsideCascade === model.outsideCascade &&
+    node.styled === model.styled &&
+    node.browserStyled === model.browserStyled &&
+    node.truncates === model.truncates &&
+    node.inlineInherits === model.inlineInherits &&
+    node.line === model.line &&
+    node.inside === model.inside &&
+    node.wrapper === model.wrapper &&
+    node.transitions === model.transitions &&
+    node.playing === model.playing &&
+    node.scrolled === model.scrolled &&
+    node.owned === model.owned
+  );
+}
+
+/**
+ * Whether a node never made is alike `model`, made in the commit running, in itself and in all
+ * it holds: every field a node is made with that the engine reads to make it, and nothing of
+ * the engine's written to it since. Its words are its own, but for whether a paragraph's are one.
+ */
+function alikeNode(node: EngineNode, model: EngineNode): boolean {
+  if (node.tag !== model.tag || node.nodeKind !== model.nodeKind) return false;
+  if (node.nodeKind === 'anchor') return true;
+  if (node.committed !== null || node.bornIn !== undefined) return false;
+  if (node.nodeKind === 'element' && !alikeElement(node, model)) return false;
+  const [made, like] = [node, model] as unknown as [RetainedNode, RetainedNode];
+  return sameFields(made, like) && nothingWritten(node);
+}
+
+/** Whether two elements are given the same classes and props: what tells most apart. */
+const alikeGiven = (node: EngineNode, model: EngineNode): boolean =>
+  sameClasses(node.classes, model.classes) && sameRecord(node.props, model.props);
+
+/** `alikeNode` for an element: what it is given in its template, and each node it holds. */
+function alikeElement(node: EngineNode, model: EngineNode): boolean {
+  if (!alikeGiven(node, model)) return false;
+  // Who listens is read when an event comes, and a view is asked for one by a prop.
+  if (!sameRecord(node.keptAttributes, model.keptAttributes)) return false;
+  const children = node.childList;
+  const alike = model.childList;
+  if (children.length !== alike.length) return false;
+  for (let at = 0; at < children.length; at++) {
+    if (!alikeNode(children[at]!, alike[at]!)) return false;
+  }
+  return model.oneWord === undefined || unbroken(node) === model.oneWord;
+}
+
+/**
+ * Whether an element has no style or size of its own, and is no field or modal's host, each of
+ * which holds something of its own on native. A view that takes its text as a prop is told by the
+ * text in it having no view (`Engine.plainlyHolds`).
+ */
+function plainView(node: EngineNode, viewName: string): boolean {
+  const props = node.props;
+  if (props['style'] !== undefined || props[STYLE_OVERRIDE] !== undefined) return false;
+  if (props[INTRINSIC_SIZE] !== undefined || viewName === MODAL_HOST) return false;
+  return !TEXT_INPUTS.has(viewName);
+}
+
+/** Keep `node` to copy from under its parent, in place of one nothing was copied from. */
+function keptToCopy(models: AlikeModel[] | undefined, node: EngineNode): AlikeModel[] {
+  const model: AlikeModel = { node, plain: undefined, copies: 0 };
+  if (models === undefined) return [model];
+  if (models.length < ALIKE_MODELS) models.push(model);
+  else {
+    // The oldest of those nothing was copied from goes, so that no one place is given up each time.
+    let unused = 0;
+    while (unused < models.length && models[unused]!.copies !== 0) unused++;
+    if (unused < models.length) {
+      models.splice(unused, 1);
+      models.push(model);
+    }
+  }
+  return models;
+}
+
+/** A collection the engine or its resolver keeps nodes in: see `Engine.keptIn`. */
+type Registry = Map<unknown, unknown> | Set<unknown> | WeakMap<object, unknown> | WeakSet<object>;
+
+/** Whether two values are the same, through every object and list in them: see `checkCopy`. */
+function sameValue(a: unknown, b: unknown): boolean {
+  if (a === b) return true;
+  if (typeof a !== 'object' || typeof b !== 'object' || a === null || b === null) return false;
+  if (Array.isArray(a) !== Array.isArray(b)) return false;
+  const keys = Object.keys(a);
+  if (keys.length !== Object.keys(b).length) return false;
+  const left = a as Record<string, unknown>;
+  const right = b as Record<string, unknown>;
+  return keys.every((key) => key in right && sameValue(left[key], right[key]));
+}
+
+/** How an element made on its own is styled unlike `model`, or null: see `Engine.checkCopy`. */
+function unlikeStyled(
+  made: EngineNode,
+  model: EngineNode,
+  own: Committed,
+  theirs: Committed,
+): string | null {
+  if (made.oneWord !== model.oneWord) return 'is one word, or is not';
+  if (!sameValue(own.props, theirs.props)) {
+    return `has ${JSON.stringify(own.props)} for ${JSON.stringify(theirs.props)}`;
+  }
+  const [style, alike] = [made.styleCache!, model.styleCache!];
+  for (const part of ['style', 'inherited', 'tokens', 'rules', 'important', 'tiled'] as const) {
+    if (!sameValue(style[part], alike[part])) return `has another ${part}`;
+  }
+  return null;
+}
+
+const isRegistry = (value: unknown): value is Registry =>
+  value instanceof Map ||
+  value instanceof Set ||
+  value instanceof WeakMap ||
+  value instanceof WeakSet;
 
 /**
  * Give every node members of a package's own, on the prototype they share: a getter, a method.
@@ -17006,7 +17296,30 @@ export class Engine implements HostEngine {
     if (node.flow !== undefined) return this.reconcileInFlow(node, node.flow, viewName, context);
     // A node with no flow of its own holds nothing in a line: each child is its own view under it.
     const handles: FabricNode[] = [];
+    // The elements made here that one after them may be a copy of: see `copiedAlike`.
+    let models: AlikeModel[] | undefined;
+    // Whether any may be, asked once and only where an element is new: an only child is alike none.
+    let copies: boolean | undefined;
+    // How many new elements since the last copy were a copy of none: see `ALIKE_MISSES`.
+    let misses = 0;
     for (const child of node.childList) {
+      const fresh =
+        child.nodeKind === 'element' &&
+        !child.committed &&
+        (copies ??= node.childList.length > 1 && this.copiesAlike());
+      // In a run that checks, what it would be a copy of: it is made on its own, and compared.
+      let checked: AlikeChecked | undefined;
+      // Null where it is alike none, and false where it is alike one that nothing is copied from.
+      let model: EngineNode | null | false = null;
+      if (fresh && models !== undefined) {
+        model = this.copiedAlike(child, models);
+        if (model && !alikeCheck) {
+          handles.push(this.copyAlike(child, model, node));
+          misses = 0;
+          continue;
+        }
+        if (model) checked = { model, sizes: this.registrySizes() };
+      }
       const clean = this.cleanUnder(node, child, context);
       if (clean) {
         handles.push(clean);
@@ -17028,8 +17341,238 @@ export class Engine implements HostEngine {
           ? this.reconcileText(node, child, viewName, context)
           : this.reconcileUnder(node, child, context);
       if (handle) handles.push(handle);
+      if (fresh && handle) {
+        if (checked !== undefined) this.checkCopy(child, checked);
+        // Kept to copy from, but for one alike what is not copied from: it is not either.
+        if (model !== false && child.committedUnder === node) models = keptToCopy(models, child);
+        if (!model && ++misses > ALIKE_MISSES) copies = false;
+      }
     }
     return node.ordered ? this.inOrder(node, handles) : handles;
+  }
+
+  /**
+   * Whether an element new to a commit may be made as a copy of a sibling alike it, with the
+   * engine as it is: nothing a sheet draws a box for, no layout of CSS's, where a box's place
+   * among its siblings is read, and no commit that only paints, settles a layout or reads how
+   * narrow words go, each of which makes a node otherwise than `copyAlike` does.
+   */
+  private copiesAlike(): boolean {
+    return (
+      alikeCopies &&
+      this.generated === null &&
+      !(this.asked & CSS_LAYOUT) &&
+      !this.paintOnly &&
+      !this.settling &&
+      this.wordsOf === null &&
+      this.narrowed === null
+    );
+  }
+
+  /**
+   * The sibling an element new to this commit is made as a copy of, made before it in the same
+   * commit and alike it, null for one that is alike none, or false for one alike a sibling that
+   * nothing is copied from. A list's rows are alike but for
+   * their words, and the same rules, the same inherited values and the same own props come to
+   * the same views with the same props: each way the rows differ is worked out once, and every
+   * other row is a copy, with nothing matched, styled, merged or laid out for it again. That is
+   * most of what creating a long list took.
+   *
+   * Alike is every field a node is made with (`alikeNode`), under the same parent, with nothing
+   * the engine wrote to either since. What is copied from is an element whose own making left
+   * nothing but its views (`plainlyMade`), asked once and only when a sibling is alike it. Kept
+   * for one commit and one parent: what making an element reads of the engine and of what is
+   * over it does not change within one.
+   */
+  private copiedAlike(child: EngineNode, models: readonly AlikeModel[]): EngineNode | null | false {
+    for (const model of models) {
+      // Alike one that is no plain element, as far as a glance tells, it is taken for none
+      // either: a list of rows styled inline asks this of each row, and no more.
+      if (model.plain === false && alikeGiven(child, model.node)) return false;
+      if (model.plain === false || !alikeNode(child, model.node)) continue;
+      // Asked of the engine again: an element made since the first can have asked a layout of it.
+      if (!this.copiesAlike()) return false;
+      model.plain ??= this.plainlyMade(model.node);
+      if (!model.plain) return false;
+      // The share of matches it was styled in is gone, as a child list changed since: what it
+      // matched is no longer any other's.
+      if (!this.styles.alikeStill(model.node)) continue;
+      model.copies++;
+      return model.node;
+    }
+    return null;
+  }
+
+  /**
+   * Whether making a node, and all it holds, left nothing but what a copy of it is given
+   * (`copyAlike`): its views as its parent holds them, a style of rules that ask nothing around
+   * it, no style or size of its own, no field of the engine's written to it, and no part in
+   * anything the engine keeps nodes in.
+   */
+  private plainlyMade(node: EngineNode): boolean {
+    const made = node.committed;
+    if (made === null) return false;
+    // What is cheapest to ask, first: a list of rows styled inline asks this of two of them.
+    if (node.nodeKind === 'element' && !plainView(node, made.viewName)) return false;
+    if (!nothingWritten(node) || this.keptIn(node)) return false;
+    if (node.nodeKind === 'text') return true;
+    return this.plainlyStyled(node) && this.plainlyHolds(node, made);
+  }
+
+  /** Whether the views an element was made with are those of what it holds, each plainly made. */
+  private plainlyHolds(node: EngineNode, made: Committed): boolean {
+    let at = 0;
+    for (const child of node.childList) {
+      if (child.nodeKind === 'anchor') continue;
+      if (child.committed?.handle !== made.childHandles[at++]) return false;
+      if (!this.plainlyMade(child)) return false;
+    }
+    return at === made.childHandles.length;
+  }
+
+  /** Whether an element's style is the one it was made with, which an element alike it has too. */
+  private plainlyStyled(node: EngineNode): boolean {
+    if (node.styleCommitted !== node.styleCache) return false;
+    return this.styles.alikeStands(node);
+  }
+
+  /** The props a copy is created with, by the props of what it is a copy of: see `copyAlike`. */
+  private readonly alikeSent = new WeakMap<object, Record<string, unknown>>();
+
+  /**
+   * Make `node` and all it holds as `model` was made, which it is alike (`copiedAlike`): the
+   * same view with the same props, a style of its own with what `model`'s holds, and what
+   * `reconcile` and `create` note of every node they make. Its words are its own.
+   */
+  private copyAlike(node: EngineNode, model: EngineNode, parent: EngineNode): FabricNode {
+    const made = model.committed!;
+    const viewName = made.viewName;
+    const tag = nextTag();
+    const element = node.nodeKind === 'element';
+    this.noteCopy(node, element);
+    const childHandles: FabricNode[] = [];
+    let props = made.props;
+    let sent: Record<string, unknown> | undefined;
+    if (element) {
+      node.styleCommitted = this.styles.styledAlike(node, model, this.styleEpoch);
+      this.copyChildren(node, model, childHandles);
+      node.oneWord = model.oneWord;
+      sent = this.alikeSent.get(props);
+      if (sent === undefined) this.alikeSent.set(props, (sent = this.processed(props, false)));
+    } else {
+      props = { text: paragraphText(node) };
+      sent = { text: props['text'] };
+    }
+    const handle = this.fabric.createNode(tag, viewName, this.rootTag, sent, node);
+    for (const child of childHandles) this.fabric.appendChild(handle, child);
+    node.committed = { handle, tag, props, childHandles, viewName };
+    node.committedUnder = parent;
+    node.bornIn = this.stats.commits;
+    node.propsDirty = false;
+    node.structureDirty = false;
+    node.subtreeDirty = false;
+    return handle;
+  }
+
+  /** Copy each node `node` holds from the one `model` holds in its place: see `copyAlike`. */
+  private copyChildren(node: EngineNode, model: EngineNode, handles: FabricNode[]): void {
+    const children = node.childList;
+    const alike = model.childList;
+    for (let at = 0; at < children.length; at++) {
+      const child = children[at]!;
+      if (child.nodeKind !== 'anchor') handles.push(this.copyAlike(child, alike[at]!, node));
+    }
+  }
+
+  /** What is noted of every node made, for a copy: see `copyAlike`. */
+  private noteCopy(node: EngineNode, element: boolean): void {
+    alikeStats.copied++;
+    this.stats.createdNodes++;
+    if (this.notesMoves) (element ? this.movedBoxes : this.grownBoxes).add(node);
+    if (!(this.asked & LAYOUTS)) return;
+    // As `reconcile` notes a node styled anew, and `clearFlags` one whose props were marked.
+    if (element || node.propsDirty || node.structureDirty) this.noteChanged(node);
+    // As `relayout` notes a box given styles while any box is fitted to what it holds.
+    if (element && node.propsDirty && this.fits.size) this.restyled.add(node);
+  }
+
+  /** What the engine and its resolver keep nodes in, as of the commit running: see `keptIn`. */
+  private registries: Registry[] = [];
+  private registriesIn = -1;
+
+  private registriesNow(): readonly Registry[] {
+    if (this.registriesIn === this.styleEpoch) return this.registries;
+    this.registriesIn = this.styleEpoch;
+    // What a copy is put in, as every node made is: see `copyAlike`.
+    const made = new Set<unknown>([this.changed, this.movedBoxes, this.grownBoxes, this.restyled]);
+    this.registries = [
+      ...Object.values(this),
+      ...Object.values(this.styles),
+      holdsMask,
+      holdsBackground,
+      truncatedBy,
+      oneFonts,
+    ].filter((each): each is Registry => isRegistry(each) && !made.has(each));
+    return this.registries;
+  }
+
+  /**
+   * Whether anything the engine keeps nodes in holds this one: a box fitted to what it holds, one
+   * a height is a share of, one a pointer is on. Each is noted for a node as it is made, by what
+   * its style or its place asks, and none is noted for a copy.
+   */
+  private keptIn(node: EngineNode): boolean {
+    for (const registry of this.registriesNow()) if (registry.has(node)) return true;
+    return false;
+  }
+
+  private registrySizes(): number[] {
+    return this.registriesNow().map((each) => ('size' in each ? each.size : 0));
+  }
+
+  /**
+   * In a run that checks (`alikeCheck`): an element that would have been made as a copy was made
+   * on its own, and it has to have come to what the copy would have been. The same views with
+   * the same props, the same style, every field a node is made with as `model` has it, nothing
+   * of the engine's written to it, and no part in anything the engine keeps nodes in.
+   */
+  private checkCopy(node: EngineNode, check: AlikeChecked): void {
+    const fail = (what: string): never => {
+      throw new Error(`[angular-native] <${node.tag}> would be a copy of one unlike it: ${what}`);
+    };
+    this.registrySizes().forEach((size, at) => {
+      if (size !== check.sizes[at]) fail(`a registry grew by ${size - check.sizes[at]!}`);
+    });
+    const compare = (made: EngineNode, model: EngineNode): void => {
+      if (made.nodeKind === 'anchor') return;
+      const [own, theirs] = [made.committed, model.committed];
+      if (!own || !theirs) return fail(`<${made.tag}> has no view`);
+      const unlike = this.unlikeMade(made, model, own, theirs);
+      if (unlike !== null) fail(`<${made.tag}> ${unlike}`);
+      made.childList.forEach((child, at) => compare(child, model.childList[at]!));
+    };
+    compare(node, check.model);
+  }
+
+  /** How a node made on its own is unlike what a copy of `model` would be, or null: `checkCopy`. */
+  private unlikeMade(
+    made: EngineNode,
+    model: EngineNode,
+    own: Committed,
+    theirs: Committed,
+  ): string | null {
+    if (own.viewName !== theirs.viewName) return `is a ${own.viewName}`;
+    if (own.childHandles.length !== theirs.childHandles.length) return 'holds other views';
+    if (!nothingWritten(made)) return 'had a field written to it';
+    if (this.keptIn(made)) return 'is kept by the engine';
+    const fields = [made, model] as unknown as Record<string, unknown>[];
+    for (const [name, how] of Object.entries(ALIKE_FIELDS)) {
+      if (how === 'same' && fields[0]![name] !== fields[1]![name]) return `has another ${name}`;
+    }
+    if (made.nodeKind === 'text') {
+      return own.props['text'] === paragraphText(made) ? null : 'has other words';
+    }
+    return unlikeStyled(made, model, own, theirs);
   }
 
   /** `reconcileChildren` for a block: its children, with each run of boxes in its line box. */
