@@ -30,7 +30,8 @@ export class Player implements OnDestroy {
 
 The shortcut is written as `[shortcut]` writes one, with `mod` for Cmd. `register` answers the
 function that gives it back, or `null` when macOS refuses the chord, as it does one another app
-already holds. Each takes only that exact chord, and needs no Accessibility permission. A reload
+already holds, or a key a Mac keyboard lacks (`Insert`, `Pause`, `ScrollLock`, `ContextMenu`).
+Each takes only that exact chord, and needs no Accessibility permission. A reload
 gives back every shortcut the app held.
 
 ## Reference

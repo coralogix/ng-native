@@ -87,7 +87,9 @@ TEST_CASE("a reloaded app's global shortcuts are given back, so none outlives th
   first->call("register", dynamic::array(1, chord("b", true)));
   first->call("register", dynamic::array(2, chord("n", true)));
   first.reset();
-  auto second = ngn::makeGlobalShortcutsModule(host);
+  std::vector<std::string> events;
+  auto second = recording(ngn::makeGlobalShortcutsModule(host), events);
   CHECK(backend->log == std::vector<std::string>{"add 1 meta+b", "add 2 meta+n", "remove 1", "remove 2"});
   host->press(1);
+  CHECK(events.empty());
 }

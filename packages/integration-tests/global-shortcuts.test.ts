@@ -81,6 +81,19 @@ it('gives back every shortcut it holds when it goes', () => {
   });
   shortcuts.register('mod+b', () => {});
   shortcuts.register('mod+n', () => {});
+  const ids = host.log.map((line) => line.split(' ')[1]);
   shortcuts.ngOnDestroy();
-  assert.deepEqual(host.log.slice(2), ['unregister 1', 'unregister 2']);
+  assert.deepEqual(host.log.slice(2), ids.map((id) => `unregister ${id}`));
+});
+
+it('gives two instances different ids, so one never takes back the other\'s shortcut', () => {
+  const host = fakeHost();
+  const make = () =>
+    injectService(GlobalShortcuts, {
+      providers: [{ provide: GlobalShortcuts.SOURCE, useValue: host.native }],
+    });
+  make().register('mod+b', () => {});
+  make().register('mod+n', () => {});
+  const ids = host.log.map((line) => line.split(' ')[1]);
+  assert.notEqual(ids[0], ids[1]);
 });

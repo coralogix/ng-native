@@ -41,6 +41,9 @@ function globalShortcutsSource(): NativeGlobalShortcuts | null {
   };
 }
 
+/** One count for every instance, as the host knows each id from any of them. */
+let nextId = 1;
+
 @Service()
 export class GlobalShortcuts {
   /** Overridden in a test with a fake host. */
@@ -51,7 +54,6 @@ export class GlobalShortcuts {
 
   private readonly native = inject(GlobalShortcuts.SOURCE);
   private readonly actions = new Map<number, () => void>();
-  private nextId = 1;
   private readonly unsubscribe =
     this.native?.subscribe((event) => this.actions.get(event.id)?.()) ?? null;
 
@@ -68,7 +70,7 @@ export class GlobalShortcuts {
     const native = this.native;
     if (!native) return null;
     const chord = parseShortcut(shortcut, 'macos');
-    const id = this.nextId++;
+    const id = nextId++;
     if (!native.register(id, chord)) return null;
     this.actions.set(id, action);
     return () => {
