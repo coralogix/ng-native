@@ -141,10 +141,13 @@ TEST_CASE("a view with desktop props is mounted with its children under it, not 
     auto node = p.descriptor.createShadowNode(ShadowNodeFragment{.props = props}, family);
     return node->getTraits();
   };
-  // A box with a background is a view, but Fabric mounts its children beside it.
+  // A box with a background is a view. Fabric mounts its children beside it, except on macOS,
+  // which keeps them under it (drawn-children.h).
   auto plain = traitsOf(folly::dynamic::object("backgroundColor", 0xff0000ff));
   CHECK(plain.check(ShadowNodeTraits::Trait::FormsView));
-  CHECK_FALSE(plain.check(ShadowNodeTraits::Trait::FormsStackingContext));
+  CHECK(plain.check(ShadowNodeTraits::Trait::FormsStackingContext) == ngn::kDrawnViewsKeepChildren);
+  // With nothing to draw, nothing asks for one.
+  CHECK_FALSE(traitsOf(folly::dynamic::object()).check(ShadowNodeTraits::Trait::FormsStackingContext));
 
   std::vector<folly::dynamic> asking{
       folly::dynamic::object("desktopCursor", "grab"),

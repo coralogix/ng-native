@@ -276,7 +276,7 @@ static ngn::InputDispatcher *gViewInput;
 - (NSView *)hitTest:(NSPoint)point {
   CATransform3D t = _transform;
   if (CATransform3DIsIdentity(t)) {
-    return [super hitTest:point];
+    return [self hitTestOverflow:point];
   }
   const CGFloat columns[16] = {
       t.m11, t.m12, t.m13, t.m14, t.m21, t.m22, t.m23, t.m24, t.m31, t.m32, t.m33, t.m34, t.m41, t.m42, t.m43, t.m44};
@@ -289,7 +289,28 @@ static ngn::InputDispatcher *gViewInput;
   if (!local) {
     return nil;
   }
-  return [super hitTest:NSMakePoint(origin.x + local->x, origin.y + local->y)];
+  return [self hitTestOverflow:NSMakePoint(origin.x + local->x, origin.y + local->y)];
+}
+
+// AppKit finds a subview only inside its superview's frame. A child drawn past this view's edge,
+// where its overflow is visible, is found there too, as the core's hit test finds it
+// (ViewTree::hitTest), so a click focuses it.
+- (NSView *)hitTestOverflow:(NSPoint)point {
+  NSView *hit = [super hitTest:point];
+  if (hit != nil || self.hidden || self.superview == nil || _layout.overflowInset == EdgeInsets{}) {
+    return hit;
+  }
+  auto viewProps = std::dynamic_pointer_cast<const ViewProps>(_props);
+  if (viewProps && viewProps->yogaStyle.overflow() != facebook::yoga::Overflow::Visible) {
+    return nil;
+  }
+  NSPoint inSelf = [self convertPoint:point fromView:self.superview];
+  for (NSView *child in self.subviews.reverseObjectEnumerator) {
+    if (NSView *found = [child hitTest:inSelf]) {
+      return found;
+    }
+  }
+  return nil;
 }
 
 // Any tabIndex takes the focus, -1 too, as on the web: out of Tab order, but where a click or the
@@ -861,6 +882,12 @@ static BOOL focusFromKeyboard() {
     [self.layer addSublayer:layer];
     [_shadowLayers addObject:layer];
   }
+}
+
+// A plain View takes no text, so it has no input context for AppKit to look up as it is added
+// to a window and taken out of one. A subclass that takes text keeps AppKit's.
+- (NSTextInputContext *)inputContext {
+  return self.class == NGNView.class ? nil : [super inputContext];
 }
 
 // A plain View whose box the layer draws on its own (its background, corners and border) draws
