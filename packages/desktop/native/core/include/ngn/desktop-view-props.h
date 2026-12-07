@@ -10,6 +10,7 @@
 #pragma once
 
 #include "ngn/desktop-props.h"
+#include "ngn/drawn-children.h"
 #include "ngn/scrollers.h"
 
 #include <react/renderer/components/scrollview/ScrollViewProps.h>
@@ -19,6 +20,7 @@
 #include <react/renderer/core/ConcreteComponentDescriptor.h>
 
 #include <optional>
+#include <type_traits>
 
 namespace ngn {
 
@@ -67,7 +69,8 @@ class DesktopScrollViewProps final : public facebook::react::ScrollViewProps, pu
 DesktopProps desktopProps(const facebook::react::Props &props);
 
 // React Native's component with `DesktopPropsT`, which derives from the props its shadow node
-// reads. Everything else (traits, flattening, state, measuring) is the shadow node's own.
+// reads. Everything else (traits, flattening, state, measuring) is the shadow node's own, but for
+// a View on macOS, which keeps the children of a view that draws a box (drawn-children.h).
 template <class ShadowNodeT, class DesktopPropsT>
 class DesktopPropsComponentDescriptor final : public facebook::react::ConcreteComponentDescriptor<ShadowNodeT> {
   using Base = facebook::react::ConcreteComponentDescriptor<ShadowNodeT>;
@@ -96,7 +99,40 @@ class DesktopPropsComponentDescriptor final : public facebook::react::ConcreteCo
     return std::make_shared<const DesktopPropsT>(context, *source, rawProps);
   }
 
+  std::shared_ptr<facebook::react::ShadowNode> createShadowNode(
+      const facebook::react::ShadowNodeFragment &fragment,
+      const facebook::react::ShadowNodeFamily::Shared &family) const override {
+    auto node = Base::createShadowNode(fragment, family);
+    if constexpr (kKeepsDrawnChildren) {
+      keepDrawnChildren(*node);
+    }
+    return node;
+  }
+
+  std::shared_ptr<facebook::react::ShadowNode> cloneShadowNode(
+      const facebook::react::ShadowNode &sourceShadowNode,
+      const facebook::react::ShadowNodeFragment &fragment) const override {
+    auto node = Base::cloneShadowNode(sourceShadowNode, fragment);
+    if constexpr (kKeepsDrawnChildren) {
+      keepDrawnChildren(*node);
+    }
+    return node;
+  }
+
+  void appendChild(
+      const std::shared_ptr<const facebook::react::ShadowNode> &parentShadowNode,
+      const std::shared_ptr<const facebook::react::ShadowNode> &childShadowNode) const override {
+    Base::appendChild(parentShadowNode, childShadowNode);
+    if constexpr (kKeepsDrawnChildren) {
+      // Appended before the parent is sealed, as ConcreteComponentDescriptor::appendChild appends.
+      keepDrawnChildrenAfterAppend(const_cast<facebook::react::ShadowNode &>(*parentShadowNode), *childShadowNode);
+    }
+  }
+
  private:
+  static constexpr bool kKeepsDrawnChildren =
+      kDrawnViewsKeepChildren && std::is_same_v<ShadowNodeT, facebook::react::ViewShadowNode>;
+
   // The parser records the keys a props class reads the first time it is prepared, so it has to
   // be prepared for DesktopPropsT before ConcreteComponentDescriptor prepares it for the base
   // props, whose keys are a subset and add nothing once the parser is ready.
