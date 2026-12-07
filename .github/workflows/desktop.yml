@@ -521,6 +521,26 @@ jobs:
           compression-level: 0
           if-no-files-found: error
 
+  # One issue per workflow, or a comment on the one already open. A job of its own so `issues: write`
+  # is on this job alone. See .github/actions/report-scheduled-failure.
+  report-failure:
+    needs: [changes, core-linux, host-linux, host-macos, prebuilt-host-linux, prebuilt-host]
+    if: failure() && github.event_name == 'schedule' && github.repository == 'coralogix/ng-native'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            .github/actions/report-scheduled-failure
+            scripts/report-scheduled-failure.mjs
+          sparse-checkout-cone-mode: false
+      - uses: ./.github/actions/report-scheduled-failure
+
   # The one check to require on `main` for this workflow. Path filters skip jobs here, and GitHub keeps a
   # skipped required check pending, so no job is required itself: this one needs them all, always
   # runs, and passes only when each ended `success` or `skipped`. `failure`, `cancelled` and anything
@@ -535,6 +555,7 @@ jobs:
       - host-macos
       - prebuilt-host-linux
       - prebuilt-host
+      - report-failure
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
