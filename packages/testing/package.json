@@ -163,7 +163,7 @@
   "scripts": {
     "build": "ngc -p tsconfig.build.json",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "test": "node --import ./runner/register.mjs --test \"src/**/*.node.test.ts\" && vitest run"
+    "test": "node ../../scripts/node-test.mjs --import ./runner/register.mjs \"src/**/*.node.test.ts\" && vitest run"
   },
   "license": "MIT",
   "homepage": "https://ng-native.com/packages/testing",
