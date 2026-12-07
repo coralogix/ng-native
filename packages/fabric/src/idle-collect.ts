@@ -29,8 +29,8 @@
  * data should not have its JavaScript wait that long, again and again, for memory it may grow back
  * into. The trim stays out of the app's way: it follows only the idle collection, never the one
  * `maxWaitMs` forced on a busy app; a commit that changed something stops it; and so does a turn
- * that comes more than `trimMs` late, because something else held the JavaScript thread. The app's
- * next idle collection starts it again.
+ * that comes more than twice `trimMs` late, because something else held the JavaScript thread. The
+ * app's next idle collection starts it again.
  */
 export class IdleCollector {
   private destroyed = 0;
@@ -129,8 +129,10 @@ export class IdleCollector {
    * not go under it, `count` how many trimmed so far. A trimming one that took longer than
    * `trimBudgetMs` is the last. The idle collection, `count` 0, is not held to it: it also frees what
    * the removed views left, which a large list makes long, and the heap they grew is what the
-   * trimming gives back. A trimming one that comes more than `trimMs` late does not run: whatever
-   * held the JavaScript thread up is work the app is doing, and the trim leaves it alone.
+   * trimming gives back. A trimming one that comes more than twice `trimMs` late does not run:
+   * whatever held the JavaScript thread up is work the app is doing, and the trim leaves it alone.
+   * React Native fires a timer on the first frame after it is due, so one `trimMs` of lateness,
+   * a 60 Hz frame and the hand-off to the JavaScript thread, is only the timer.
    */
   private collectAndTrim(smallest: number | undefined, stalled: number, count: number): void {
     const started = now();
@@ -144,7 +146,7 @@ export class IdleCollector {
     const due = now() + this.trimMs;
     this.trim = setTimeout(() => {
       this.trim = null;
-      if (now() - due > this.trimMs) return;
+      if (now() - due > 2 * this.trimMs) return;
       this.collectAndTrim(Math.min(size, smallest), stalled, count + 1);
     }, this.trimMs);
   }

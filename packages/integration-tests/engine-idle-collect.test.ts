@@ -321,7 +321,8 @@ describe('trimming the heap after the idle collection', () => {
     assert.equal(collections, 1, 'and no trim among the work of the app');
   });
 
-  it('stops trimming at a turn that comes late, the thread held up by other work', () => {
+  /** The collections the trim runs when other work holds the turn after the fourth up by `late` ms. */
+  function trimWithALateTurn(late: number): number {
     const had = Object.getOwnPropertyDescriptor(globalThis, 'performance');
     let clock = 0;
     Object.defineProperty(globalThis, 'performance', {
@@ -331,17 +332,25 @@ describe('trimming the heap after the idle collection', () => {
     try {
       removeRows(600);
       for (let at = 0; at < 10_000; at++) {
-        // 40 ms of other work just after the fourth trimming collection.
-        if (at === 1000 + 16 * 4 + 1) clock += 40;
+        if (at === 1000 + 16 * 4 + 1) clock += late;
         clock++;
         mock.timers.tick(1);
       }
-      // The idle collection and four trimming ones, then the late turn gives up.
-      assert.equal(collections, 5);
-      assert.ok(heap > floor);
+      return collections;
     } finally {
       if (had) Object.defineProperty(globalThis, 'performance', had);
     }
+  }
+
+  it('stops trimming at a turn that comes more than 32 ms late, the thread held up by other work', () => {
+    // The idle collection and four trimming ones, then the late turn gives up.
+    assert.equal(trimWithALateTurn(17 + 16), 5);
+    assert.ok(heap > floor);
+  });
+
+  it('keeps trimming at a turn 32 ms late, as late as a timer waiting on a frame comes', () => {
+    assert.equal(trimWithALateTurn(16 + 16), 26);
+    assert.equal(heap, floor);
   });
 
   it('collects once where the runtime reports no heap size', () => {
