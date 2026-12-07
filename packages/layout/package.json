@@ -5,7 +5,7 @@
   "description": "Layout conformance for Angular Native: fixtures laid out by Chrome, and compared with what the engine lays out.",
   "type": "module",
   "scripts": {
-    "test": "node --test \"src/**/*.test.ts\"",
+    "test": "node ../../scripts/node-test.mjs \"src/**/*.test.ts\"",
     "record": "node scripts/record-oracle.mjs",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "bench": "node --no-opt --no-sparkplug --no-maglev bench/layout.bench.ts"

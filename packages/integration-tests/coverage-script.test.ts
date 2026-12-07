@@ -15,6 +15,7 @@ import { describe, it } from 'node:test';
 import { pathToFileURL } from 'node:url';
 
 const script = new URL('../../scripts/coverage.mjs', import.meta.url);
+const wrapper = new URL('../../scripts/node-test.mjs', import.meta.url);
 // The tooling packages, whose own `test` scripts the script reads to run them as they are.
 const tooling = ['nx', 'schematics', 'eslint-plugin', 'desktop'];
 const reports = [
@@ -36,6 +37,7 @@ function workspace(check: (root: string) => void) {
     mkdirSync(path.join(root, 'scripts'));
     mkdirSync(path.join(root, 'coverage/browser'), { recursive: true });
     copyFileSync(script, path.join(root, 'scripts/coverage.mjs'));
+    copyFileSync(wrapper, path.join(root, 'scripts/node-test.mjs'));
     for (const report of reports) writeFileSync(path.join(root, 'coverage', report), lcov());
     for (const name of tooling) {
       const own = path.join(import.meta.dirname, '..', name, 'package.json');
@@ -432,11 +434,39 @@ syncBuiltinESMExports();
     workspace((root) => {
       writeFileSync(
         path.join(root, 'packages/nx/package.json'),
-        JSON.stringify({ scripts: { test: 'node --import ./hook.mjs --test "*.test.ts"' } }),
+        JSON.stringify({
+          scripts: { test: 'node ../../scripts/node-test.mjs --import ./hook.mjs "*.test.ts"' },
+        }),
       );
       const { result } = shardRun(root, '2/2');
       assert.equal(result.status, 1);
       assert.match(result.stderr, /packages\/nx: its test script is not/);
+    }));
+
+  it('refuses a tooling test script that runs node --test around the wrapper', () =>
+    workspace((root) => {
+      writeFileSync(
+        path.join(root, 'packages/nx/package.json'),
+        JSON.stringify({ scripts: { test: 'node --test "*.test.ts"' } }),
+      );
+      const { result } = shardRun(root, '2/2');
+      assert.equal(result.status, 1);
+      assert.match(result.stderr, /packages\/nx: its test script is not/);
+    }));
+
+  it('starts every node --test suite with a default test timeout', () =>
+    workspace((root) => {
+      // Without one a hung test holds the shard until the job's time limit, which names no test.
+      for (const report of reports) rmSync(path.join(root, 'coverage', report));
+      const { result, calls } = shardRun(root, '2/2');
+      assert.equal(result.status, 0, result.stderr);
+      const node = calls.filter((call) => call.includes('--test'));
+      assert.equal(node.length, 4 + tooling.length, 'the four suites and the tooling packages');
+      for (const call of node)
+        assert.ok(
+          call.some((arg) => /^--test-timeout=\d+$/.test(arg)),
+          `no --test-timeout in ${call.join(' ')}`,
+        );
     }));
 
   it('runs every native file on one shard, the slowest apart, and fewer beside the whole suites', () =>

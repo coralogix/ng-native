@@ -221,7 +221,7 @@ jobs:
         run: |
           docker run --rm --init -e NGN_REQUIRE_FAKE_SYSTEM_UI=1 \
             -v "$GITHUB_WORKSPACE:$GITHUB_WORKSPACE" -w "$GITHUB_WORKSPACE" ngn-el9 \
-            node --test packages/testing/src/device/fake-portals.node.test.ts
+            node scripts/node-test.mjs packages/testing/src/device/fake-portals.node.test.ts
 
       # A .deb depends on DEB_DEPENDS and nothing else: with only those installed in a clean Ubuntu
       # 24.04, every library the built host loads must be found. (An rpm's requirements are

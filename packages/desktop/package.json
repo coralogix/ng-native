@@ -40,7 +40,7 @@
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "test": "node --test \"bin/*.test.ts\"",
+    "test": "node ../../scripts/node-test.mjs \"bin/*.test.ts\"",
     "test:native": "native/scripts/build.sh --backend none --test",
     "build:host": "native/scripts/build.sh"
   },

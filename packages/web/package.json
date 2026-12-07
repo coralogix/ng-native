@@ -97,7 +97,7 @@
   "scripts": {
     "build": "ngc -p tsconfig.build.json && cp src/reset.css dist/",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "test": "node --import ./register-linker.mjs --test \"src/*.test.ts\"",
+    "test": "node ../../scripts/node-test.mjs --import ./register-linker.mjs \"src/*.test.ts\"",
     "test:browser": "vitest run"
   },
   "license": "MIT",

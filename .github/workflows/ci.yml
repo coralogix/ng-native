@@ -72,13 +72,13 @@ jobs:
       - run: pnpm run format:check
 
       - name: Test change classification
-        run: node --test .github/actions/ci-changes/changes.test.mjs
+        run: node scripts/node-test.mjs .github/actions/ci-changes/changes.test.mjs
 
       # These tests also run in coverage, but some read the Markdown as an input.
       - name: Validate Markdown and compile documentation samples
         if: needs.changes.outputs.coverage == 'false' && needs.changes.outputs.check-markdown == 'true'
         run: >-
-          pnpm --filter @ng-native/integration-tests exec node --import ./register-linker.mjs --test
+          pnpm --filter @ng-native/integration-tests exec node ../../scripts/node-test.mjs --import ./register-linker.mjs
           app-plugin.test.ts docs-samples.test.ts expo-runtime.test.ts forms-guide.test.ts
           getting-started-guide.test.ts layout-guide.test.ts manual-setup-guide.test.ts
           markdown-files.test.ts markdown-line-length.test.ts offline-guide.test.ts

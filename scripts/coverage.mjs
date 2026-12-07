@@ -37,6 +37,7 @@ import {
 import { availableParallelism } from 'node:os';
 import path from 'node:path';
 import url from 'node:url';
+import { testTimeoutFlags } from './node-test.mjs';
 
 const ROOT = path.resolve(path.dirname(url.fileURLToPath(import.meta.url)), '..');
 const OUT = path.join(ROOT, 'coverage');
@@ -67,13 +68,16 @@ const EXCLUDE = [
 ];
 
 /**
- * The files a package's `test` script hands to `node --test`, as that script writes them. Anything
+ * The files a package's `test` script hands to `scripts/node-test.mjs`, as that script writes them. Anything
  * else in the script, a loader or a flag, is not copied, so it is refused rather than dropped.
  */
 function testFiles(cwd) {
   const { test } = JSON.parse(readFileSync(path.join(ROOT, cwd, 'package.json'), 'utf8')).scripts;
-  const match = /^node --test((?: "[^"]+")+)$/.exec(test ?? '');
-  if (!match) throw new Error(`${cwd}: its test script is not "node --test" and quoted files.`);
+  const match = /^node \.\.\/\.\.\/scripts\/node-test\.mjs((?: "[^"]+")+)$/.exec(test ?? '');
+  if (!match)
+    throw new Error(
+      `${cwd}: its test script is not "node ../../scripts/node-test.mjs" and quoted files.`,
+    );
   return [...match[1].matchAll(/"([^"]+)"/g)].map(([, file]) => file);
 }
 
@@ -94,6 +98,7 @@ const SUITES = [
       '--import',
       './register-linker.mjs',
       '--test',
+      ...testTimeoutFlags(),
       // One file per core. Node's default leaves a core free, which on a two-core CI runner is
       // one file at a time, and this suite is 160 files.
       `--test-concurrency=${availableParallelism()}`,
@@ -115,6 +120,7 @@ const SUITES = [
       '--import',
       './register-linker.mjs',
       '--test',
+      ...testTimeoutFlags(),
       '--experimental-test-coverage',
       ...EXCLUDE.map((pattern) => `--test-coverage-exclude=${pattern}`),
       '--test-reporter=lcov',
@@ -135,6 +141,7 @@ const SUITES = [
       '--import',
       './runner/register.mjs',
       '--test',
+      ...testTimeoutFlags(),
       '--experimental-test-coverage',
       ...EXCLUDE.map((pattern) => `--test-coverage-exclude=${pattern}`),
       '--test-reporter=lcov',
@@ -155,6 +162,7 @@ const SUITES = [
       '--import',
       '@ng-native/testing/register',
       '--test',
+      ...testTimeoutFlags(),
       '--experimental-test-coverage',
       ...EXCLUDE.map((pattern) => `--test-coverage-exclude=${pattern}`),
       '--test-reporter=lcov',
@@ -180,6 +188,7 @@ const SUITES = [
     command: 'node',
     args: (destination) => [
       '--test',
+      ...testTimeoutFlags(),
       '--experimental-test-coverage',
       ...EXCLUDE.map((pattern) => `--test-coverage-exclude=${pattern}`),
       '--test-reporter=lcov',
