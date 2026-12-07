@@ -151,7 +151,11 @@ function forwardConsole(post: (message: Message) => void): void {
     const original = page[level].bind(window.console);
     page[level] = (...args: unknown[]) => {
       original(...args);
-      post({ type: 'console', level, args: args.map(text) });
+      try {
+        post({ type: 'console', level, args: args.map(text) });
+      } catch {
+        // The app's console is a convenience: a failed post must not fail the page's own call.
+      }
     };
   }
 }

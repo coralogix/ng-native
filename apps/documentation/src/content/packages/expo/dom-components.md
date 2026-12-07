@@ -90,7 +90,7 @@ mounts into a root of its own, the page's body has no margin, and its background
 whatever is behind the web view shows through anything the component does not paint.
 
 Angular's default emulated encapsulation scopes `styles` to the elements the component's own
-template creates, so DOM a library builds inside it (CodeMirror's `.cm-editor`, a chart's SVG) is
+template creates, so DOM a library builds inside it (an editor's text area, a chart's SVG) is
 not reached. Set `encapsulation: ViewEncapsulation.None` with a `styleUrl` for page-level CSS and
 `@font-face`, or use the library's own theming API.
 

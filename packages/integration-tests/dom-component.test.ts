@@ -77,7 +77,7 @@ describe('a DOM component in the app', () => {
     Fixture = mod['DomComponentFixture'] as Type<unknown>;
   });
 
-  beforeEach(async () => {
+  const start = async () => {
     injected = [];
     errors = [];
     fabric = createFakeFabric();
@@ -99,7 +99,8 @@ describe('a DOM component in the app', () => {
     });
     fixture = app.componentRef.instance as Fixture;
     await settle();
-  });
+  };
+  beforeEach(start);
 
   const receivedAt = (url: string) =>
     received(
@@ -176,6 +177,23 @@ describe('a DOM component in the app', () => {
     assert.match(String(logged[0]![0]), /note\.ts/);
     assert.deepEqual(logged[0]!.slice(1), ['measured', '{"height":28}']);
     assert.deepEqual(errors, []);
+  });
+
+  it("leaves the page's console output off the app's console in a release build", async () => {
+    const globals = globalThis as { __DEV__?: boolean };
+    const dev = globals.__DEV__;
+    const warn = console.warn;
+    let logged = 0;
+    console.warn = () => logged++;
+    try {
+      globals.__DEV__ = false;
+      await start();
+      await post({ type: 'console', level: 'warn', args: ['measured'] });
+    } finally {
+      globals.__DEV__ = dev;
+      console.warn = warn;
+    }
+    assert.equal(logged, 0);
   });
 
   it("hands the page's errors to the app's ErrorHandler", async () => {
