@@ -285,10 +285,10 @@ void collectWebViews(NSView *view, NSMutableArray<WKWebView *> *found) {
   }
 }
 
-// The views an app or a library brought (a terminal, a custom control) showing in `view`'s tree:
+// The views an app or a library brought (a custom control, a chart) showing in `view`'s tree:
 // the topmost of each, by its class being the app's own and not the host's (NGN, or NGNSwift.).
 // One drawn into the shared bitmap of the window's drawing can clear what is under it, as a view
-// that clears its rect before it draws does (SwiftTerm), where on screen it clears only its layer.
+// that clears its rect before it draws does, where on screen it clears only its layer.
 void collectAppViews(NSView *view, NSMutableArray<NSView *> *found) {
   if (view.isHidden || view.alphaValue <= 0 || [view isKindOfClass:WKWebView.class]) {
     return;

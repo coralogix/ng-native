@@ -292,3 +292,7 @@ the component's name as it loads:
 
 Events go out through the codegen's `EventEmitter`, cast from `self.eventEmitter`. A component
 with no view registered mounts as a plain view, and the host's own components keep theirs.
+
+A view with `overflow: hidden` in its style clips the AppKit subviews it adds as well as its own
+layers. The host sets `clipsToBounds` from `overflow` on each update, so set the style rather than
+the property.

@@ -19,7 +19,7 @@
 // A content view as the host's surface view is: flipped, y down.
 @interface NGNPrintTestFlippedView : NSView
 @end
-// An app's view that clears its rect before drawing, as SwiftTerm's terminal does, and draws a
+// An app's view that clears its rect before drawing, as some libraries' views do, and draws a
 // blue square in its bottom left corner: on screen the clear reaches only its own layer.
 @interface PrintTestClearingView : NSView
 @end
