@@ -241,3 +241,23 @@ jobs:
           path: .linux-nightly/out
           include-hidden-files: true
           if-no-files-found: ignore
+
+  # One issue per workflow, or a comment on the one already open. A job of its own so `issues: write`
+  # is on this job alone. See .github/actions/report-scheduled-failure.
+  report-failure:
+    needs: [build, tests-fedora, launch]
+    if: failure() && github.event_name == 'schedule' && github.repository == 'coralogix/ng-native'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            .github/actions/report-scheduled-failure
+            scripts/report-scheduled-failure.mjs
+          sparse-checkout-cone-mode: false
+      - uses: ./.github/actions/report-scheduled-failure

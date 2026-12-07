@@ -198,3 +198,11 @@ prop a typed `ui-*` component sends against the native views of the newest `@exp
 rename there fails nothing else. A scheduled failure opens an issue
 titled `Latest versions: <scenario> fails`, or comments on the one already open; close it once
 the fix is in.
+
+Every scheduled workflow reports the same way (`.github/actions/report-scheduled-failure`): a failing
+run opens an issue labelled `ci` and titled `Scheduled run failed: <workflow name>`, or comments on
+the one already open, at most twice a day. Besides the weekly check, these are the nightly
+desktop host, the desktop workflow's schedule, the cache pruning, the CI run telemetry and
+`nightly-tests.yml`, which runs `nx run-many -t test` on Node 24 and 22.18, a project every
+other run skips included. Run it by hand from the Actions tab to try a change to it; a manual run
+files no issue.

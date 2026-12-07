@@ -1,0 +1,58 @@
+name: Nightly tests
+
+# Every test target of every project, on main, each night. `tests` in ci.yml runs `nx affected`, and
+# coverage runs only what it measures, so a test that breaks with time (a dependency's release, a
+# date, an external service) shows up only when a change happens to reach its project. Here nothing
+# is skipped: the same two Node versions as `tests`, `nx run-many -t test`. A failure opens an issue,
+# or comments on the one open. A run by hand tests any branch and files nothing.
+on:
+  schedule:
+    - cron: '37 2 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Its own group, apart from ci.yml's: nothing here cancels a run on main, and a push does not cancel
+# this one.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  tests:
+    name: tests (node ${{ matrix.node }})
+    if: github.event_name != 'schedule' || github.repository == 'coralogix/ng-native'
+    runs-on: ubuntu-latest
+    # The native suite alone is four 15-minute shards under coverage in ci.yml; this runs it whole.
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        node: ['24', '22.18']
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: ./.github/actions/setup
+        with:
+          node-version: ${{ matrix.node }}
+
+      - run: pnpm nx run-many -t test --parallel=2
+
+  report-failure:
+    needs: tests
+    if: failure() && github.event_name == 'schedule' && github.repository == 'coralogix/ng-native'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            .github/actions/report-scheduled-failure
+            scripts/report-scheduled-failure.mjs
+          sparse-checkout-cone-mode: false
+      - uses: ./.github/actions/report-scheduled-failure
