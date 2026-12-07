@@ -129,19 +129,38 @@ jobs:
       - name: Test the remaining projects that changed
         run: pnpm nx "$NX_COMMAND" -t test --exclude=@ng-native/integration-tests,@ng-native/web --parallel=2
 
-      # The `node --test` hook on the oldest Node the packages support, which nothing else here
-      # runs. Node 22 cannot `require` an ES module that imports anything on the thread that runs
-      # `module.register`'s hooks, and the compiler does. `@ng-native/testing/register`, then the
-      # web suite for `@ng-native/testing/loader` registered with options. Under a minute.
-      - uses: actions/setup-node@v7
-        if: needs.changes.outputs.coverage != 'false'
+  # The same test targets on the oldest Node the packages support (`engines.node`), which the jobs
+  # above and the coverage shards, all on Node 24, never run. Node 22 cannot `require` an ES module
+  # that imports anything on the thread that runs `module.register`'s hooks, and the compiler does,
+  # so the `node --test` hook (`@ng-native/testing/register`, `@ng-native/testing/loader`), the
+  # generators and the integration suite each have a Node 22 way to break.
+  #
+  # Its own job, not a matrix leg of `tests`: the coverage suites are excluded from that job because
+  # `coverage-shard` runs them measured, and a leg of the same shape would run the integration and
+  # web suites twice on Node 24. This runs them once, unmeasured and in parallel with the shards, so
+  # a pull request's wall time is the slower of the two. Coverage itself stays on Node 24.
+  tests-node-22:
+    needs: changes
+    if: >-
+      !cancelled() && github.event.pull_request.draft != true &&
+      needs.changes.outputs.workspace != 'false'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      NX_BASE: ${{ needs.changes.outputs.base }}
+      NX_HEAD: ${{ needs.changes.outputs.head }}
+      NX_COMMAND: ${{ needs.changes.outputs.base != '' && 'affected' || 'run-many' }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - uses: ./.github/actions/setup
         with:
           node-version: '22.18'
-      - name: Test the node:test hook on Node 22.18
-        if: needs.changes.outputs.coverage != 'false'
-        run: |
-          pnpm --filter @ng-native/testing exec node --import ./runner/register.mjs --test "src/**/*.node.test.ts"
-          pnpm --filter @ng-native/web test
+
+      - name: Test on Node 22.18
+        run: pnpm nx "$NX_COMMAND" -t test --parallel=2
 
   # Every suite, measured: most of CI's time, nearly all of it the native and web-compat suites,
   # so those are split across four runners and the rest spread over them (see `sharded` in

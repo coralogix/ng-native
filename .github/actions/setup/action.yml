@@ -6,6 +6,10 @@ inputs:
     description: Passed to setup-node, which writes an .npmrc for it. Only the release sets it.
     required: false
     default: ''
+  node-version:
+    description: The Node version. 24 is `.nvmrc`; the tests also run on the oldest Node the packages support.
+    required: false
+    default: '24'
 
 runs:
   using: composite
@@ -19,7 +23,7 @@ runs:
     # 10 GB of Actions cache, evicting the caches that do save time.
     - uses: actions/setup-node@v7
       with:
-        node-version: 24
+        node-version: ${{ inputs.node-version }}
         registry-url: ${{ inputs.registry-url }}
 
     # No Nx task cache from an earlier run: Nx records its entries in a database named for the
