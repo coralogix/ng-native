@@ -30,6 +30,23 @@ test('public prose builds the site and internal prose only needs formatting', ()
   ]);
 });
 
+test('site prose alone is tested by the documentation suites that read it', () => {
+  const lesson = 'apps/documentation/src/learn/lessons/first-screen/lesson.md';
+  assert.deepEqual(selected([lesson]), ['check-markdown', 'docs', 'docs-preview']);
+  // Neither `tests` nor `coverage` runs, so `verify` has to: the step that does is gated on
+  // exactly the outputs this selects, and runs the documentation project's tests.
+  const root = fileURLToPath(new URL('../../..', import.meta.url));
+  const workflow = readFileSync(join(root, '.github/workflows/ci.yml'), 'utf8');
+  const step = /- name: Test the documentation prose\n\s+if: (.+)\n\s+run: (.+)\n/.exec(workflow);
+  assert.ok(step, 'ci.yml has no step that tests the documentation prose');
+  assert.equal(
+    step[1],
+    "needs.changes.outputs.workspace == 'false' && needs.changes.outputs.check-markdown == 'true'",
+  );
+  // The whole project, so a suite that starts reading prose is never left out.
+  assert.equal(step[2], 'pnpm --filter documentation test');
+});
+
 test('docs site code needs Nx and the site build', () => {
   assert.deepEqual(selected(['apps/documentation/build/markdown.ts', article]), [
     'workspace',
