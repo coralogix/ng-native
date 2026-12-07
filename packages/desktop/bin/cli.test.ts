@@ -1363,7 +1363,9 @@ process.exitCode = await system.host(process.execPath, [${JSON.stringify(host)}]
       const exited = new Promise<number | null>((resolve) =>
         child.once('exit', (code) => resolve(code)),
       );
-      for (let i = 0; i < 100 && !existsSync(log); i++) await new Promise((r) => setTimeout(r, 50));
+      // Two Node starts under coverage on a loaded runner took longer than five seconds, and a
+      // SIGTERM sent before the host installs its handler ends the CLI with no status at all.
+      for (let i = 0; i < 600 && !existsSync(log); i++) await new Promise((r) => setTimeout(r, 50));
       const sent = Date.now();
       child.kill('SIGTERM');
       assert.equal(await exited, 7);

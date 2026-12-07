@@ -67,6 +67,17 @@ const EXCLUDE = [
 ];
 
 /**
+ * The files a package's `test` script hands to `node --test`, as that script writes them. Anything
+ * else in the script, a loader or a flag, is not copied, so it is refused rather than dropped.
+ */
+function testFiles(cwd) {
+  const { test } = JSON.parse(readFileSync(path.join(ROOT, cwd, 'package.json'), 'utf8')).scripts;
+  const match = /^node --test((?: "[^"]+")+)$/.exec(test ?? '');
+  if (!match) throw new Error(`${cwd}: its test script is not "node --test" and quoted files.`);
+  return [...match[1].matchAll(/"([^"]+)"/g)].map(([, file]) => file);
+}
+
+/**
  * How each suite is run and where it leaves its lcov.
  *
  * The `node --test` suites are instrumented by Node itself and take their flags here. The
@@ -154,6 +165,31 @@ const SUITES = [
     ],
     report: (out) => path.join(out, 'web-compat.info'),
   },
+  // The packages a new user runs first. Each takes the arguments of its own `test` script, read
+  // from its `package.json` so the two cannot drift, and adds only the measuring.
+  ...[
+    ['nx', 'packages/nx'],
+    ['schematics', 'packages/schematics'],
+    ['eslint-plugin', 'packages/eslint-plugin'],
+    // The `ng-native-desktop` command. The rest of the package is native code, tested by its own
+    // `test:native` target.
+    ['desktop', 'packages/desktop'],
+  ].map(([name, cwd]) => ({
+    name,
+    cwd,
+    command: 'node',
+    args: (destination) => [
+      '--test',
+      '--experimental-test-coverage',
+      ...EXCLUDE.map((pattern) => `--test-coverage-exclude=${pattern}`),
+      '--test-reporter=lcov',
+      `--test-reporter-destination=${destination}`,
+      '--test-reporter=dot',
+      '--test-reporter-destination=stdout',
+      ...testFiles(cwd),
+    ],
+    report: (out) => path.join(out, `${name}.info`),
+  })),
   {
     name: 'browser',
     cwd: 'packages/web',
@@ -226,8 +262,12 @@ const SLOW = {
 };
 /** Any other file, in the same seconds. */
 const QUICK = 1;
-/** What the whole suites add to the last shard: about 65 seconds on each of a runner's 4 cores. */
-const WHOLE = 260;
+/**
+ * What the whole suites add to the last shard: about 65 seconds on each of a runner's 4 cores, and
+ * the four tooling suites' 130 more, an estimate from 69 seconds of CPU locally at about twice that
+ * on a runner. Measure it again from a CI run's per-suite times.
+ */
+const WHOLE = 390;
 
 /** Shard `at`'s native files: the slowest first, each to the shard with the least to run so far. */
 function nativeFiles(at, count) {
