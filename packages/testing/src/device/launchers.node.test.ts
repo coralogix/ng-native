@@ -21,6 +21,7 @@ import { describe, it } from 'node:test';
 import { androidEmulatorLauncher } from './android-launcher.ts';
 import { iosSimulatorLauncher } from './ios-launcher.ts';
 import type { AppLauncher } from './launcher.ts';
+import { macosLauncher } from './macos-launcher.ts';
 
 const ABI = process.arch === 'arm64' ? 'arm64-v8a' : 'x86_64';
 
@@ -229,6 +230,75 @@ esac`,
     } finally {
       process.env['PATH'] = saved;
       metro.close();
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  // The pool gives a launched app its time to connect once the launcher returns: the host's own
+  // request, made while Metro builds the warm-up's bundle, is answered from it.
+  for (const given of ['the pool', 'the options'] as const) {
+    it(`has Metro bundle the app as macOS's host asks for it, while the host starts, on the Metro ${given} names`, async () => {
+      const root = mkdtempSync(path.join(tmpdir(), 'launch-warm-'));
+      const log = path.join(root, 'order.log');
+      writeFileSync(log, '');
+      const metro = await slowMetro(log);
+      try {
+        const host = path.join(root, 'bin/ng-native-desktop');
+        script(host, `echo ready >> ${JSON.stringify(log)}\nexec sleep 30`);
+        const app = await macosLauncher({
+          command: host,
+          reports: root,
+          ...(given === 'the options' && { metroPort: metro.port }),
+        }).start({
+          port: 1,
+          runId: 'r',
+          stateDir: path.join(root, 'state'),
+          projectRoot: root,
+          metroPort: given === 'the pool' ? metro.port : 1,
+        });
+        appendFileSync(log, 'returned\n');
+        await app.stop();
+        assert.deepEqual(readFileSync(log, 'utf8').trim().split('\n'), [
+          'ready',
+          'bundled /.expo/.virtual-metro-entry.bundle?platform=macos&dev=true',
+          'returned',
+        ]);
+      } finally {
+        metro.close();
+        rmSync(root, { recursive: true, force: true });
+      }
+    });
+  }
+
+  it('returns once the macOS host ends, without waiting on a bundle Metro is still building', async () => {
+    const root = mkdtempSync(path.join(tmpdir(), 'launch-warm-'));
+    // A Metro that takes the bundle request and never answers it, until it closes.
+    const metro = createServer((request, response) => {
+      if (request.url === '/status') response.end('packager-status:running');
+    });
+    await new Promise<void>((resolve) => metro.listen(0, '127.0.0.1', resolve));
+    try {
+      const host = path.join(root, 'bin/ng-native-desktop');
+      script(host, 'exit 3');
+      const starting = Promise.resolve(
+        macosLauncher({ command: host, reports: root }).start({
+          port: 1,
+          runId: 'r',
+          stateDir: path.join(root, 'state'),
+          projectRoot: root,
+          metroPort: (metro.address() as AddressInfo).port,
+        }),
+      );
+      const app = await Promise.race([
+        starting,
+        new Promise<null>((resolve) => setTimeout(() => resolve(null), 5000)),
+      ]);
+      assert.ok(app, 'returned as the host ended');
+      assert.equal(await app.exited, 'status 3');
+      await app.stop();
+    } finally {
+      metro.close();
+      metro.closeAllConnections();
       rmSync(root, { recursive: true, force: true });
     }
   });
