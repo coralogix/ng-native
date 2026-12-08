@@ -10,12 +10,20 @@ async function write(page: Page, text: string): Promise<void> {
   await page.keyboard.insertText(text);
 }
 
-/** The file on screen, as the editor has it. */
+/**
+ * The file on screen, as the editor has it. The editor draws only the lines in view, so a file
+ * longer than the window needs a taller one: see `showWholeFile`.
+ */
 function source(page: Page): Promise<string> {
   return page
     .locator('.cm-line')
     .allTextContents()
     .then((lines) => lines.join('\n'));
+}
+
+/** A window tall enough for the editor to draw every line of the longest file in the course. */
+async function showWholeFile(page: Page): Promise<void> {
+  await page.setViewportSize({ width: 1440, height: 2400 });
 }
 
 const phone = (page: Page) => page.frameLocator('iframe[title="Preview"]');
@@ -33,6 +41,49 @@ function runCount(page: Page): Promise<string> {
  *  the phone rather than guessing how long the debounce and the round trip to the frame take. */
 async function waitForRunAfter(page: Page, before: string): Promise<void> {
   await expect(preview(page)).not.toHaveAttribute('data-run-count', before);
+}
+
+/**
+ * Waits until the checks listed have not changed for three seconds. The checks run in the preview
+ * frame after a run, and the page restarts a frame that goes quiet while a request is outstanding:
+ * a loop pressed meanwhile keeps the frame busy for the two seconds the guard allows, so the
+ * restart would take the error it reports with it. The page does not say when its checks are
+ * done, so this waits for them to stop moving.
+ */
+async function waitForChecksToSettle(page: Page): Promise<void> {
+  let last = '';
+  let since = Date.now();
+  await expect
+    .poll(
+      async () => {
+        const now = await page.getByRole('region', { name: 'Checks' }).innerHTML();
+        if (now !== last) {
+          last = now;
+          since = Date.now();
+        }
+        return Date.now() - since >= 3000;
+      },
+      { intervals: [500], timeout: 30_000 },
+    )
+    .toBe(true);
+}
+
+/** Waits until no run has finished for a second, which is longer than the editor's pause before a
+ *  rerun: a run that finishes after an error was reported clears it, so an app is only pressed
+ *  once the last run is the one that put it on the phone. */
+async function waitForRunsToSettle(page: Page): Promise<void> {
+  let last = await runCount(page);
+  await expect
+    .poll(
+      async () => {
+        const now = await runCount(page);
+        const settled = now === last;
+        last = now;
+        return settled;
+      },
+      { intervals: [1000] },
+    )
+    .toBe(true);
 }
 
 async function open(page: Page, slug: string): Promise<void> {
@@ -112,6 +163,10 @@ test('a loop that never ends is stopped, and the page keeps working', async ({ p
   await solve(page, 3);
   await waitForRunAfter(page, beforeSolve);
   await page.getByRole('tab', { name: 'app.ts' }).click();
+  await showWholeFile(page);
+  // The editor has to be showing the solution before it is read: an edit made to the starter
+  // (which has no `toggle`) would change nothing, and no loop would ever run.
+  await expect(page.locator('.cm-content')).toContainText('protected toggle(id: string): void {');
   const before = await runCount(page);
   await write(
     page,
@@ -122,6 +177,8 @@ test('a loop that never ends is stopped, and the page keeps working', async ({ p
   );
   // The rerun waits for typing to stop; the new app has to be the one pressed.
   await waitForRunAfter(page, before);
+  await waitForRunsToSettle(page);
+  await waitForChecksToSettle(page);
   await phone(page).getByText('Drink water').click();
   await expect(page.getByRole('alert')).toContainText('A loop ran for more than 2 seconds');
   await page.getByRole('tab', { name: 'habit-row.ts' }).click();
@@ -159,10 +216,10 @@ test('a finished lesson stays finished on Android', async ({ page }) => {
 
 test('CSS a device build would refuse is reported as the build would', async ({ page }) => {
   await open(page, 'layout-and-style');
-  await write(page, (await source(page)).replace('flex: 1;', 'flex: 1;\n      display: grid;'));
+  await write(page, (await source(page)).replace('flex: 1;', 'flex: 1;\n      display: table;'));
   const notes = page.getByRole('list', { name: 'Notes' });
   await expect(notes).toContainText('Native build');
-  await expect(notes).toContainText('display: grid does not exist on native');
+  await expect(notes).toContainText('display: table does not exist on native');
 });
 
 test('the native CSS compiler downloads only once a stylesheet changes', async ({ page }) => {
@@ -178,9 +235,9 @@ test('the native CSS compiler downloads only once a stylesheet changes', async (
   await expect(preview(page)).not.toHaveAttribute('data-run-count', '0');
   expect(wasm).toEqual([]);
 
-  await write(page, (await source(page)).replace('flex: 1;', 'flex: 1;\n      display: grid;'));
+  await write(page, (await source(page)).replace('flex: 1;', 'flex: 1;\n      display: table;'));
   await expect(page.getByRole('list', { name: 'Notes' })).toContainText(
-    'display: grid does not exist on native',
+    'display: table does not exist on native',
   );
   expect(wasm).toHaveLength(1);
 });
@@ -276,7 +333,9 @@ test('the form adds a habit from the Add button and the return key', async ({ pa
   await field.press('Enter');
   await expect(phone(page).getByText('Meditate')).toBeVisible();
 
-  await expect(page.locator('[data-check="pass"]')).toHaveCount(4);
+  // Every check of the step: the lesson has five for step 3, and none left failing.
+  await expect(page.locator('[data-check="pass"]')).toHaveCount(5);
+  await expect(page.locator('[data-check="fail"]')).toHaveCount(0);
 });
 
 test("the learner's code runs in an opaque origin, away from the site's cookies and storage", async ({

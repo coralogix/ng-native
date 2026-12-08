@@ -267,20 +267,41 @@ jobs:
   docs:
     needs: changes
     if: >-
-      !cancelled() && github.event_name == 'push' && needs.changes.outputs.docs != 'false'
+      !cancelled() && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') &&
+      needs.changes.outputs.docs != 'false'
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
 
       - uses: ./.github/actions/setup
 
-      # The build prerenders every page in a headless Chromium.
-      - timeout-minutes: 5
+      # The build prerenders every page in a headless Chromium, and the site's end-to-end tests
+      # below drive the same one: only the headless shell is installed. Cached by Playwright's
+      # version, which decides the build it downloads.
+      - id: playwright
+        run: echo "version=$(pnpm --filter documentation exec playwright --version | awk '{print $2}')" >> "$GITHUB_OUTPUT"
+      - id: browsers
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/ms-playwright
+          key: ${{ runner.os }}-chromium-shell-${{ steps.playwright.outputs.version }}
+      - if: steps.browsers.outputs.cache-hit != 'true'
+        timeout-minutes: 5
         run: pnpm --filter documentation exec playwright install --only-shell chromium
 
       - timeout-minutes: 8
         run: pnpm nx build documentation
+
+      # The course and the examples, in a browser, against the build above rather than a second one
+      # (`E2E_URL` makes Playwright use the server it is given).
+      - name: Test the site in a browser
+        timeout-minutes: 8
+        working-directory: apps/documentation
+        run: |
+          pnpm exec vite preview --port 5313 --strictPort &
+          curl --silent --fail --retry 30 --retry-delay 1 --retry-connrefused http://localhost:5313/learn > /dev/null
+          E2E_URL=http://localhost:5313 pnpm e2e
 
   # What nothing else checks: that the packages publish, find each other by version through a
   # registry, that `create-expo-app --template` gives an app that typechecks and bundles, and that a
