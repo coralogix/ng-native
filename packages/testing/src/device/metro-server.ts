@@ -110,9 +110,9 @@ async function startMetro(
 /**
  * Bundle the app on `port` as a phone or the macOS host asks for it, for a launcher to wait on while
  * the device boots and the app installs, or the host starts. Metro starts with no cache on CI and
- * takes minutes there to bundle the app from cold; done here, the app's own request is answered from the bundle Metro keeps. Settles
- * however the fetch ends, with whether Metro sent the bundle: a bundle that failed fails again on
- * the app's request, which says why.
+ * takes minutes there to bundle the app from cold; done here, the app's own request is answered
+ * from the bundle Metro keeps. Settles however the fetch ends, with whether Metro sent the bundle:
+ * a bundle that failed fails again on the app's request, which says why.
  */
 export async function warmBundle(
   port: number,
