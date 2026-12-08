@@ -108,24 +108,22 @@ async function startMetro(
 }
 
 /**
- * Bundle the app on `port` as a phone asks for it, for a launcher to wait on while the device boots
- * and the app installs. Metro starts with no cache on CI and takes minutes there to bundle the app
- * from cold; done here, the app's own request is answered from the bundle Metro keeps. Settles
- * however the fetch ends, with whether Metro sent the bundle: a bundle that failed fails again on
- * the app's request, which says why.
+ * Bundle the app on `port` as a phone or the macOS host asks for it, for a launcher to wait on while
+ * the device boots and the app installs, or the host starts. Metro starts with no cache on CI and
+ * takes minutes there to bundle the app from cold; done here, the app's own request is answered
+ * from the bundle Metro keeps. Settles however the fetch ends, with whether Metro sent the bundle:
+ * a bundle that failed fails again on the app's request, which says why.
  */
 export async function warmBundle(
   port: number,
-  platform: 'ios' | 'android',
+  platform: 'ios' | 'android' | 'macos',
   signal?: AbortSignal,
 ): Promise<boolean> {
   const started = Date.now();
-  // The query the app's own request has, so Metro builds the same graph and keeps it.
-  const query = `platform=${platform}&dev=true&lazy=true&minify=false&modulesOnly=false&runModule=true`;
   let warmed = false;
   try {
     const response = await fetch(
-      `http://127.0.0.1:${port}/.expo/.virtual-metro-entry.bundle?${query}`,
+      `http://127.0.0.1:${port}/.expo/.virtual-metro-entry.bundle?${bundleQuery(platform)}`,
       { signal: AbortSignal.any([AbortSignal.timeout(WARM_MS), ...(signal ? [signal] : [])]) },
     );
     await response.arrayBuffer();
@@ -146,6 +144,17 @@ export async function warmBundle(
   }
   progress(platform, 'Metro bundle warmup finished', started);
   return true;
+}
+
+/**
+ * The query the app's own request for its bundle has, so Metro builds the same graph and keeps it:
+ * React Native's on a phone, and the desktop CLI's (`devServerBundleUrl` in `@ng-native/desktop`)
+ * on a Mac. A query that differs, even in `lazy`, is a graph of its own.
+ */
+function bundleQuery(platform: 'ios' | 'android' | 'macos'): string {
+  return platform === 'macos'
+    ? 'platform=macos&dev=true'
+    : `platform=${platform}&dev=true&lazy=true&minify=false&modulesOnly=false&runModule=true`;
 }
 
 /** How long a warm-up may take before the app is launched anyway. */

@@ -1,12 +1,14 @@
 /**
  * The launcher for a macOS desktop host: `ng-native-desktop run` with the test environment the
- * host's contract names (see `launcher.ts`), and the crash report a lost host leaves.
+ * host's contract names (see `launcher.ts`), and the crash report a lost host leaves. Metro builds
+ * the host's bundle as the host starts, and the launch returns once it is built.
  */
 import { spawn, type ChildProcess } from 'node:child_process';
 import { readdirSync, rmSync, statSync } from 'node:fs';
 import { homedir } from 'node:os';
 import path from 'node:path';
 import type { AppLauncher, LaunchRequest, LaunchedApp } from './launcher.ts';
+import { warmBundle } from './metro-server.ts';
 
 export interface MacosLauncherOptions {
   /** The command that runs the desktop host. Default: `ng-native-desktop`, from the project. */
@@ -81,10 +83,18 @@ function hostExecutables(cwd: string): string[] {
 export function macosLauncher(options: MacosLauncherOptions = {}): AppLauncher {
   const reports = options.reports ?? path.join(homedir(), 'Library/Logs/DiagnosticReports');
   return {
-    start(request): LaunchedApp {
+    async start(request): Promise<LaunchedApp> {
+      const metroPort = options.metroPort ?? request.metroPort;
+      // Stopped when the host ends, so a relaunch does not log an earlier host's warm-up.
+      const ended = new AbortController();
+      const warming = warmBundle(
+        metroPort,
+        'macos',
+        request.signal ? AbortSignal.any([request.signal, ended.signal]) : ended.signal,
+      );
       const child: ChildProcess = spawn(
         options.command ?? 'ng-native-desktop',
-        [...(options.args ?? []), 'run', '--port', String(options.metroPort ?? request.metroPort)],
+        [...(options.args ?? []), 'run', '--port', String(metroPort)],
         {
           cwd: options.cwd,
           env: { ...process.env, ...options.env, ...testEnvironment(request) },
@@ -97,6 +107,11 @@ export function macosLauncher(options: MacosLauncherOptions = {}): AppLauncher {
           resolve(signal ? `signal ${signal}` : `status ${code ?? 'unknown'}`),
         );
       });
+      void exited.then(() => ended.abort());
+      // The pool gives the host its time to connect once this returns: Metro has built the bundle
+      // by then, and the host's own request, made while it built, is answered from it. A warm-up
+      // that fails leaves the bundle to that request, and a host that ends is not waited on.
+      await Promise.race([warming, exited]);
       return {
         exited,
         async stop() {
