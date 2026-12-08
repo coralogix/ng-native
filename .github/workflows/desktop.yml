@@ -434,7 +434,9 @@ jobs:
   # The pool starts the host with `ng-native-desktop run`, which builds the host for the libraries
   # its app links when it is not built yet: each example links its own, so neither is the host
   # host-macos builds. `ng-native-desktop host` makes that same build first, so the build is timed
-  # in a step of its own and a launch finds it made, not compiled under the pool's 90s wait.
+  # in a step of its own and a launch finds it made, not compiled under the pool's 90s wait. Metro's
+  # transform cache is restored for the same reason: from empty, the first bundle took 40 to 50s of
+  # that wait.
   device-tests-macos:
     needs: changes
     if: >-
@@ -474,10 +476,30 @@ jobs:
             echo "$example: host built in $(( $(date +%s) - start ))s"
           done
 
+      # Metro's transform cache, in a fixed directory rather than under the per-run $TMPDIR. Keyed by
+      # what the transforms read besides the app's own files, which Metro keys each transform on; a
+      # near miss restores the latest, and Metro treats an entry it no longer matches as a miss.
+      # Restored on every run and saved only by the nightly schedule (or a manual run on main), under
+      # a new key each time, as the ccaches are.
+      - id: metro-cache
+        run: echo "key=metro-macos-${{ hashFiles('pnpm-lock.yaml', 'packages/metro/*.cjs', 'packages/metro/css/**', 'packages/metro/ngp/**', 'packages/metro/package.json', 'examples/notes/metro.config.js', 'examples/canary/metro.config.js') }}" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/cache/restore@v6
+        with:
+          path: ${{ runner.temp }}/metro-cache
+          key: ${{ steps.metro-cache.outputs.key }}-${{ github.run_id }}
+          restore-keys: |
+            ${{ steps.metro-cache.outputs.key }}-
+            metro-macos-
+
       - name: Run the in-app tests on the AppKit host
         shell: bash
         env:
           EXPO_NO_TELEMETRY: '1'
+          # Expo's Metro config reads the restored directory and writes each transform this run uses
+          # to the output one, so what is saved holds those and not every entry it restored.
+          EXPO_METRO_CACHE_RESTORE_DIR: ${{ runner.temp }}/metro-cache
+          EXPO_METRO_CACHE_OUTPUT_DIR: ${{ runner.temp }}/metro-cache-used
         run: |
           for example in notes canary; do
             start=$(date +%s)
@@ -487,6 +509,21 @@ jobs:
 
       - if: always()
         run: ccache --show-stats
+
+      - if: always()
+        name: Show the size of Metro's transform cache, restored and used
+        run: du -sh "$RUNNER_TEMP/metro-cache" "$RUNNER_TEMP/metro-cache-used" || true
+
+      # A cache restores only to the path it was saved from, so the used set takes the restored
+      # one's place first.
+      - if: github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
+        run: rm -rf "$RUNNER_TEMP/metro-cache" && mv "$RUNNER_TEMP/metro-cache-used" "$RUNNER_TEMP/metro-cache"
+
+      - if: github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
+        uses: actions/cache/save@v6
+        with:
+          path: ${{ runner.temp }}/metro-cache
+          key: ${{ steps.metro-cache.outputs.key }}-${{ github.run_id }}
 
   # The prebuilt Linux hosts, both flavours on x86_64 and arm64, as the release makes them (the
   # same action and caches), on a push to main that changed anything they are built from, or by
