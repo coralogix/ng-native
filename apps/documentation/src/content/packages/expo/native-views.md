@@ -107,9 +107,10 @@ Registering one you have not installed does not error at registration time. On i
 element that commits as nothing (`UnimplementedNativeView`); on Android React Native ends the app
 when the element is first committed. That is why elements are named one at a time rather than all
 at once - finding out at startup which modules are actually present is not something JavaScript can
-do without importing them all. A view that a module has on iOS and not on Android, such as
-`<expo-glass>`, `<expo-symbol>`, `<apple-sign-in-button>` and `<expo-live-photo>`, is a plain view
-on Android.
+do without importing them all. The known views whose module has none on Android, `<expo-glass>`,
+`<expo-glass-container>`, `<expo-symbol>`, `<apple-sign-in-button>` and `<expo-live-photo>`, are
+plain views on Android. A view you register yourself that has no Android side needs
+`viewName: { android: null }` to be one.
 
 ## Typed components
 

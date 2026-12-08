@@ -51,6 +51,12 @@ async function views(os: TestOs): Promise<Record<string, string>> {
   return seen;
 }
 
+/** The props a plain `<view>` commits beside them on `os`. */
+async function plainViewProps(os: TestOs): Promise<Record<string, unknown>> {
+  await views(os);
+  return screen.getByTestId('view').props;
+}
+
 describe('a view its library has only on Apple platforms', () => {
   it('is a plain view on Android', async () => {
     assert.deepEqual(await views('android'), {
@@ -62,6 +68,12 @@ describe('a view its library has only on Apple platforms', () => {
       date: 'View',
       live: 'View',
     });
+  });
+
+  it("keeps the library view's default props off every plain view on Android", async () => {
+    const props = await plainViewProps('android');
+    assert.equal(props['onChange'], undefined, "segmented-control's onChange");
+    assert.equal(props['type'], undefined, "expo-symbol's type");
   });
 
   it("is the library's view on iOS and macOS", async () => {
