@@ -475,7 +475,7 @@ glass:
 
 <!-- api: ScreenSafeAreaView -->
 
-`<safe-area-view>` cannot do this: its insets come from the app's `<safe-area-provider>`, at the
+`<safe-area-view>` cannot do this: its insets come from the safe-area provider around the app's
 root, which knows the status bar and not the navigation bar. This one asks the screen. It works on
 any page of a stack and on a tab, for any edge, and follows the bar as it changes. The inset is
 applied as margin.

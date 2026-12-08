@@ -1,5 +1,4 @@
 import { Component, inject } from '@angular/core';
-import { SafeAreaProvider } from '@ng-native/components';
 import { StatusBar } from '@ng-native/device';
 import { NativeStackOutlet } from '@ng-native/router';
 import { ToastHost } from './overlays/toast-host.ts';
@@ -11,14 +10,10 @@ import { Settings } from './settings/settings-model.ts';
  */
 @Component({
   selector: 'app-root',
-  imports: [NativeStackOutlet, SafeAreaProvider, ToastHost],
-  // The provider measures its own frame, so it has to be the thing filling the window. Nothing
-  // needs it to inset a view - `<safe-area-view>` does that natively - only to read the numbers.
+  imports: [NativeStackOutlet, ToastHost],
   template: `
-    <safe-area-provider>
-      <native-stack-outlet />
-      <x-toast-host />
-    </safe-area-provider>
+    <native-stack-outlet />
+    <x-toast-host />
   `,
   host: { class: 'screen' },
 })

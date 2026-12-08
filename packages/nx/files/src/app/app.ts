@@ -1,5 +1,5 @@
 import { Component, inject, signal } from '@angular/core';
-import { Pressable, SafeAreaProvider, SafeAreaView, Text, View } from '@ng-native/components';
+import { Pressable, SafeAreaView, Text, View } from '@ng-native/components';
 import { StatusBar } from '@ng-native/device';
 
 /**
@@ -7,21 +7,19 @@ import { StatusBar } from '@ng-native/device';
  * as <View> matches no component's selector, and the Metro transform fails the build on it.
  */
 @Component({
-  imports: [Pressable, SafeAreaProvider, SafeAreaView, Text, View],
+  imports: [Pressable, SafeAreaView, Text, View],
   selector: 'app-root',
   template: `
-    <safe-area-provider>
-      <safe-area-view class="screen">
-        <view class="body">
-          <text class="title">Angular, natively</text>
-          <text class="hint">Real native views. React is never in the render path.</text>
+    <safe-area-view class="screen">
+      <view class="body">
+        <text class="title">Angular, natively</text>
+        <text class="hint">Real native views. React is never in the render path.</text>
 
-          <pressable accessibilityRole="button" class="button" (press)="count.set(count() + 1)">
-            <text class="label">Tapped {{ count() }} times</text>
-          </pressable>
-        </view>
-      </safe-area-view>
-    </safe-area-provider>
+        <pressable accessibilityRole="button" class="button" (press)="count.set(count() + 1)">
+          <text class="label">Tapped {{ count() }} times</text>
+        </pressable>
+      </view>
+    </safe-area-view>
   `,
   styles: `
     :host {

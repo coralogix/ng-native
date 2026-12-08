@@ -99,7 +99,7 @@ default.
 ## Safe area
 
 Keeping content clear of the notch, the status bar and the home indicator is the job of
-`<safe-area-provider>` and `<safe-area-view>`; see [Safe area](/packages/components/safe-area).
+`<safe-area-view>`; see [Safe area](/packages/components/safe-area).
 
 ## Measuring a view
 

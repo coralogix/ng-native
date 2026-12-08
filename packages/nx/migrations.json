@@ -64,6 +64,11 @@
       "version": "0.24.0",
       "description": "Note each comparison with 'ios', 'macos' or !== 'android', which answers differently now that Linux is reported as 'linux'.",
       "implementation": "./migrations/run.cjs#os-comparisons-on-linux"
+    },
+    "root-safe-area-provider": {
+      "version": "0.33.1",
+      "description": "Remove the <safe-area-provider> around each app's root component, which the platform now puts in a provider of its own.",
+      "implementation": "./migrations/run.cjs#root-safe-area-provider"
     }
   }
 }

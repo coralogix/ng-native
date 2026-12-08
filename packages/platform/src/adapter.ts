@@ -41,6 +41,7 @@ import {
   SafeArea,
   Screen,
   WINDOW_MOUNTER,
+  type InsetsChange,
   type ScreenSource,
   type WindowMounter,
 } from '@ng-native/device';
@@ -58,6 +59,8 @@ import {
   HostEngine,
   installDeferTriggers,
   installNodeGlobal,
+  markFillsSurface,
+  registerViewName,
   isTouchPointer,
   markComponentHost,
   MOUSE_EVENTS,
@@ -1511,6 +1514,56 @@ function windowScreen(engine: Engine, app: ScreenSource): ScreenSource {
 }
 
 /**
+ * Whether the host has a native component of this name. React Native's runtime answers on iOS
+ * and Android, and the desktop hosts' on macOS and Linux; where nothing answers, as in Node, it
+ * has none.
+ */
+function hasNativeComponent(name: string): boolean {
+  const registry = globalThis as {
+    __nativeComponentRegistry__hasComponent?: (name: string) => boolean;
+  };
+  return registry.__nativeComponentRegistry__hasComponent?.(name) ?? false;
+}
+
+let providerNamed = false;
+
+/**
+ * The window's root inside the native view that measures the window's safe area and reports it
+ * to `SafeArea`, which publishes it to the stylesheet: a `<safe-area-view>` anywhere in the app
+ * then finds a provider above it, and none is left for an app to forget. Returns the view to put
+ * under the surface. A provider fills by default and paints nothing.
+ */
+function inSafeAreaProvider(engine: Engine, area: SafeArea, host: EngineNode): EngineNode {
+  if (!providerNamed) {
+    providerNamed = true;
+    registerViewName('safe-area-provider', 'RNCSafeAreaProvider', { flex: 1 });
+  }
+  const provider = engine.createElement('safe-area-provider');
+  // The root component's height is a share of it, as it was of the surface.
+  markFillsSurface(provider);
+  engine.setEventListener(provider, topLevelType('insetsChange'), (event) => {
+    const change = (event as { nativeEvent?: InsetsChange } | null)?.nativeEvent;
+    if (!change) return;
+    area.report(
+      change.insets,
+      change.frame,
+      provider,
+      change.titlebarLeading,
+      change.titlebarTrailing,
+    );
+  });
+  engine.appendChild(provider, host);
+  return provider;
+}
+
+/** What a window's root goes under the surface as: inside a provider where the host has one. */
+function rootView(engine: Engine, injector: Injector, host: EngineNode): EngineNode {
+  return injector.get(SafeArea.ROOT_PROVIDER)
+    ? inSafeAreaProvider(engine, injector.get(SafeArea), host)
+    : host;
+}
+
+/**
  * Put a window's root under its engine's root with its inputs, and attach it to the app's change
  * detection. The main window's is the app's root component, and the first time it starts
  * (`firstMain` says so) the bootstrap listeners are told of it.
@@ -1523,7 +1576,7 @@ function startWindowRoot(
   firstMain: (() => boolean) | null,
 ): void {
   const host = componentRef.location.nativeElement as EngineNode;
-  engine.appendChild(engine.root, host);
+  engine.appendChild(engine.root, rootView(engine, componentRef.injector, host));
   engine.setDefaultStyle(host, ROOT_HOST_STYLE);
   for (const [name, value] of Object.entries(inputs)) componentRef.setInput(name, value);
   const applicationRef = injector.get(ApplicationRef);
@@ -1657,6 +1710,7 @@ function windowMounter(
           { provide: Screen.SOURCE, useValue: windowScreen(engine, injector.get(Screen.SOURCE)) },
           Screen,
           SafeArea,
+          { provide: SafeArea.ROOT_PROVIDER, useValue: hasNativeComponent('RNCSafeAreaProvider') },
           ...providers,
         ],
       });
@@ -1774,6 +1828,8 @@ export function mount(
       // 'native', not Angular's default 'unknown': see `platform-id.ts`.
       { provide: PLATFORM_ID, useValue: PLATFORM_NATIVE_ID },
       { provide: ErrorHandler, useClass: ErrorHandler },
+      // Without `react-native-safe-area-context` installed, as in Node, the root has no provider.
+      { provide: SafeArea.ROOT_PROVIDER, useValue: hasNativeComponent('RNCSafeAreaProvider') },
       // Each window's root, on an OS with several: see `windowMounter`.
       {
         provide: WINDOW_MOUNTER,
@@ -1837,7 +1893,7 @@ export function mount(
   // The full height of the surface, as the web's mount point is given, so a template's `flex: 1`
   // still fills the screen. A height rather than `flex: 1`, which a `:host` height would lose to.
   // The app's own `:host` overrides it. Given under the root, which it is a share of.
-  engine.appendChild(engine.root, host);
+  engine.appendChild(engine.root, rootView(engine, injector, host));
   engine.setDefaultStyle(host, ROOT_HOST_STYLE);
   hideWhileRestoring((hidden) => {
     engine.setDefaultStyle(host, hidden ? { ...ROOT_HOST_STYLE, opacity: 0 } : ROOT_HOST_STYLE);

@@ -1,13 +1,5 @@
 import { Component, inject, signal } from '@angular/core';
-import {
-  Pressable,
-  SafeAreaProvider,
-  SafeAreaView,
-  ScrollView,
-  Switch,
-  Text,
-  View,
-} from '@ng-native/components';
+import { Pressable, SafeAreaView, ScrollView, Switch, Text, View } from '@ng-native/components';
 import { androidContext, NativeScript, NsView } from '@ng-native/nativescript';
 import { scheduleOnRN } from 'react-native-worklets';
 import { badge } from './badge.ts';
@@ -21,7 +13,7 @@ interface Fact {
 
 @Component({
   selector: 'app-root',
-  imports: [NsView, Pressable, SafeAreaProvider, SafeAreaView, ScrollView, Switch, Text, View],
+  imports: [NsView, Pressable, SafeAreaView, ScrollView, Switch, Text, View],
   host: { style: 'flex: 1' },
   styles: `
     .screen {
@@ -85,55 +77,53 @@ interface Fact {
     }
   `,
   template: `
-    <safe-area-provider>
-      <safe-area-view class="screen" [edges]="['top']">
-        <scroll-view>
-          <view class="content">
-            <text class="title">NativeScript</text>
-            <text class="caption"
-              >Read from the platform's own APIs, synchronously, in TypeScript.</text
-            >
+    <safe-area-view class="screen" [edges]="['top']">
+      <scroll-view>
+        <view class="content">
+          <text class="title">NativeScript</text>
+          <text class="caption"
+            >Read from the platform's own APIs, synchronously, in TypeScript.</text
+          >
 
-            <view class="panel">
-              @for (fact of facts; track fact.label) {
-                <view class="fact">
-                  <text class="label">{{ fact.label }}</text>
-                  <text class="value" testID="fact-value">{{ fact.value }}</text>
-                </view>
-              }
-            </view>
-
-            @if (ios) {
-              <ns-view
-                class="scene"
-                testID="scene"
-                [view]="torus"
-                [props]="{ wireframe: highlighted() }"
-              />
-            } @else {
-              <ns-view
-                class="badge"
-                testID="badge"
-                [view]="badge"
-                [props]="{ text: 'An android.widget.TextView', highlighted: highlighted() }"
-              />
-            }
-            <view class="panel">
+          <view class="panel">
+            @for (fact of facts; track fact.label) {
               <view class="fact">
-                <text class="label">{{ ios ? 'Wireframe' : 'Highlighted' }}</text>
-                <switch accessibilityLabel="Highlight" [(checked)]="highlighted" />
+                <text class="label">{{ fact.label }}</text>
+                <text class="value" testID="fact-value">{{ fact.value }}</text>
               </view>
-            </view>
-            <pressable class="button" accessibilityRole="button" (press)="confirm()">
-              <text class="button-text"
-                >Ask with {{ ios ? 'a UIAlertController' : 'an AlertDialog' }}</text
-              >
-            </pressable>
-            <text class="caption" testID="answer">{{ answer() }}</text>
+            }
           </view>
-        </scroll-view>
-      </safe-area-view>
-    </safe-area-provider>
+
+          @if (ios) {
+            <ns-view
+              class="scene"
+              testID="scene"
+              [view]="torus"
+              [props]="{ wireframe: highlighted() }"
+            />
+          } @else {
+            <ns-view
+              class="badge"
+              testID="badge"
+              [view]="badge"
+              [props]="{ text: 'An android.widget.TextView', highlighted: highlighted() }"
+            />
+          }
+          <view class="panel">
+            <view class="fact">
+              <text class="label">{{ ios ? 'Wireframe' : 'Highlighted' }}</text>
+              <switch accessibilityLabel="Highlight" [(checked)]="highlighted" />
+            </view>
+          </view>
+          <pressable class="button" accessibilityRole="button" (press)="confirm()">
+            <text class="button-text"
+              >Ask with {{ ios ? 'a UIAlertController' : 'an AlertDialog' }}</text
+            >
+          </pressable>
+          <text class="caption" testID="answer">{{ answer() }}</text>
+        </view>
+      </scroll-view>
+    </safe-area-view>
   `,
 })
 export class App {

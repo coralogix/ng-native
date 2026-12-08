@@ -344,3 +344,76 @@ describe('a safe-area provider going away', () => {
     assert.equal(app.fabric.calls.completeRoot, commits, 'no restyle of a tree on its way out');
   });
 });
+
+describe("the platform's provider around the root", () => {
+  let mod: Record<string, unknown>;
+  const registry = globalThis as {
+    __nativeComponentRegistry__hasComponent?: (name: string) => boolean;
+  };
+
+  before(async () => {
+    mod = await compileFixture('fixtures/safe-area.ts');
+  });
+
+  /** Renders with the host answering whether it has the provider, as React Native's runtime does. */
+  async function renderWith(fixture: string, installed: boolean) {
+    const before = registry.__nativeComponentRegistry__hasComponent;
+    registry.__nativeComponentRegistry__hasComponent = (name) =>
+      installed && name === 'RNCSafeAreaProvider';
+    try {
+      return await render(mod[fixture] as Type<unknown>);
+    } finally {
+      if (before) registry.__nativeComponentRegistry__hasComponent = before;
+      else delete registry.__nativeComponentRegistry__hasComponent;
+    }
+  }
+
+  const insets = { top: 59, right: 0, bottom: 34, left: 0 };
+  const frame = { x: 0, y: 0, width: 402, height: 874 };
+
+  afterEach(() => cleanup());
+
+  it('wraps the root in a provider where the native view is installed', async () => {
+    const app = await renderWith('SafeAreaRootedHost', true);
+
+    const [provider] = app.fabric.committed;
+    assert.equal(provider?.viewName, 'RNCSafeAreaProvider');
+    assert.equal(provider?.children.length, 1, 'the root component, inside it');
+  });
+
+  it('asks the engine for no layout work an app of plain flex does not need', async () => {
+    const app = await renderWith('SafeAreaRootedHost', true);
+
+    const engine = app.componentRef.injector.get(Engine) as unknown as { asked: number };
+    assert.equal(engine.asked, 0, "the root's height is a share of the provider, which fills");
+  });
+
+  it('reports what it measures and publishes it to the stylesheet', async () => {
+    const app = await renderWith('SafeAreaRootedHost', true);
+
+    await fireEvent(app.fabric.committed[0]!, 'insetsChange', { insets, frame });
+
+    assert.deepEqual(app.componentRef.injector.get(SafeArea).insets(), insets);
+    assert.equal(screen.getByTestId('floating').props['marginBottom'], 34);
+  });
+
+  it('leaves the root alone where the native view is not installed', async () => {
+    const app = await renderWith('SafeAreaRootedHost', false);
+
+    assert.notEqual(app.fabric.committed[0]?.viewName, 'RNCSafeAreaProvider');
+  });
+
+  it("has an app's own provider at the root report nothing, so the window has one reporter", async () => {
+    const app = await renderWith('SafeAreaHost', true);
+    const area = app.componentRef.injector.get(SafeArea);
+
+    await fireEvent(screen.getByTestId('provider'), 'insetsChange', {
+      insets: { top: 1, right: 1, bottom: 1, left: 1 },
+      frame,
+    });
+    assert.equal(area.known(), false, "the app's provider did not report");
+
+    await fireEvent(app.fabric.committed[0]!, 'insetsChange', { insets, frame });
+    assert.deepEqual(area.insets(), insets, "the platform's did");
+  });
+});

@@ -78,6 +78,7 @@ export {
   INTERACTION_NAME,
   markComponentHost,
   unmarkPlainView,
+  markFillsSurface,
   markPage,
   scrollsOverflow,
   nativePlatform,

@@ -1,13 +1,5 @@
 import { Component, computed, inject } from '@angular/core';
-import {
-  Pressable,
-  SafeAreaProvider,
-  SafeAreaView,
-  ScrollView,
-  Switch,
-  Text,
-  View,
-} from '@ng-native/components';
+import { Pressable, SafeAreaView, ScrollView, Switch, Text, View } from '@ng-native/components';
 import { liveActivity } from '@ng-native/expo/live-activity';
 import { ongoingNotification } from '@ng-native/expo/ongoing-notification';
 import { Watch } from '@ng-native/expo/watch';
@@ -18,93 +10,91 @@ import { MatchStore, TEAMS, scoreline } from './match/match-store.ts';
 import { pointLabel, type Score, type Team } from './match/match.ts';
 
 @Component({
-  imports: [Pressable, SafeAreaProvider, SafeAreaView, ScrollView, Switch, Text, View],
+  imports: [Pressable, SafeAreaView, ScrollView, Switch, Text, View],
   selector: 'app-root',
   template: `
-    <safe-area-provider>
-      <safe-area-view class="screen">
-        <scroll-view class="scroll" [contentContainerStyle]="{ padding: 20, gap: 16 }">
-          <view class="top">
-            <text class="title">Padel</text>
-            <view class="pill" [class.live]="watch.reachable()">
-              <view class="dot" [class.live]="watch.reachable()"></view>
-              <text class="pill-text">{{ watchStatus() }}</text>
-            </view>
+    <safe-area-view class="screen">
+      <scroll-view class="scroll" [contentContainerStyle]="{ padding: 20, gap: 16 }">
+        <view class="top">
+          <text class="title">Padel</text>
+          <view class="pill" [class.live]="watch.reachable()">
+            <view class="dot" [class.live]="watch.reachable()"></view>
+            <text class="pill-text">{{ watchStatus() }}</text>
           </view>
+        </view>
 
-          <view class="board">
-            @for (row of rows(); track row.name) {
-              <view class="row" [class.won]="row.won">
-                <text class="name">{{ row.name }}</text>
-                @for (games of row.sets; track $index) {
-                  <text class="set">{{ games }}</text>
-                }
-                <text class="games">{{ row.games }}</text>
-                <view class="point-box">
-                  <text class="point">{{ row.point }}</text>
-                </view>
+        <view class="board">
+          @for (row of rows(); track row.name) {
+            <view class="row" [class.won]="row.won">
+              <text class="name">{{ row.name }}</text>
+              @for (games of row.sets; track $index) {
+                <text class="set">{{ games }}</text>
+              }
+              <text class="games">{{ row.games }}</text>
+              <view class="point-box">
+                <text class="point">{{ row.point }}</text>
               </view>
-            }
-          </view>
-          <text class="banner">{{ banner() }}</text>
+            </view>
+          }
+        </view>
+        <text class="banner">{{ banner() }}</text>
 
-          <view class="buttons">
-            @for (name of teams; track $index) {
-              <pressable
-                accessibilityRole="button"
-                class="score-button"
-                [disabled]="over()"
-                (press)="scorePoint($index)"
-              >
-                <text class="score-label">Point {{ name }}</text>
-              </pressable>
-            }
-          </view>
-
-          <view class="tools">
+        <view class="buttons">
+          @for (name of teams; track $index) {
             <pressable
               accessibilityRole="button"
-              class="tool"
-              [disabled]="match.rallies().length === 0"
-              (press)="match.undo()"
+              class="score-button"
+              [disabled]="over()"
+              (press)="scorePoint($index)"
             >
-              <text class="tool-text">Undo</text>
+              <text class="score-label">Point {{ name }}</text>
             </pressable>
-            <pressable accessibilityRole="button" class="tool" (press)="match.newMatch()">
-              <text class="tool-text">New match</text>
-            </pressable>
-            <view class="golden">
-              <text class="tool-text">Golden point</text>
-              <switch
-                accessibilityLabel="Golden point"
-                [(checked)]="golden"
-                [trackColor]="{ true: '#d7f23c' }"
-              ></switch>
-            </view>
-          </view>
+          }
+        </view>
 
+        <view class="tools">
           <pressable
             accessibilityRole="button"
-            class="lock-screen"
-            [class.live]="showing()"
-            (press)="toggleLockScreen()"
+            class="tool"
+            [disabled]="match.rallies().length === 0"
+            (press)="match.undo()"
           >
-            <text class="lock-screen-text">{{ lockScreenLabel() }}</text>
+            <text class="tool-text">Undo</text>
           </pressable>
+          <pressable accessibilityRole="button" class="tool" (press)="match.newMatch()">
+            <text class="tool-text">New match</text>
+          </pressable>
+          <view class="golden">
+            <text class="tool-text">Golden point</text>
+            <switch
+              accessibilityLabel="Golden point"
+              [(checked)]="golden"
+              [trackColor]="{ true: '#d7f23c' }"
+            ></switch>
+          </view>
+        </view>
 
-          <text class="heading">Last points</text>
-          @for (entry of log(); track entry.id) {
-            <view class="entry">
-              <text class="entry-who">{{ entry.who }}</text>
-              <text class="entry-from">{{ entry.from }}</text>
-              <text class="entry-score">{{ entry.score }}</text>
-            </view>
-          } @empty {
-            <text class="empty">Tap a point here, on the watch or on the widget to start.</text>
-          }
-        </scroll-view>
-      </safe-area-view>
-    </safe-area-provider>
+        <pressable
+          accessibilityRole="button"
+          class="lock-screen"
+          [class.live]="showing()"
+          (press)="toggleLockScreen()"
+        >
+          <text class="lock-screen-text">{{ lockScreenLabel() }}</text>
+        </pressable>
+
+        <text class="heading">Last points</text>
+        @for (entry of log(); track entry.id) {
+          <view class="entry">
+            <text class="entry-who">{{ entry.who }}</text>
+            <text class="entry-from">{{ entry.from }}</text>
+            <text class="entry-score">{{ entry.score }}</text>
+          </view>
+        } @empty {
+          <text class="empty">Tap a point here, on the watch or on the widget to start.</text>
+        }
+      </scroll-view>
+    </safe-area-view>
   `,
   styles: `
     :host {

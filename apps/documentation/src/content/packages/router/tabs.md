@@ -190,8 +190,8 @@ navigation bar sits on top of it. Anything pinned to the bottom of a tab - a pan
 mini player - has to be lifted clear of the bar, by an amount that differs between devices,
 versions and platforms.
 
-`<safe-area-view>` cannot do it. Its insets come from the app's `<safe-area-provider>`, which is at
-the root, above the tab bar, so inside a tab its bottom inset is only the home indicator.
+`<safe-area-view>` cannot do it. Its insets come from the safe-area provider around the app's
+root, above the tab bar, so inside a tab its bottom inset is only the home indicator.
 `<tab-safe-area-view>` asks the tab screen instead: on iOS that is the screen's own safe area,
 which UIKit extends by the bar, and on Android the larger of the bar's height and the system bars.
 It follows the bar as it changes size or is hidden.
@@ -280,8 +280,8 @@ It is 0 with no bar along the bottom of the window:
 
 With a tabs outlet inside a tab of another, it is the taller of the bars showing.
 
-On iOS it needs a `<safe-area-provider>` in the app, as `SafeArea` does, to tell an iPad's bar at
-the top from one along the bottom.
+On iOS it needs the safe-area provider around the app's root, as `SafeArea` does, to tell an
+iPad's bar at the top from one along the bottom, so `react-native-safe-area-context` installed.
 
 On Android the height comes from the native half of `@ng-native/expo`, so the app needs that package
 installed and a new development build. **In Expo Go on Android `bottom` stays 0**, because Expo Go

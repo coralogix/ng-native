@@ -25,10 +25,9 @@ Text on a phone has to be inside a `<text>`. A native view has no text of its ow
 written straight into a `<view>` has nowhere to be drawn. That is why the starter wraps it.
 
 The starter's `padding-top` adds 16 points to the top safe-area inset, so the heading clears the
-status bar and the notch. The preview supplies example insets. On a device, a
-`<safe-area-provider>` at the root of the app measures them and publishes them as CSS custom
-properties such as `--safe-area-inset-top`. Without one, the `0px` fallback applies and the heading
-sits under the status bar. See [Safe area](/packages/components/safe-area).
+status bar and the notch. The preview supplies example insets. On a device, the safe-area provider
+the platform puts around the app's root measures them and publishes them as CSS custom properties
+such as `--safe-area-inset-top`. See [Safe area](/packages/components/safe-area).
 
 ## Add a second line
 

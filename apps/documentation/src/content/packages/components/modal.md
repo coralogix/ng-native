@@ -72,9 +72,9 @@ In an app that opts out of edge-to-edge, `navigationBarTranslucent` has an effec
 
 On Android a modal is a window of its own, drawn under both the status bar and the navigation bar.
 On iOS a full-screen modal reaches the notch and the home indicator. Either way it is outside the
-app's view tree, so the root `<safe-area-provider>` does not reach it. Give its content a provider
-of its own, with `[reportInsets]="false"` so the app-wide [`SafeArea`](/packages/device/safe-area)
-keeps the app's insets, and a `<safe-area-view>` inside it:
+app's view tree, so the safe-area provider around the app's root does not reach it. Give its content
+a provider of its own, with `[reportInsets]="false"` so the app-wide
+[`SafeArea`](/packages/device/safe-area) keeps the app's insets, and a `<safe-area-view>` inside it:
 
 ```html
 <modal (requestClose)="showSettings.set(false)">

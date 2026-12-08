@@ -866,6 +866,8 @@ export interface EngineNode extends HostNode {
   fixedTo?: EngineNode;
   /** Set by `markPage`: a `position: fixed` box inside this node is placed against it. */
   page?: true;
+  /** Set by `markFillsSurface`: this node is the surface's size, as the root is. */
+  fillsSurface?: true;
   /**
    * Set once a child of this node has had an `order`: its children are then committed in that
    * order, which Yoga has no property for. Left set, since sorting children with none is nothing.
@@ -1165,6 +1167,15 @@ export function claimHost(node: HostNode): void {
  */
 export function markPage(node: EngineNode): void {
   node.page = true;
+}
+
+/**
+ * Say that a view under the root fills the surface and only holds what is inside it, as the
+ * platform's safe-area provider around a window's root does: a default style given to its child
+ * is asked of the engine as one given to a child of the root is. See `Engine.defaultAsks`.
+ */
+export function markFillsSurface(node: EngineNode): void {
+  node.fillsSurface = true;
 }
 
 /**
@@ -7160,6 +7171,7 @@ const ENGINE_NODE_FIELDS = {
   sticky: true,
   fixedTo: true,
   page: true,
+  fillsSurface: true,
   ordered: true,
   places: true,
   reordered: true,
@@ -9385,7 +9397,8 @@ export class Engine implements HostEngine {
    */
   private defaultAsks(node: EngineNode, style: unknown): number {
     const asked = styleAsks(style);
-    return node.parent === this.root ? asked & ~SHARED_HEIGHTS : asked;
+    const top = node.parent === this.root || node.parent?.fillsSurface;
+    return top ? asked & ~SHARED_HEIGHTS : asked;
   }
 
   /**

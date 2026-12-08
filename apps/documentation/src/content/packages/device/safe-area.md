@@ -1,6 +1,6 @@
 ---
 title: Safe area insets
-summary: The insets `SafeArea` reports, and how `<safe-area-provider>` feeds them in.
+summary: The insets `SafeArea` reports, and how the root safe-area provider feeds them in.
 ---
 
 # Safe area insets
@@ -30,10 +30,10 @@ export class FloatingButton {
 
 Unlike every other service in this package, `SafeArea` has no React Native module behind it and no
 `SOURCE` token to override in a test. Insets are a property of a _view_, not of the device, and the
-only thing that can report them is a native view inside the window: `<safe-area-provider>` in
-`@ng-native/components`, which measures itself and calls `report()`. That is also why the values
-start at zero - nothing is known until a view has been laid out, which is one frame after the app
-mounts.
+only thing that can report them is a native view inside the window: the safe-area provider the
+platform puts around the window's root, which measures itself and calls `report()`. That is also why
+the values start at zero - nothing is known until a view has been laid out, which is one frame after
+the app mounts.
 
 `insets` is `{ top, right, bottom, left }`, in points, and starts at all zeroes until the provider
 has measured. `frame` is the provider's own frame - the area it was handed to lay out in, which on
@@ -58,7 +58,7 @@ pass as everything else, without a round trip through JavaScript, and a screen i
 its header do it. Inject `SafeArea` for what neither covers: a floating button that must clear the
 home indicator, a scroll view computing its own content inset, a sheet drawing its own chrome.
 
-`report()` and `withdraw()` are called by `<safe-area-provider>`, not by an app. An inset written
+`report()` and `withdraw()` are called by a safe-area provider, not by an app. An inset written
 from anywhere else is a number that stops matching the screen the moment the device rotates.
 
 ## Off a device and on the web
