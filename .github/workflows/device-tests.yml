@@ -165,6 +165,31 @@ jobs:
           path: ${{ runner.temp }}/simulator-logs
           if-no-files-found: ignore
 
+  # The XCTests of @ng-native/components' iOS sources (packages/components/ios/tests), a job of their
+  # own so they add no time to `ios`, the slowest. They compile against stubs of React Native's
+  # headers (ios/tests/stubs) with clang++ and run under xctest, so they need no node_modules, pods or
+  # app: only the checkout and a booted simulator. They are unit tests, not an app launch, so the
+  # simulator's first-boot setup does not matter and there is no wait for the runner's load.
+  components-xctest:
+    needs: changes
+    if: >-
+      !cancelled() && github.event.pull_request.draft != true &&
+      needs.changes.outputs.device != 'false'
+    runs-on: macos-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Run the tests on a simulator
+        run: |
+          udid=$(xcrun simctl list devices available -j | jq -r '
+            .devices | to_entries | map(select(.key | test("SimRuntime\\.iOS")))
+            | sort_by(.key | capture("iOS-(?<major>\\d+)-(?<minor>\\d+)") | [(.major | tonumber), (.minor | tonumber)])
+            | last | .value | map(select(.name | startswith("iPhone"))) | first | .udid')
+          xcrun simctl boot "$udid"
+          xcrun simctl bootstatus "$udid" -b > /dev/null
+          NGN_IOS_TEST_SIMULATOR="$udid" packages/components/ios/tests/run-tests.sh
+
   android:
     needs: changes
     if: >-
@@ -269,6 +294,7 @@ jobs:
       - changes
       - ios
       - android
+      - components-xctest
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
