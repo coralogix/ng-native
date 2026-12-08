@@ -103,10 +103,14 @@ export class Frosted {
 }
 ```
 
-Registering one you have not installed does not error at registration time; it produces an element
-that commits as nothing (`UnimplementedNativeView`), which is why elements are named one at a time
-rather than all at once - finding out at startup which modules are actually present is not
-something JavaScript can do without importing them all.
+Registering one you have not installed does not error at registration time. On iOS it produces an
+element that commits as nothing (`UnimplementedNativeView`); on Android React Native ends the app
+when the element is first committed. That is why elements are named one at a time rather than all
+at once - finding out at startup which modules are actually present is not something JavaScript can
+do without importing them all. The known views whose module has none on Android, `<expo-glass>`,
+`<expo-glass-container>`, `<expo-symbol>`, `<apple-sign-in-button>` and `<expo-live-photo>`, are
+plain views on Android. A view you register yourself that has no Android side needs
+`viewName: { android: null }` to be one.
 
 ## Typed components
 
@@ -261,8 +265,8 @@ export class DueDate {
 }
 ```
 
-On Android the library has no view, only a module that opens a dialog, so the element commits as
-nothing there. Show the picker on iOS, macOS and Linux, and on Android open the library's dialog
+On Android the library has no view, only a module that opens a dialog, so the element is an empty
+view there. Show the picker on iOS, macOS and Linux, and on Android open the library's dialog
 from a press with its own `DateTimePickerAndroid.open()`.
 
 `skia-view`'s name is right, but worth being plain about: Skia's drawing model is React elements
@@ -280,8 +284,12 @@ no error.
 ## Without the module
 
 An element registered for a module or library that is not installed commits as nothing
-(`UnimplementedNativeView`) rather than throwing - the same failure mode as a misspelled element
-name, so check the name and the install first.
+(`UnimplementedNativeView`) on iOS, the same as a misspelled element name, so check the name and the
+install first. On Android React Native ends the app instead, with `Can't find ViewManager` and the
+view's name in the log. The known views a library has no Android view for (`<expo-glass>`,
+`<expo-glass-container>`, `<expo-symbol>`, `<apple-sign-in-button>`, `<expo-live-photo>`,
+`<date-time-picker>` and `<segmented-control>`) are plain views on Android, so a template can keep
+them on every OS.
 
 ## Reference
 
