@@ -119,6 +119,19 @@ jobs:
         timeout-minutes: 35
         run: npx vitest run --project ios
 
+      # The XCTests of @ng-native/components' iOS sources (packages/components/ios/tests). They need
+      # no pods or app, only a booted simulator, and the device tests have just settled this one
+      # (booted again here if the pool shut it down; booting a booted one is a no-op).
+      - name: Run the components package's XCTests
+        run: |
+          udid=$(xcrun simctl list devices available -j | jq -r '
+            .devices | to_entries | map(select(.key | test("SimRuntime\\.iOS")))
+            | sort_by(.key | capture("iOS-(?<major>\\d+)-(?<minor>\\d+)") | [(.major | tonumber), (.minor | tonumber)])
+            | last | .value | map(select(.name | startswith("iPhone"))) | first | .udid')
+          xcrun simctl boot "$udid" || true
+          xcrun simctl bootstatus "$udid" -b > /dev/null
+          NGN_IOS_TEST_SIMULATOR="$udid" pnpm --filter @ng-native/components test:ios
+
       # Keep a completed build even if the tests failed after installing it.
       - if: ${{ !cancelled() && steps.build.outcome == 'success' && steps.cached.outputs.cache-hit != 'true' }}
         id: built
