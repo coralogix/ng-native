@@ -273,8 +273,11 @@ esac`,
   it('returns once the macOS host ends, without waiting on a bundle Metro is still building', async () => {
     const root = mkdtempSync(path.join(tmpdir(), 'launch-warm-'));
     // A Metro that takes the bundle request and never answers it, until it closes.
+    let given: () => void = () => {};
+    const givenUp = new Promise<void>((resolve) => (given = resolve));
     const metro = createServer((request, response) => {
       if (request.url === '/status') response.end('packager-status:running');
+      else request.once('close', () => given());
     });
     await new Promise<void>((resolve) => metro.listen(0, '127.0.0.1', resolve));
     try {
@@ -296,6 +299,12 @@ esac`,
       assert.ok(app, 'returned as the host ended');
       assert.equal(await app.exited, 'status 3');
       await app.stop();
+      // The warm-up is given up with the host, not left running into the next launch.
+      const closed = await Promise.race([
+        givenUp.then(() => true),
+        new Promise<false>((resolve) => setTimeout(() => resolve(false), 5000)),
+      ]);
+      assert.ok(closed, 'the bundle request ended with the host');
     } finally {
       metro.close();
       metro.closeAllConnections();

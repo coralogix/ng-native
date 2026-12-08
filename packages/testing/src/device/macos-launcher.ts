@@ -85,7 +85,13 @@ export function macosLauncher(options: MacosLauncherOptions = {}): AppLauncher {
   return {
     async start(request): Promise<LaunchedApp> {
       const metroPort = options.metroPort ?? request.metroPort;
-      const warming = warmBundle(metroPort, 'macos', request.signal);
+      // Stopped when the host ends, so a relaunch does not log an earlier host's warm-up.
+      const ended = new AbortController();
+      const warming = warmBundle(
+        metroPort,
+        'macos',
+        request.signal ? AbortSignal.any([request.signal, ended.signal]) : ended.signal,
+      );
       const child: ChildProcess = spawn(
         options.command ?? 'ng-native-desktop',
         [...(options.args ?? []), 'run', '--port', String(metroPort)],
@@ -101,6 +107,7 @@ export function macosLauncher(options: MacosLauncherOptions = {}): AppLauncher {
           resolve(signal ? `signal ${signal}` : `status ${code ?? 'unknown'}`),
         );
       });
+      void exited.then(() => ended.abort());
       // The pool gives the host its time to connect once this returns: Metro has built the bundle
       // by then, and the host's own request, made while it built, is answered from it. A warm-up
       // that fails leaves the bundle to that request, and a host that ends is not waited on.
