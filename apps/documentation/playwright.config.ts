@@ -16,7 +16,6 @@ export default defineConfig({
   timeout: 60_000,
   expect: { timeout: 15_000 },
   fullyParallel: true,
-  retries: process.env['CI'] ? 1 : 0,
   reporter: process.env['CI'] ? 'github' : 'list',
   use: { baseURL: url ?? `http://localhost:${PORT}`, trace: 'retain-on-failure' },
   projects: [
