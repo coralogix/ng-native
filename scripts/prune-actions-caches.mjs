@@ -10,7 +10,8 @@
  * - An entry on main that a newer one replaced. These families put a timestamp or a commit SHA at
  *   the end of the key and restore by the prefix, which picks the most recently created entry
  *   (ccache-action's `ccache-...-<timestamp>`, CodeQL's `codeql-trap-...-<sha>`), so each save adds an
- *   entry and every older one is dead weight. The newest of each family is kept. Keys with no such
+ *   entry and every older one is dead weight. The same holds for `desktop-linux-<arch>-<hash>-<run id>`,
+ *   which restores by `desktop-linux-<arch>-` whatever the hash. The newest of each family is kept. Keys with no such
  *   suffix (Gradle's content hashes, fingerprints, the system image) are never touched.
  *
  * Usage:
@@ -26,8 +27,11 @@ import { fileURLToPath } from 'node:url';
 // The families whose entries replace each other: ccache-action's `ccache-...-<ISO timestamp>` and
 // CodeQL's `codeql-trap-...-<commit SHA>`. Not every key ending in a SHA qualifies: an Expo
 // fingerprint ends a key too, and each fingerprint's entry is the only one that can serve its build.
-const REPLACED = /^(?:ccache-.*-\d{4}-\d\d-\d\dT[\d:.]+Z|codeql-trap-.*-[0-9a-f]{40})$/;
-const SUFFIX = /-(?:\d{4}-\d\d-\d\dT[\d:.]+Z|[0-9a-f]{40})$/;
+// `desktop-linux-<arch>-<pin hash>-<run id>` is the third: its restore key stops at the arch, so a
+// newer entry of another pin hash replaces it as well.
+const REPLACED =
+  /^(?:ccache-.*-\d{4}-\d\d-\d\dT[\d:.]+Z|codeql-trap-.*-[0-9a-f]{40}|desktop-linux-[^-]+-[0-9a-f]{64}-\d+)$/;
+const SUFFIX = /-(?:\d{4}-\d\d-\d\dT[\d:.]+Z|[0-9a-f]{40}|[0-9a-f]{64}-\d+)$/;
 
 const PULL_REF = /^refs\/pull\/(\d+)\//;
 

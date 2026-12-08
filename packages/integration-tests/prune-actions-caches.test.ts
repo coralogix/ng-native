@@ -43,6 +43,15 @@ describe('the entries of main that a newer one replaced', () => {
     assert.deepEqual(keys(staleCaches([older, newer, js], [])), [older.key]);
   });
 
+  it('are the older desktop-linux builds of an architecture, whatever the pin hash, and each architecture keeps its own', () => {
+    const hash = (letter: string) => letter.repeat(64);
+    const old = cache(`desktop-linux-x86_64-${hash('a')}-100`, '2026-12-07T13:00:00Z');
+    const newer = cache(`desktop-linux-x86_64-${hash('a')}-200`, '2026-12-07T15:00:00Z');
+    const newest = cache(`desktop-linux-x86_64-${hash('b')}-300`, '2026-12-07T16:00:00Z');
+    const arm = cache(`desktop-linux-aarch64-${hash('a')}-100`, '2026-12-07T13:00:00Z');
+    assert.deepEqual(keys(staleCaches([newest, old, arm, newer], [])), [old.key, newer.key].sort());
+  });
+
   it('are not a ccache of other pins: that is a family of its own', () => {
     const one = cache('ccache-ios-aaa-2026-12-03T10:23:15.405Z', '2026-12-03T10:23:15Z');
     const two = cache('ccache-ios-bbb-2026-12-03T10:29:24.154Z', '2026-12-03T10:29:24Z');
