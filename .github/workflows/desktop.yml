@@ -429,6 +429,65 @@ jobs:
       - if: always()
         run: ccache --show-stats
 
+  # The notes and canary examples' in-app tests on the AppKit host, as `vitest --project macos` runs
+  # them anywhere, in a job of its own so they add no wall time beside host-macos and host-linux.
+  # The pool starts the host with `ng-native-desktop run`, which builds the host for the libraries
+  # its app links when it is not built yet: each example links its own, so neither is the host
+  # host-macos builds. `ng-native-desktop host` makes that same build first, so the build is timed
+  # in a step of its own and a launch finds it made, not compiled under the pool's 90s wait.
+  device-tests-macos:
+    needs: changes
+    if: >-
+      !cancelled() && github.event.pull_request.draft != true &&
+      (github.event_name == 'workflow_dispatch' || github.event_name == 'schedule' ||
+      ((github.event_name == 'push' || github.event_name == 'pull_request') &&
+      (needs.changes.outputs.desktop-macos != 'false')))
+    runs-on: macos-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+
+      - run: brew install ninja
+
+      # As host-macos restores it: the same key, and saved only by the nightly.
+      - uses: hendrikmuhs/ccache-action@e91f31892a1d1b8c44424b1a94c0b7f52d337168 # v1.2.26
+        with:
+          key: desktop-host-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('packages/desktop/native/scripts/fetch.sh', 'packages/desktop/native/scripts/fetch-hermes.sh', 'pnpm-lock.yaml') }}
+          restore-keys: desktop-host-${{ runner.os }}-${{ runner.arch }}
+          max-size: 1G
+          save: false
+
+      - uses: actions/cache@v6
+        with:
+          path: |
+            ${{ env.NGN_DESKTOP_CACHE }}/*/src
+            ${{ env.NGN_DESKTOP_CACHE }}/*/hermes-*
+          key: desktop-host-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('packages/desktop/native/scripts/fetch.sh', 'packages/desktop/native/scripts/fetch-hermes.sh', 'pnpm-lock.yaml') }}
+
+      - name: Build the hosts the in-app tests run
+        shell: bash
+        run: |
+          for example in notes canary; do
+            start=$(date +%s)
+            (cd examples/$example && pnpm exec ng-native-desktop host)
+            echo "$example: host built in $(( $(date +%s) - start ))s"
+          done
+
+      - name: Run the in-app tests on the AppKit host
+        shell: bash
+        env:
+          EXPO_NO_TELEMETRY: '1'
+        run: |
+          for example in notes canary; do
+            start=$(date +%s)
+            (cd examples/$example && pnpm exec vitest run --project macos)
+            echo "$example: in-app tests in $(( $(date +%s) - start ))s"
+          done
+
+      - if: always()
+        run: ccache --show-stats
+
   # The prebuilt Linux hosts, both flavours on x86_64 and arm64, as the release makes them (the
   # same action and caches), on a push to main that changed anything they are built from, or by
   # hand on any branch. Each archive and its entry are kept as an artifact, so a branch's host can
@@ -531,7 +590,16 @@ jobs:
   # One issue per workflow, or a comment on the one already open. A job of its own so `issues: write`
   # is on this job alone. See .github/actions/report-scheduled-failure.
   report-failure:
-    needs: [changes, core-linux, host-linux, host-macos, prebuilt-host-linux, prebuilt-host]
+    needs:
+      [
+        changes,
+        core-linux,
+        host-linux,
+        host-macos,
+        device-tests-macos,
+        prebuilt-host-linux,
+        prebuilt-host,
+      ]
     if: failure() && github.event_name == 'schedule' && github.repository == 'coralogix/ng-native'
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -560,6 +628,7 @@ jobs:
       - core-linux
       - host-linux
       - host-macos
+      - device-tests-macos
       - prebuilt-host-linux
       - prebuilt-host
       - report-failure
