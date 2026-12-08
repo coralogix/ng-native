@@ -196,6 +196,33 @@ describe("an app's engine, once the app is destroyed", () => {
       else delete scope.cancelAnimationFrame;
     }
   });
+
+  it('calls off the frame on the global, as a browser requires of cancelAnimationFrame', () => {
+    const asked = new Map<number, FrameRequestCallback>();
+    let next = 0;
+    const request = Object.getOwnPropertyDescriptor(globalThis, 'requestAnimationFrame');
+    const cancel = Object.getOwnPropertyDescriptor(globalThis, 'cancelAnimationFrame');
+    scope.requestAnimationFrame = (callback) => {
+      asked.set(++next, callback);
+      return next;
+    };
+    // A browser's cancelAnimationFrame throws when called on anything but the window.
+    scope.cancelAnimationFrame = function (this: unknown, id: number) {
+      if (this !== undefined && this !== globalThis) throw new TypeError('Illegal invocation');
+      asked.delete(id);
+    };
+    try {
+      const app = mount(1, Counter, createFakeFabric());
+      assert.ok(asked.size > 0, 'the mount asked for a frame');
+      assert.doesNotThrow(() => app.applicationRef.destroy());
+      assert.equal(asked.size, 0, 'a frame is still owed to the destroyed app');
+    } finally {
+      if (request) Object.defineProperty(globalThis, 'requestAnimationFrame', request);
+      else delete scope.requestAnimationFrame;
+      if (cancel) Object.defineProperty(globalThis, 'cancelAnimationFrame', cancel);
+      else delete scope.cancelAnimationFrame;
+    }
+  });
 });
 
 describe('a disposed engine', () => {

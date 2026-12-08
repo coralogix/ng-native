@@ -1105,7 +1105,9 @@ export class NativeRendererFactory implements RendererFactory2 {
     // suite drives `advanceTransitions` itself and this never runs.
     if (globalThis.requestAnimationFrame) {
       this.frame = globalThis.requestAnimationFrame(this.pump);
-      this.cancelFrame = globalThis.cancelAnimationFrame;
+      // Called bare: a browser's cancelAnimationFrame throws "Illegal invocation" on any other
+      // receiver, and as `this.cancelFrame(id)` the receiver would be this adapter.
+      this.cancelFrame = (id) => globalThis.cancelAnimationFrame(id);
     } else {
       this.frame = setTimeout(() => this.pump(), 16) as unknown as number;
       this.cancelFrame = (id) => clearTimeout(id);
