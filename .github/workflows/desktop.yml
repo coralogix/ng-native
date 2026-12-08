@@ -419,6 +419,12 @@ jobs:
             --bundle-output "$bundle" --assets-dest "$RUNNER_TEMP/notes/assets")
           packages/desktop/native/scripts/launch-probe.sh "$BUILD_DIR/appkit/ngn-macos" "$bundle"
 
+      # The CLI's own tests, whose macOS branches skip on every other runner (cli, deployment-target,
+      # package, package-linux, prebuilt-host-cache and resources). The package's test script, so the
+      # globs stay in one place.
+      - name: Run the desktop CLI tests
+        run: pnpm --filter @ng-native/desktop test
+
       - if: always()
         run: ccache --show-stats
 
