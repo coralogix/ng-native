@@ -44,15 +44,18 @@ outputs:
   desktop-core:
     description: Test the desktop core on Linux.
     value: ${{ steps.classify.outputs.desktop-core }}
-  desktop-linux:
-    description: Build and test the GTK host.
-    value: ${{ steps.classify.outputs.desktop-linux }}
   desktop-macos:
     description: Build and test the AppKit host.
     value: ${{ steps.classify.outputs.desktop-macos }}
   desktop-prebuilt-linux:
     description: Build Linux prebuilt hosts.
     value: ${{ steps.classify.outputs.desktop-prebuilt-linux }}
+  desktop-device-linux:
+    description: Build and test the GTK host, and run the device tests on it.
+    value: ${{ steps.classify.outputs.desktop-device-linux }}
+  desktop-device-macos:
+    description: Run the device tests on the AppKit host.
+    value: ${{ steps.classify.outputs.desktop-device-macos }}
 runs:
   using: composite
   steps:
