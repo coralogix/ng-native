@@ -550,7 +550,9 @@ flat list is.
 
 Each row carries its `depth`, from 0 for a root, its place among its siblings in `posInSet` and
 `setSize`, and whether it is `expandable` and `expanded`, which are what a screen reader needs
-from a `treeitem`:
+from a `treeitem`. The expanded state is read on every platform. The level, place and set size
+reach the web host as their `aria-*` attributes and the desktop host reads the place and set size;
+iOS and Android do not read them, as for any view:
 
 ```html
 <virtual-list #list role="tree" [items]="rows()" [estimatedItemHeight]="32" [keyExtractor]="keyOf">

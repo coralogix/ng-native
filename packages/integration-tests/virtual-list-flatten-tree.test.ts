@@ -98,6 +98,32 @@ describe('flattenTree', () => {
     assert.equal(first!.item, TREE[0]);
   });
 
+  it('shows a node that is its own descendant closed where it repeats', () => {
+    const loop: { id: string; children: Node[] } = { id: 'loop', children: [] };
+    loop.children.push(loop, { id: 'leaf' });
+    const rows = flatten(['loop'], [loop]);
+    assert.deepEqual(
+      rows.map((row) => [row.key, row.depth, row.expanded]),
+      [
+        ['loop', 0, true],
+        ['loop', 1, false],
+        ['leaf', 1, false],
+      ],
+    );
+  });
+
+  it('flattens a tree deeper than the call stack goes', () => {
+    const depth = 20_000;
+    let node: Node = { id: `n${depth}` };
+    for (let i = depth - 1; i >= 0; i--) node = { id: `n${i}`, children: [node] };
+    const rows = flatten(
+      Array.from({ length: depth }, (_, i) => `n${i}`),
+      [node],
+    );
+    assert.equal(rows.length, depth + 1);
+    assert.deepEqual([rows.at(-1)!.key, rows.at(-1)!.depth], [`n${depth}`, depth]);
+  });
+
   it('gives no rows for no roots', () => {
     assert.deepEqual(flatten(['a'], []), []);
   });
