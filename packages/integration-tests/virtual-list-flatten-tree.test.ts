@@ -169,6 +169,15 @@ describe('a tree on a virtual list, from flattenTree', () => {
     assert.equal(at('src'), 22 * ROW, 'the folder ends where docs starts');
   });
 
+  it('stops rendering folders pushed past the edge by rows that do not pin', async () => {
+    const { at, row, scroll } = await boot();
+    // Past `docs`, row 23 at 920, which pushed `src` off, and short of `assets` at 1000.
+    await scroll(23 * ROW + 20);
+    assert.equal(row('src'), undefined, 'the folder is no longer rendered');
+    assert.equal(row('src/lib'), undefined, 'nor its subfolder');
+    assert.equal(at('package.json'), 24 * ROW, 'the rows in the window are');
+  });
+
   it('pins the next open folder in place of the last', async () => {
     const { at, scroll } = await boot();
     await scroll(25 * ROW + 100);

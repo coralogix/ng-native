@@ -231,8 +231,8 @@ export class StickyRows {
 
   /**
    * The sticky rows currently holding the leading edge, outermost first: the last one the offset
-   * has reached, under the rows it pins under. Empty when the list has scrolled back above the
-   * first of them.
+   * has reached, under the rows it pins under, less those a row that does not pin has pushed past
+   * the edge. Empty when the list has scrolled back above the first of them.
    */
   readonly pinned = computed<readonly number[]>(
     () => {
@@ -251,7 +251,13 @@ export class StickyRows {
       }
       if (low === 0) return NONE;
       const pinned = order[low - 1]![0];
-      return [...this.rows().get(pinned)!.above, pinned];
+      const chain = [...this.rows().get(pinned)!.above, pinned];
+      // A row pushed off by one that does not pin is not replaced by it, so it leaves once the
+      // row that pushed it reaches the edge. Rows further in leave first, so the chain stays whole.
+      return chain.filter((index) => {
+        const next = this.rows().get(index)!.next;
+        return next === undefined || this.list.topOf(next) > offset;
+      });
     },
     // The same rows are the same pinning: where native moves them, a scroll then re-renders none.
     { equal: (a, b) => a.length === b.length && a.every((index, at) => index === b[at]) },
