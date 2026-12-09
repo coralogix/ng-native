@@ -576,13 +576,17 @@ protected readonly pathOf = (node: FileNode) => node.path;
 
 The list is a `tree` and each row a `treeitem` with its level, its place among its siblings and,
 for a folder, whether it is expanded, so the template draws only what the row shows: `node` is the
-node, and `row` its `TreeRow`, with `depth`, `expandable` and `expanded`. A press on a folder opens
-or closes it, and `(itemPress)` is told of every press, after a folder's has toggled it.
-`toggle(key)` does the same from code.
+node, and `row` its `TreeRow`, with `depth`, `expandable` and `expanded`. Every platform reads the
+expanded state; iOS and Android do not read the level and place, as for any view. A press on a
+folder opens or closes it, and `(itemPress)` is told of every press, after a folder's has toggled
+it, with the row as it was when pressed. `toggle(key)` puts a key in `expanded` or takes it out
+from code.
 
 `stickyLevels` pins that many levels of open folders: a folder at the leading edge, its open
-subfolders under it, each let go by the first row after its contents. None pin by default. Rows
-are `itemHeight` tall when it is given, and size themselves from `estimatedItemHeight` when not.
+subfolders under it, each let go by the first row after its contents. None pin by default. A
+pinned folder closed by a press is scrolled back to where it was pinned, so the list does not stay
+on rows past it. Rows are `itemHeight` tall when it is given, and size themselves from
+`estimatedItemHeight` when not.
 
 <!-- api: TreeList -->
 

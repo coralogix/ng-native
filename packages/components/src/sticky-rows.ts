@@ -547,6 +547,16 @@ export class StickyRows {
   }
 
   /** The size of the rows a sticky row pins under, which is how far from the edge it holds. */
+  /** What a sticky row pins under takes of the leading edge: 0 for one that pins under nothing. */
+  inset(index: number): number {
+    return this.above(index);
+  }
+
+  /** Whether a row is pinned away from its own place, the list scrolled past where it starts. */
+  held(index: number): boolean {
+    return this.pinned().includes(index) && this.startOf(index) < this.offset();
+  }
+
   private above(index: number): number {
     let size = 0;
     for (const over of this.rows().get(index)?.above ?? NONE) size += this.list.heightOf(over);

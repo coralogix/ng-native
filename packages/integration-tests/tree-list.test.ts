@@ -134,6 +134,51 @@ describe('<tree-list>', () => {
     assert.equal(at('src/lib'), 21 * ROW, 'the subfolder ends where the readme starts');
   });
 
+  it('scrolls back to a pinned folder that is closed, under the folder it pins under', async () => {
+    const { fabric, row, scroll } = await boot((page) => page.stickyLevels.set(2));
+    await scroll(200);
+    const before = fabric.commands.length;
+    await fireEvent.press(row('src/lib')!);
+    const scrolls = fabric.commands.slice(before).filter((command) => command.name === 'scrollTo');
+    // `src/lib` is row 1, at 40, and `src` over it is 40: so the offset is 0.
+    assert.deepEqual(
+      scrolls.map((command) => command.args),
+      [[0, 0, false]],
+    );
+  });
+
+  it('does not scroll for a folder closed in place', async () => {
+    const { fabric, row } = await boot((page) => page.stickyLevels.set(2));
+    const before = fabric.commands.length;
+    await fireEvent.press(row('src/lib')!);
+    assert.equal(
+      fabric.commands.slice(before).filter((command) => command.name === 'scrollTo').length,
+      0,
+    );
+  });
+
+  it('keeps the view of a folder it opens or closes, so focus stays on it', async () => {
+    const { row } = await boot((page) => page.stickyLevels.set(2));
+    const tag = row('src/lib')!.reactTag;
+    await fireEvent.press(row('src/lib')!);
+    assert.equal(row('src/lib')!.reactTag, tag, 'closed');
+    await fireEvent.press(row('src/lib')!);
+    assert.equal(row('src/lib')!.reactTag, tag, 'opened again');
+  });
+
+  it('takes a parked row out of keyboard focus', async () => {
+    const { fabric, row } = await boot();
+    await fireEvent.press(row('src')!);
+    const parked = all(fabric.committed).filter(
+      (n) => n.props['role'] === 'treeitem' && n.props['opacity'] === 0,
+    );
+    assert.ok(parked.length > 0, 'closing src parks rows');
+    assert.deepEqual(
+      parked.map((n) => n.props['focusable']),
+      parked.map(() => false),
+    );
+  });
+
   it('pins only the outer levels stickyLevels allows', async () => {
     const { at, scroll } = await boot((page) => page.stickyLevels.set(1));
     await scroll(200);
@@ -162,7 +207,7 @@ async function boot(setUp?: (instance: Instance) => void) {
     return node && textOf(node);
   };
   const scroll = (y: number) => fireEvent.scroll(list(), { contentOffset: { y } });
-  return { instance, list, row, at, label, scroll };
+  return { instance, fabric, list, row, at, label, scroll };
 }
 
 function all(nodes: readonly FakeFabricNode[]): FakeFabricNode[] {

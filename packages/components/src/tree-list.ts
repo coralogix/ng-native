@@ -7,6 +7,7 @@ import {
   inject,
   input,
   model,
+  viewChild,
   output,
 } from '@angular/core';
 import { flattenTree, type TreeRow } from './flatten-tree.ts';
@@ -91,7 +92,8 @@ export class TreeItem<T> {
           [aria-posinset]="row.item.posInSet"
           [aria-setsize]="row.item.setSize"
           [aria-expanded]="row.item.expandable ? row.item.expanded : undefined"
-          (press)="press(row.item)"
+          [focusable]="row.parked ? false : undefined"
+          (press)="press(row.item, row.index)"
         >
           @if (item(); as item) {
             <ng-container
@@ -126,10 +128,11 @@ export class TreeList<T> {
   /** Space around the rows, inside the scrolling content. See `<virtual-list>`. */
   readonly contentPadding = input<VirtualListPadding>(0);
 
-  /** A row was pressed, after a folder's has opened or closed it. */
+  /** A row was pressed: the row as it was, emitted after a folder's has opened or closed it. */
   readonly itemPress = output<TreeRow<T>>();
 
   protected readonly item = contentChild<TreeItem<T>>(TreeItem);
+  private readonly list = viewChild.required<VirtualList<TreeRow<T>>>('list');
 
   protected readonly fill = { flex: 1 };
 
@@ -142,10 +145,16 @@ export class TreeList<T> {
   );
 
   protected readonly keyOfRow = (row: TreeRow<T>) => row.key;
-  protected readonly levelOf = (row: TreeRow<T>) => (row.expanded ? row.depth : null);
+  // A folder is a sticky row open or closed, so opening or closing it keeps its view: a row that
+  // starts or stops being sticky takes a new one, and focus would be left on the old. A closed
+  // folder holds nowhere, as the row after it is at its depth or further out and pushes it off.
+  protected readonly levelOf = (row: TreeRow<T>) => (row.expandable ? row.depth : null);
   protected readonly endOf = (row: TreeRow<T>) => row.depth;
 
-  /** Open a closed folder, or close an open one. A key that is not a folder's opens nothing. */
+  /**
+   * Put a key in `expanded`, or take it out. A folder's opens or closes it; any other key is held
+   * all the same and shows nothing, so a node given children later opens already open.
+   */
   toggle(key: string): void {
     this.expanded.update((keys) => {
       const next = new Set(keys);
@@ -154,8 +163,13 @@ export class TreeList<T> {
     });
   }
 
-  protected press(row: TreeRow<T>): void {
+  protected press(row: TreeRow<T>, index: number): void {
+    const list = this.list();
+    // A folder closed while pinned loses the contents the list had scrolled through, so the list
+    // brings it back to where it was pinned rather than hold an offset now past it.
+    const reveal = row.expanded && list.isPinned(index);
     if (row.expandable) this.toggle(row.key);
+    if (reveal) list.scrollToIndex({ index, animated: false, viewOffset: list.stickyInset(index) });
     this.itemPress.emit(row);
   }
 }
