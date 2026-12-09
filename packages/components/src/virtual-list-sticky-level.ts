@@ -20,6 +20,15 @@ import { VIRTUAL_LIST_STICKY, type VirtualListSticky } from './virtual-list-stic
  * A row pins under the nearest row before it of each level further out than its own, and stays
  * until the next row of its own level, or of one further out, pushes it off. The rows of
  * `stickyIndices` are at level 0, so the two can be given together.
+ *
+ * Where the row that ends a group does not pin, as in a tree, where a folder's contents are
+ * followed by a file beside it, `[virtualListStickyEnd]` gives such a row the level it is at, and
+ * it pushes off the pinned rows at that level or deeper:
+ *
+ * ```ts
+ * protected readonly levelOf = (row: TreeRow<FileNode>) => (row.expanded ? row.depth : null);
+ * protected readonly endOf = (row: TreeRow<FileNode>) => row.depth;
+ * ```
  */
 @Directive({
   selector: 'virtual-list[virtualListStickyLevel]',
@@ -41,6 +50,15 @@ export class VirtualListStickyLevel<T = unknown> implements VirtualListSticky {
     transform: numberOr(Infinity),
   });
 
+  /**
+   * The level a row that does not pin is at, from 0, for it to push off the pinned rows at that
+   * level or deeper; `null` for a row that ends nothing. A sticky row's own level wins.
+   */
+  readonly end = input<((item: T, index: number) => number | null | undefined) | null | undefined>(
+    undefined,
+    { alias: 'virtualListStickyEnd' },
+  );
+
   readonly levelOf = computed(() => {
     const level = this.level();
     if (!level) return null;
@@ -48,6 +66,15 @@ export class VirtualListStickyLevel<T = unknown> implements VirtualListSticky {
     return (item: unknown, index: number) => {
       const at = level(item as T, index);
       return typeof at === 'number' && at >= 0 && at < levels ? Math.floor(at) : null;
+    };
+  });
+
+  readonly endOf = computed(() => {
+    const end = this.end();
+    if (!end) return null;
+    return (item: unknown, index: number) => {
+      const at = end(item as T, index);
+      return typeof at === 'number' && at >= 0 ? Math.floor(at) : null;
     };
   });
 }

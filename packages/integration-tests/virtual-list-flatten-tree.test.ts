@@ -1,10 +1,11 @@
 /**
  * Trees on `<virtual-list>`, from `flattenTree`: the visible nodes depth first, each with its
  * depth, its place among its siblings and whether it is open, and open folders pinned by
- * `[virtualListStickyLevel]` at their depth.
+ * `[virtualListStickyLevel]` at their depth, until `[virtualListStickyEnd]` has a row outside
+ * them push them off.
  *
  * The rendered tree is the one in `fixtures/virtual-tree.ts`: a list 300 wide and 400 along its
- * axis, every row 40, with `src` (row 0) and `src/lib` (row 1) open.
+ * axis, every row 40, with `src` (row 0), `src/lib` (row 1) and `assets` (row 25) open.
  */
 import assert from 'node:assert/strict';
 import { afterEach, before, beforeEach, describe, it } from 'node:test';
@@ -153,6 +154,37 @@ describe('a tree on a virtual list, from flattenTree', () => {
     assert.equal(at('src/lib/file10.ts'), (2 + 10) * ROW, 'and the files scroll');
   });
 
+  it('pushes the subfolder off with the file after its contents, while the folder stays', async () => {
+    const { at, scroll } = await boot();
+    // The readme, row 22 at 880, meets the subfolder's far edge under the folder at 840.
+    await scroll(21 * ROW + 10);
+    assert.equal(at('src'), 21 * ROW + 10, 'the folder is still pinned');
+    assert.equal(at('src/lib'), 21 * ROW, 'the subfolder ends where the readme starts');
+  });
+
+  it('pushes the folder off with a closed folder after it at its depth', async () => {
+    const { at, scroll } = await boot();
+    // Closed `docs`, row 23 at 920, meets `src`'s far edge at 880.
+    await scroll(22 * ROW + 10);
+    assert.equal(at('src'), 22 * ROW, 'the folder ends where docs starts');
+  });
+
+  it('stops rendering folders pushed past the edge by rows that do not pin', async () => {
+    const { at, row, scroll } = await boot();
+    // Past `docs`, row 23 at 920, which pushed `src` off, and short of `assets` at 1000.
+    await scroll(23 * ROW + 20);
+    assert.equal(row('src'), undefined, 'the folder is no longer rendered');
+    assert.equal(row('src/lib'), undefined, 'nor its subfolder');
+    assert.equal(at('package.json'), 24 * ROW, 'the rows in the window are');
+  });
+
+  it('pins the next open folder in place of the last', async () => {
+    const { at, scroll } = await boot();
+    await scroll(25 * ROW + 100);
+    assert.equal(at('assets'), 25 * ROW + 100);
+    assert.equal(at('assets/image5.png'), (26 + 5) * ROW, 'its images scroll');
+  });
+
   it('shows the rows of a folder opened, and drops them when it is closed', async () => {
     const { instance, at } = await boot();
     instance.expanded.set(new Set(['docs']));
@@ -178,7 +210,7 @@ describe('a tree on a virtual list, from flattenTree', () => {
         (node.props['accessibilityState'] as { expanded?: boolean } | undefined)?.expanded,
       ];
     };
-    assert.deepEqual(props('src'), [1, 1, 3, true]);
+    assert.deepEqual(props('src'), [1, 1, 4, true]);
     assert.deepEqual(props('src/lib'), [2, 1, 2, true]);
     assert.deepEqual(props('src/lib/file0.ts'), [3, 1, 20, undefined]);
   });

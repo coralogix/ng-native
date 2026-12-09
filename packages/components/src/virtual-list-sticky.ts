@@ -16,6 +16,11 @@ export interface VirtualListSticky {
    * outermost; null is a row that scrolls with the rest.
    */
   readonly levelOf: Signal<((item: unknown, index: number) => number | null) | null>;
+  /**
+   * What gives the level a row that does not pin closes, or null when nothing does: such a row
+   * pushes off the pinned rows at that level or deeper, as a sticky row of that level would.
+   */
+  readonly endOf?: Signal<((item: unknown, index: number) => number | null) | null>;
 }
 
 export const VIRTUAL_LIST_STICKY = new InjectionToken<VirtualListSticky>(
