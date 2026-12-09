@@ -540,3 +540,62 @@ protected readonly isEdge = (row: Row) => row.kind !== 'item';
 On a horizontal list the headers pin at the leading edge, and on an inverted one at the end the
 list starts from, as React Native's `invertStickyHeaders` does. A deeper level, such as a
 subsection's header at level 1, pins under its section's.
+
+## Trees
+
+`flattenTree` gives a tree's visible nodes as rows for a `<virtual-list>`'s `items`: each node,
+then its children when its key is in `expanded`, depth first. A closed folder's subtree is left
+out, so the list holds only the rows that can be seen, and a tree of any size is windowed as a
+flat list is.
+
+Each row carries its `depth`, from 0 for a root, its place among its siblings in `posInSet` and
+`setSize`, and whether it is `expandable` and `expanded`, which are what a screen reader needs
+from a `treeitem`. The expanded state is read on every platform. The level, place and set size
+reach the web host as their `aria-*` attributes and the desktop host reads the place and set size;
+iOS and Android do not read them, as for any view:
+
+```html
+<virtual-list #list role="tree" [items]="rows()" [estimatedItemHeight]="32" [keyExtractor]="keyOf">
+  @for (row of list.window(); track row.key) {
+  <pressable
+    [virtualListRow]="row"
+    role="treeitem"
+    [aria-level]="row.item.depth + 1"
+    [aria-posinset]="row.item.posInSet"
+    [aria-setsize]="row.item.setSize"
+    [aria-expanded]="row.item.expandable ? row.item.expanded : undefined"
+    (press)="toggle(row.item)"
+  >
+    <text [style.paddingLeft]="row.item.depth * 16">{{ row.item.item.name }}</text>
+  </pressable>
+  }
+</virtual-list>
+```
+
+```ts
+type Row = TreeRow<FileNode>;
+
+protected readonly expanded = signal<ReadonlySet<string>>(new Set());
+protected readonly rows = computed(() =>
+  flattenTree(this.roots(), {
+    childrenOf: (node) => node.children,
+    keyOf: (node) => node.path,
+    expanded: this.expanded(),
+  }),
+);
+protected readonly keyOf = (row: Row) => row.key;
+
+protected toggle(row: Row): void {
+  if (!row.expandable) return;
+  this.expanded.update((keys) => {
+    const next = new Set(keys);
+    if (!next.delete(row.key)) next.add(row.key);
+    return next;
+  });
+}
+```
+
+`childrenOf` returns a node's children, or `null` or `undefined` for a leaf. An empty array is a
+folder with nothing in it, which can still be opened. The rows are new objects each time the tree
+or `expanded` changes, so `keyExtractor` is what carries a row's measured height and slot across
+an expand or a collapse: key each row by its `key`.

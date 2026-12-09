@@ -176,6 +176,7 @@ export { VIRTUAL_LIST_LAYOUT, type VirtualListLayout } from './virtual-list-layo
 export { VirtualListNumColumns } from './virtual-list-num-columns.ts';
 export { VIRTUAL_LIST_STICKY, type VirtualListSticky } from './virtual-list-sticky.ts';
 export { VirtualListStickyLevel } from './virtual-list-sticky-level.ts';
+export { flattenTree, type FlattenTreeOptions, type TreeRow } from './flatten-tree.ts';
 export { type GestureBackend, type GestureSpec, type GestureTarget } from './gesture-backend.ts';
 export {
   workletScroll,
