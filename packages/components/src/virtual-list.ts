@@ -1520,6 +1520,22 @@ export class VirtualList<T> extends ScrollViewProps {
     });
   }
 
+  /**
+   * Whether a sticky row is pinned at the leading edge away from its own place: the list has
+   * scrolled past where it starts, and it is held there.
+   */
+  isPinned(index: number): boolean {
+    return untracked(() => this.sticky.held(index));
+  }
+
+  /**
+   * What the rows a sticky row pins under take of the leading edge: the `viewOffset` that leaves it
+   * just under them after `scrollToIndex`. 0 for a row that pins under nothing.
+   */
+  stickyInset(index: number): number {
+    return untracked(() => this.sticky.inset(index));
+  }
+
   /** Scroll to an offset along the list's own axis: x when it is horizontal, y otherwise. */
   scrollToOffset(options: { offset: number; animated?: boolean }): void {
     const { offset, animated = true } = options;

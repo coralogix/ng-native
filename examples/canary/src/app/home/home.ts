@@ -250,6 +250,11 @@ export class Home {
       title: 'Virtual sections',
       blurb: 'contacts from A to Z on flattenSections, down or across, inverted or not',
     },
+    {
+      path: '/tree',
+      title: 'Tree',
+      blurb: "a project's files in tree-list, open folders pinned three levels deep",
+    },
     { path: '/modal', title: 'Modal', blurb: 'native presentation' },
     {
       path: '/regressions',

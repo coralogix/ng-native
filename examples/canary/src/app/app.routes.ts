@@ -235,6 +235,10 @@ export const routes: Routes = [
     loadComponent: () => import('./lists/sections.ts').then((m) => m.SectionsPage),
   },
   {
+    path: 'tree',
+    loadComponent: () => import('./lists/tree.ts').then((m) => m.TreePage),
+  },
+  {
     path: 'components',
     loadComponent: () => import('./components/components.ts').then((m) => m.ComponentsPage),
   },

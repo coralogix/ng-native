@@ -549,10 +549,53 @@ subsection's header at level 1, pins under its section's.
 
 ## Trees
 
-`flattenTree` gives a tree's visible nodes as rows for a `<virtual-list>`'s `items`: each node,
-then its children when its key is in `expanded`, depth first. A closed folder's subtree is left
-out, so the list holds only the rows that can be seen, and a tree of any size is windowed as a
-flat list is.
+`<tree-list>` shows a tree, windowed. It takes the roots and how to read a node, holds the open
+folders in `[(expanded)]`, and draws each row from a `treeItem` template:
+
+```html
+<tree-list
+  [roots]="files()"
+  [childrenOf]="childrenOf"
+  [keyOf]="pathOf"
+  [(expanded)]="open"
+  [itemHeight]="36"
+  [stickyLevels]="3"
+  (itemPress)="pick($event)"
+>
+  <ng-template treeItem let-node let-row="row">
+    <text [style.paddingLeft]="row.depth * 16">{{ node.name }}</text>
+  </ng-template>
+</tree-list>
+```
+
+```ts
+protected readonly open = signal<ReadonlySet<string>>(new Set());
+protected readonly childrenOf = (node: FileNode) => node.children;
+protected readonly pathOf = (node: FileNode) => node.path;
+```
+
+The list is a `tree` and each row a `treeitem` with its level, its place among its siblings and,
+for a folder, whether it is expanded, so the template draws only what the row shows: `node` is the
+node, and `row` its `TreeRow`, with `depth`, `expandable` and `expanded`. Every platform reads the
+expanded state; iOS and Android do not read the level and place, as for any view. A press on a
+folder opens or closes it, and `(itemPress)` is told of every press, after a folder's has toggled
+it, with the row as it was when pressed. `toggle(key)` puts a key in `expanded` or takes it out
+from code.
+
+`stickyLevels` pins that many levels of open folders: a folder at the leading edge, its open
+subfolders under it, each let go by the first row after its contents. None pin by default. A
+pinned folder closed by a press is scrolled back to where it was pinned, so the list does not stay
+on rows past it. Rows are `itemHeight` tall when it is given, and size themselves from
+`estimatedItemHeight` when not.
+
+<!-- api: TreeList -->
+
+### Trees on a virtual list
+
+For a tree in a grid, across the screen, or mixed with rows of other kinds, `flattenTree` gives
+a tree's visible nodes as rows for a `<virtual-list>`'s `items`: each node, then its children when
+its key is in `expanded`, depth first. A closed folder's subtree is left out, so the list holds
+only the rows that can be seen, and a tree of any size is windowed as a flat list is.
 
 Each row carries its `depth`, from 0 for a root, its place among its siblings in `posInSet` and
 `setSize`, and whether it is `expandable` and `expanded`, which are what a screen reader needs
