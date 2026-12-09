@@ -73,14 +73,24 @@ test('integration tests can change product coverage without changing a published
 });
 
 test('native desktop test-only changes select their own OS', () => {
-  assert.deepEqual(selected([camera]), ['desktop-macos']);
-  assert.deepEqual(selected([gtk]), ['desktop-linux']);
-  assert.deepEqual(selected([camera, gtk]), ['desktop-linux', 'desktop-macos']);
+  assert.deepEqual(selected([camera]), ['desktop-macos', 'desktop-device-macos']);
+  assert.deepEqual(selected([gtk]), ['desktop-device-linux']);
+  assert.deepEqual(selected([camera, gtk]), [
+    'desktop-macos',
+    'desktop-device-linux',
+    'desktop-device-macos',
+  ]);
   const shared = selected(['packages/desktop/native/core/src/safe-areas.cpp']);
   assert.ok(!shared.includes('native'));
   assert.ok(!shared.includes('device'));
   assert.ok(selected(['packages/desktop/app.plugin.cjs']).includes('native'));
-  for (const name of ['desktop-core', 'desktop-linux', 'desktop-macos', 'desktop-prebuilt-linux']) {
+  for (const name of [
+    'desktop-core',
+    'desktop-macos',
+    'desktop-prebuilt-linux',
+    'desktop-device-linux',
+    'desktop-device-macos',
+  ]) {
     assert.ok(shared.includes(name));
   }
 });
@@ -99,8 +109,66 @@ test('runtime, registry, and setup changes keep their verification', () => {
   assert.deepEqual(selected(['.github/workflows/native.yml']), ['native', 'native-ios']);
   assert.deepEqual(selected(['.github/workflows/docs.yml']), ['docs', 'docs-preview']);
   assert.deepEqual(selected(['.github/workflows/preview.yml']), ['published']);
-  assert.equal(classify(['pnpm-lock.yaml'], false)['desktop-linux'], false);
-  assert.equal(classify(['pnpm-lock.yaml'])['desktop-linux'], true);
+  assert.equal(classify(['pnpm-lock.yaml'], false)['desktop-device-linux'], false);
+  assert.equal(classify(['pnpm-lock.yaml'])['desktop-device-linux'], true);
+});
+
+const desktopDeviceTests = ['desktop-device-linux', 'desktop-device-macos'];
+// What builds a host and nothing else: a change that only a host build can break.
+const hostBuilds = ['desktop-core', 'desktop-macos', 'desktop-prebuilt-linux'];
+
+test('a change to what the desktop examples bundle runs the desktop device tests, not the host builds', () => {
+  for (const file of [
+    'packages/components/src/view.ts',
+    'packages/components/src/markdown.css',
+    'packages/platform/src/adapter.ts',
+    'packages/fabric/src/engine.ts',
+    'packages/router/src/native-stack-outlet.ts',
+    'packages/icons/src/ng-icon.ts',
+    'packages/device/src/dialogs.ts',
+    'packages/expo/src/haptics.ts',
+    'packages/web/src/web-view.ts',
+    'packages/metro/transformer.cjs',
+    'packages/metro/macos/Platform.linux.js',
+    'packages/metro/css/compile.cjs',
+    'packages/tailwind/config.cjs',
+    'packages/testing/src/device/macos-launcher.ts',
+    'packages/testing/src/device/metro-server.ts',
+    'packages/testing/src/device/pool.ts',
+    'packages/testing/device/metro.cjs',
+    'examples/notes/src/app/notes.ts',
+    'examples/notes/metro.config.js',
+    'examples/canary/src/app/home.html',
+    'examples/canary/src/device-tests/row.device.ts',
+    // Metro resolves `.ios` files for macOS and Linux, so an iOS file reaches them.
+    'packages/components/src/switch.ios.ts',
+  ]) {
+    const jobs = selected([file]);
+    for (const name of desktopDeviceTests) assert.ok(jobs.includes(name), `${file}: ${name}`);
+    for (const name of hostBuilds) assert.ok(!jobs.includes(name), `${file}: ${name}`);
+  }
+});
+
+test('what never reaches a desktop host or its device tests leaves them alone', () => {
+  for (const file of [
+    'packages/components/README.md',
+    'packages/components/src/view.test.ts',
+    'packages/testing/src/device/macos-launcher.node.test.ts',
+    'packages/components/src/switch.android.ts',
+    'packages/expo/ios/ExpoModule.swift',
+    'packages/expo/android/build.gradle',
+    // Neither example bundles web-compat.
+    'packages/web-compat/src/document.ts',
+    'packages/integration-tests/sticky-settle-clock.ts',
+    'examples/canary/src/device-tests/phone/list.device.ts',
+    'examples/canary/.maestro/ios/smoke/home.yaml',
+    'examples/canary/src/bench/run.sh',
+    'examples/habits/src/main.ts',
+    'apps/documentation/src/content/packages/desktop/packaging.md',
+  ]) {
+    const jobs = selected([file]);
+    for (const name of desktopDeviceTests) assert.ok(!jobs.includes(name), `${file}: ${name}`);
+  }
 });
 
 test('a Node test file alone runs no mobile job, and a device test still does', () => {

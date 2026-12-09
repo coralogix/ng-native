@@ -24,6 +24,15 @@ const androidCovers =
   /^(?!.*\.ios\.)(?:packages\/metro\/css\/.*\.cjs|(?:packages\/(?:components|fabric|icons|platform|router|testing|web-compat)|examples\/canary)\/src\/.*\.(?:ts|html|css))$/;
 const desktopInputs =
   /^(?:packages\/desktop\/|packages\/testing\/(?:device\/fake-portals\.py|src\/device\/(?:fake-portals\.node\.test\.ts|linux-launcher\.ts))$|\.github\/workflows\/desktop\.yml$|\.github\/actions\/desktop-prebuilt(?:-linux)?\/|scripts\/desktop-host-pins\.mjs$|pnpm-workspace\.yaml$)/;
+// What the desktop device tests bundle and run, beyond the host's own inputs: the notes and canary
+// examples (`vitest --project macos` and `--project linux`) and the packages they depend on, and
+// Metro, which bundles them. A desktop bundle resolves `.ios` files after its own, so an iOS file
+// reaches it, while `.android` never does. The native modules of `expo` are the phone's, and the
+// host links its own. `web-compat` is not a dependency of either example. Excluded as well are what
+// a device test never loads: Markdown, `tsconfig`s and the phone and benchmark parts of the canary.
+// A pattern that excludes, so a file nobody thought of runs the tests rather than skips them.
+const desktopDeviceInputs =
+  /^(?!.*\.android\.)(?!.*\.test\.[cm]?[jt]s$)(?!.*\.md$)(?!.*\/(?:LICENSE|tsconfig[^/]*\.json)$)(?:packages\/(?:components|device|fabric|icons|metro|platform|router|tailwind|testing|web)\/|packages\/expo\/(?!android\/|ios\/)|examples\/(?:notes|canary)\/(?!\.maestro\/|scripts\/|src\/bench\/|src\/device-tests\/phone\/|fingerprint\.config\.js$))/;
 
 export function classify(files, desktopPinsChanged = true) {
   const matches = (predicate) => files.some(predicate);
@@ -48,6 +57,7 @@ export function classify(files, desktopPinsChanged = true) {
     !file.startsWith('.github/actions/desktop-prebuilt') &&
     !/^scripts\/(?:ci-telemetry|coverage|desktop-host-pins|verify-publish)\.mjs$/.test(file) &&
     (!file.startsWith(workflowFiles) || file === `${workflowFiles}${workflow}.yml`);
+  const deviceInput = (file) => product(file) && desktopDeviceInputs.test(file);
   const desktop = (file) =>
     !internalProse.test(file) &&
     (desktopInputs.test(file) ||
@@ -76,9 +86,16 @@ export function classify(files, desktopPinsChanged = true) {
     'native-ios': matches((file) => mobile(file, 'native') && !androidCovers.test(file)),
     device: matches((file) => mobile(file, 'device-tests')),
     'desktop-core': matches((file) => desktop(file) && !osTest(file)),
-    'desktop-linux': matches((file) => desktop(file) && !file.startsWith(appkitTest)),
     'desktop-macos': matches((file) => desktop(file) && !file.startsWith(gtkTest)),
     'desktop-prebuilt-linux': matches((file) => desktop(file) && !osTest(file)),
+    // The device tests run on a host and an example's bundle, so a change to either runs them. The
+    // host builds above wait for a host input: a JS change does not change the host.
+    'desktop-device-linux': matches(
+      (file) => (desktop(file) && !file.startsWith(appkitTest)) || deviceInput(file),
+    ),
+    'desktop-device-macos': matches(
+      (file) => (desktop(file) && !file.startsWith(gtkTest)) || deviceInput(file),
+    ),
   };
 }
 

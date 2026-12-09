@@ -8,9 +8,11 @@ name: Desktop host
 # in-app tests run on it (`vitest --project linux`).
 # On macOS, the AppKit host
 # builds as an app would build it, the core tests run there too, and the built host is launched on an
-# example app's bundle to its first frame. Pull requests and pushes to main run these checks when
-# the desktop inputs or native dependency pins changed (see `changes`). Manual runs build them
-# regardless of what changed. Compiles go
+# example app's bundle to its first frame, and the example's in-app tests run on it (`vitest
+# --project macos`). Pull requests and pushes to main run these checks when the desktop inputs or
+# native dependency pins changed (see `changes`). The two jobs that run the in-app tests
+# (host-linux and device-tests-macos) also run when a package or example the app bundles changed,
+# which no host build needs. Manual runs build them regardless of what changed. Compiles go
 # through ccache, kept per job and saved only by the nightly schedule (or a manual run on main), which
 # every pull request and push restores: a set saved per pull request run, or per push to main, filled
 # the repository's 10 GB of Actions cache and evicted main's.
@@ -65,9 +67,10 @@ jobs:
       actions: read
     outputs:
       desktop-core: ${{ steps.classify.outputs.desktop-core }}
-      desktop-linux: ${{ steps.classify.outputs.desktop-linux }}
       desktop-macos: ${{ steps.classify.outputs.desktop-macos }}
       desktop-prebuilt-linux: ${{ steps.classify.outputs.desktop-prebuilt-linux }}
+      desktop-device-linux: ${{ steps.classify.outputs.desktop-device-linux }}
+      desktop-device-macos: ${{ steps.classify.outputs.desktop-device-macos }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -135,7 +138,7 @@ jobs:
       !cancelled() && github.event.pull_request.draft != true &&
       (github.event_name == 'workflow_dispatch' || github.event_name == 'schedule' ||
       ((github.event_name == 'push' || github.event_name == 'pull_request') &&
-      (needs.changes.outputs.desktop-linux != 'false')))
+      (needs.changes.outputs.desktop-device-linux != 'false')))
     strategy:
       fail-fast: false
       matrix:
@@ -443,7 +446,7 @@ jobs:
       !cancelled() && github.event.pull_request.draft != true &&
       (github.event_name == 'workflow_dispatch' || github.event_name == 'schedule' ||
       ((github.event_name == 'push' || github.event_name == 'pull_request') &&
-      (needs.changes.outputs.desktop-macos != 'false')))
+      (needs.changes.outputs.desktop-device-macos != 'false')))
     runs-on: macos-latest
     timeout-minutes: 40
     steps:
