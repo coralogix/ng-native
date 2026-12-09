@@ -20,7 +20,7 @@ export const ROW = 40;
 
 /**
  * A file tree on `<virtual-list>`: `flattenTree`'s rows, keyed by path, with each open folder
- * pinned at its depth.
+ * pinned at its depth until a row outside it, at its depth or further out, pushes it off.
  */
 @Component({
   selector: 'x-virtual-tree',
@@ -36,6 +36,7 @@ export const ROW = 40;
       [windowSize]="1"
       [velocityLead]="0"
       [virtualListStickyLevel]="levelOf"
+      [virtualListStickyEnd]="endOf"
       [virtualListMaxStickyLevels]="3"
       [style]="fill"
     >
@@ -57,7 +58,7 @@ export const ROW = 40;
 export class VirtualTree {
   readonly list = viewChild.required(VirtualList);
   readonly roots = signal<readonly FileNode[]>(files());
-  readonly expanded = signal<ReadonlySet<string>>(new Set(['src', 'src/lib']));
+  readonly expanded = signal<ReadonlySet<string>>(new Set(['src', 'src/lib', 'assets']));
   readonly rows = computed(() =>
     flattenTree(this.roots(), {
       childrenOf: (node) => node.children,
@@ -69,15 +70,18 @@ export class VirtualTree {
   readonly fill = { flex: 1 };
   readonly keyOf = (row: Row) => row.key;
   readonly levelOf = (row: Row) => (row.expanded ? row.depth : null);
+  readonly endOf = (row: Row) => row.depth;
 }
 
 /**
  * `src`, holding `src/lib` with twenty files and then `src/README.md`; `docs`, holding two pages;
- * and `package.json`. With `src` and `src/lib` open, `src` is row 0, `src/lib` row 1, its files
- * rows 2 to 21, the readme row 22, `docs` row 23 and `package.json` row 24.
+ * `package.json`; and `assets`, holding twenty images. With `src`, `src/lib` and `assets` open,
+ * `src` is row 0, `src/lib` row 1, its files rows 2 to 21, the readme row 22, `docs` row 23,
+ * `package.json` row 24, `assets` row 25 and its images rows 26 to 45.
  */
 function files(): FileNode[] {
   const lib = Array.from({ length: 20 }, (_, i) => ({ path: `src/lib/file${i}.ts` }));
+  const images = Array.from({ length: 20 }, (_, i) => ({ path: `assets/image${i}.png` }));
   return [
     {
       path: 'src',
@@ -85,5 +89,6 @@ function files(): FileNode[] {
     },
     { path: 'docs', children: [{ path: 'docs/intro.md' }, { path: 'docs/lists.md' }] },
     { path: 'package.json' },
+    { path: 'assets', children: images },
   ];
 }

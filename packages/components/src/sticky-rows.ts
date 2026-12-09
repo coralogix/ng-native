@@ -50,6 +50,9 @@ interface StickyRow {
   next: number | undefined;
 }
 
+/** A row that holds or closes a level: its index, its level, and whether it pins. */
+type Mark = readonly [index: number, level: number, pins: boolean];
+
 const NONE: readonly number[] = [];
 
 /** A range native moves a view nowhere along. */
@@ -160,34 +163,50 @@ export class StickyRows {
   /**
    * Each sticky row's level, in list order: the rows of `stickyIndices` at level 0, and with a
    * level function every row it gives one. A sticky index given for rows not there yet pins
-   * nothing and pushes nothing off until its row arrives.
+   * nothing and pushes nothing off until its row arrives. With an end function, the rows that do
+   * not pin but close the levels it gives are in the same order, marked as not pinning.
    */
-  private readonly levels = computed<readonly (readonly [index: number, level: number])[]>(() => {
+  private readonly marks = computed<readonly Mark[]>(() => {
     const indices = this.list.indices();
     const levelOf = this.list.levels?.levelOf();
     const items = this.list.items();
-    const levels: [number, number][] = [];
+    const marks: Mark[] = [];
     if (!levelOf) {
-      for (const index of indices) if (index < items.length) levels.push([index, 0]);
-      return levels;
+      for (const index of indices) if (index < items.length) marks.push([index, 0, true]);
+      return marks;
     }
+    const endOf = this.list.levels?.endOf?.();
     const outermost = new Set(indices);
     items.forEach((item, index) => {
       const level = outermost.has(index) ? 0 : levelOf(item, index);
-      if (level !== null) levels.push([index, level]);
+      if (level !== null) {
+        marks.push([index, level, true]);
+        return;
+      }
+      const end = endOf?.(item, index) ?? null;
+      if (end !== null) marks.push([index, end, false]);
     });
-    return levels;
+    return marks;
   });
+
+  /** Each sticky row's level, in list order. */
+  private readonly levels = computed<readonly (readonly [index: number, level: number])[]>(() =>
+    this.marks().reduce<(readonly [number, number])[]>((levels, [index, level, pins]) => {
+      if (pins) levels.push([index, level]);
+      return levels;
+    }, []),
+  );
 
   /** Each sticky row, with the rows it pins under and the one that pushes it off. */
   readonly rows = computed(() => {
     const rows = new Map<number, StickyRow>();
     // The rows a row here would pin under: each deeper than the one before it.
     const open: number[] = [];
-    for (const [index, level] of this.levels()) {
+    for (const [index, level, pins] of this.marks()) {
       while (open.length > 0 && rows.get(open.at(-1)!)!.level >= level) {
         rows.get(open.pop()!)!.next = index;
       }
+      if (!pins) continue;
       rows.set(index, { level, above: [...open], next: undefined });
       open.push(index);
     }

@@ -424,6 +424,12 @@ Rows that size themselves pin at every level as rows with `itemHeight` do, each 
 pinned over it at the heights they were measured at. A row not measured yet pins at its estimate
 until its layout arrives.
 
+Where the row that ends a group does not pin, `[virtualListStickyEnd]` gives it the level it is
+at, and it pushes off the pinned rows at that level or deeper as a sticky row of that level would.
+In a tree, a folder's contents can be followed by a file beside it, or a closed folder, neither of
+which pins: without it the folder would stay pinned over them, until the next open folder came.
+See [Trees](#trees).
+
 <!-- api: VirtualListStickyLevel -->
 
 ## Section list
@@ -555,7 +561,16 @@ reach the web host as their `aria-*` attributes and the desktop host reads the p
 iOS and Android do not read them, as for any view:
 
 ```html
-<virtual-list #list role="tree" [items]="rows()" [estimatedItemHeight]="32" [keyExtractor]="keyOf">
+<virtual-list
+  #list
+  role="tree"
+  [items]="rows()"
+  [estimatedItemHeight]="32"
+  [keyExtractor]="keyOf"
+  [virtualListStickyLevel]="levelOf"
+  [virtualListStickyEnd]="endOf"
+  [virtualListMaxStickyLevels]="3"
+>
   @for (row of list.window(); track row.key) {
   <pressable
     [virtualListRow]="row"
@@ -584,6 +599,8 @@ protected readonly rows = computed(() =>
   }),
 );
 protected readonly keyOf = (row: Row) => row.key;
+protected readonly levelOf = (row: Row) => (row.expanded ? row.depth : null);
+protected readonly endOf = (row: Row) => row.depth;
 
 protected toggle(row: Row): void {
   if (!row.expandable) return;
@@ -599,3 +616,8 @@ protected toggle(row: Row): void {
 folder with nothing in it, which can still be opened. The rows are new objects each time the tree
 or `expanded` changes, so `keyExtractor` is what carries a row's measured height and slot across
 an expand or a collapse: key each row by its `key`.
+
+An open folder pins at its depth with `[virtualListStickyLevel]`, its open subfolders under it,
+while their contents scroll. `[virtualListStickyEnd]` puts every row at its depth, so the first
+row outside a folder, a file beside it or a closed folder, pushes it off, and
+`[virtualListMaxStickyLevels]` caps how deep folders pin.
