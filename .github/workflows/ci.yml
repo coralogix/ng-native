@@ -262,12 +262,16 @@ jobs:
       - name: Hold the coverage floor
         run: node scripts/coverage.mjs --report --shards 4 --min 95
 
-  # The documentation site, built and not deployed: a pull request that changes packages alone gets
-  # a preview only when labelled (docs.yml), so this is where the site meets its change.
+  # The documentation site, built and not deployed, and its end-to-end tests: on main and on a ready
+  # pull request that changes what the site is made from. docs.yml builds the site again to deploy a
+  # preview, but runs nowhere a required check can wait for it, and for a pull request to packages
+  # alone only when labelled, so this is where the site meets its change before it merges. It needs
+  # no secret, so a pull request from a fork runs it too. The draft check is explicit: `changes` is
+  # skipped on a draft, and its empty output would read as "not `false`".
   docs:
     needs: changes
     if: >-
-      !cancelled() && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') &&
+      !cancelled() && github.event.pull_request.draft != true &&
       needs.changes.outputs.docs != 'false'
     runs-on: ubuntu-latest
     timeout-minutes: 20

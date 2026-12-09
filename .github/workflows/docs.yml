@@ -5,9 +5,10 @@ name: Docs
 # A ready pull request that changes the site, an example or the workspace's setup gets a preview
 # linked from an updated comment. One that changes packages alone gets one with the `docs-preview`
 # label, as it is added and on each push after that. Either way, a pull request from a fork or from
-# Dependabot only has its site built (see the deploy step). ci.yml builds the site on main, there
-# rather than here so that a push never cancels a deployment. Run it by hand on main to deploy a documentation fix
-# before the next release, or supply a tag to redeploy a released version.
+# Dependabot only has its site built (see the deploy step). ci.yml builds the site again and runs
+# its end-to-end tests, on main and on a pull request, there rather than here so that a push never
+# cancels a deployment and the tests sit behind its `ci-ok` gate. Run it by hand on main to deploy
+# a documentation fix before the next release, or supply a tag to redeploy a released version.
 on:
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review, labeled]
