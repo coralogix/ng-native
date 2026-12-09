@@ -38,11 +38,7 @@ interface FileNode {
         (itemPress)="pick($event)"
       >
         <ng-template treeItem let-node let-row="row">
-          <view
-            class="row"
-            [class.folder]="row.expandable"
-            [style.paddingLeft]="12 + row.depth * 16"
-          >
+          <view class="row" [style.paddingLeft]="12 + row.depth * 16">
             <text class="disclosure">{{ row.expandable ? (row.expanded ? '▾' : '▸') : '' }}</text>
             <text class="name" [class.current-name]="node.path === selected()">{{
               node.name
@@ -81,9 +77,6 @@ interface FileNode {
       flex: 1;
       flex-direction: row;
       align-items: center;
-      background-color: var(--background);
-    }
-    .folder {
       background-color: var(--card);
     }
     .disclosure {
