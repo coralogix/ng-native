@@ -25,6 +25,7 @@ interface FileNode {
 interface Instance {
   tree(): TreeList<FileNode>;
   open: WritableSignal<ReadonlySet<string>>;
+  roots: WritableSignal<readonly FileNode[]>;
   stickyLevels: WritableSignal<number>;
   pressed: TreeRow<FileNode>[];
 }
@@ -144,6 +145,25 @@ describe('<tree-list>', () => {
     assert.deepEqual(
       scrolls.map((command) => command.args),
       [[0, 0, false]],
+    );
+  });
+
+  it('scrolls back to a pinned folder that is closed where the list would not move on its own', async () => {
+    const files = (name: string, count: number) =>
+      Array.from({ length: count }, (_, i) => ({ path: `${name}${i}.ts` }));
+    const { fabric, row, scroll } = await boot((page) => {
+      page.stickyLevels.set(2);
+      page.roots.update((roots) => [...files('before', 10), ...roots, ...files('after', 20)]);
+    });
+    // `src` is row 10 and `src/lib` row 11, at 440. Closed, the tree is still 35 rows, so an
+    // offset of 640 stays in range: only the press brings `src/lib` back under `src`, to 400.
+    await scroll(640);
+    const before = fabric.commands.length;
+    await fireEvent.press(row('src/lib')!);
+    const scrolls = fabric.commands.slice(before).filter((command) => command.name === 'scrollTo');
+    assert.deepEqual(
+      scrolls.map((command) => command.args),
+      [[0, 400, false]],
     );
   });
 

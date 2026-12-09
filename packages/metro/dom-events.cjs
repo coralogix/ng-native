@@ -87,6 +87,7 @@ const NATIVE_ELEMENTS = new Set([
   'text-input',
   'touchable-opacity',
   'tray-icon',
+  'tree-list',
   'virtual-list',
   'visual-effect',
 ]);
