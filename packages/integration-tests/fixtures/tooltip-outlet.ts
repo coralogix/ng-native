@@ -11,10 +11,11 @@ import { View } from '../../components/src/view.ts';
     <view nativeID="a" testID="a" tooltipTrigger="Hide the sidebar" tooltipSide="bottom"></view>
     <pressable nativeID="b" testID="b" [tooltipTrigger]="words()"></pressable>
     <tooltip-outlet nativeID="outlet" [openDelay]="40" [skipDelay]="150">
-      <ng-template let-text let-side="side">
+      <ng-template let-text let-side="side" let-arrow="arrow">
         <view nativeID="bubble" testID="bubble">
           <text testID="words">{{ text }}</text>
           <text testID="side">{{ side }}</text>
+          <text testID="arrow">{{ arrow }}</text>
         </view>
       </ng-template>
     </tooltip-outlet>

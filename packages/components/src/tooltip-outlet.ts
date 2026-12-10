@@ -20,11 +20,17 @@ import { View } from './view.ts';
 
 export type TooltipSide = 'top' | 'bottom' | 'left' | 'right';
 
-/** What a `<tooltip-outlet>`'s template is given: the text as `let-text`, and `let-side`. */
+/** What a `<tooltip-outlet>`'s template is given: the text as `let-text`, `let-side` and `let-arrow`. */
 export interface TooltipContext {
   $implicit: string;
   /** The side the bubble settled on, after any flip, for the app's CSS to point an arrow. */
   side: TooltipSide;
+  /**
+   * How far the trigger's centre is from the bubble's centre along the side it is on, in px: 0
+   * when centred, and the shift when the bubble was kept inside the window. An arrow centred on
+   * the bubble with flexbox and moved by this points at the trigger.
+   */
+  arrow: number;
 }
 
 /** The one tooltip open at a time, and the clock that decides when the next one opens. */
@@ -111,8 +117,11 @@ export class TooltipTrigger {
  * Its template is the bubble, styled by the app's CSS; a margin on it is the gap to the trigger.
  *
  *     <tooltip-outlet>
- *       <ng-template let-text let-side="side">
- *         <view class="tip" [attr.data-side]="side"><text>{{ text }}</text></view>
+ *       <ng-template let-text let-side="side" let-arrow="arrow">
+ *         <view class="tip" [attr.data-side]="side">
+ *           <view class="arrow" [style.left.px]="arrow"></view>
+ *           <view class="pill"><text>{{ text }}</text></view>
+ *         </view>
  *       </ng-template>
  *     </tooltip-outlet>
  */
@@ -133,6 +142,7 @@ export class TooltipTrigger {
           [templateSlotContext]="{
             $implicit: trigger.tooltipTrigger(),
             side: place()?.side ?? trigger.tooltipSide(),
+            arrow: place()?.arrow ?? 0,
           }"
         />
       </view>
@@ -196,6 +206,8 @@ interface Placement {
   /** In the outlet's coordinates. */
   left: number;
   top: number;
+  /** The trigger's centre less the bubble's, along the side it is on. */
+  arrow: number;
 }
 
 const OPPOSITE: Record<TooltipSide, TooltipSide> = {
@@ -238,10 +250,16 @@ export function placeTooltip(
   };
   const settled = !fits(side) && fits(OPPOSITE[side]) ? OPPOSITE[side] : side;
   const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(value, max));
-  const { left, top } = at(settled);
+  const want = at(settled);
+  const left = clamp(want.left, window.x, window.x + window.width - width);
+  const top = clamp(want.top, window.y, window.y + window.height - height);
+  const across = settled === 'top' || settled === 'bottom';
   return {
     side: settled,
-    left: clamp(left, window.x, window.x + window.width - width) - window.x,
-    top: clamp(top, window.y, window.y + window.height - height) - window.y,
+    left: left - window.x,
+    top: top - window.y,
+    arrow: across
+      ? trigger.x + trigger.width / 2 - (left + width / 2)
+      : trigger.y + trigger.height / 2 - (top + height / 2),
   };
 }

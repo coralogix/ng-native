@@ -90,6 +90,7 @@ describe('a tooltip drawn by the app', () => {
     assert.equal(placed()['left'], 300 + 20 - 40);
     assert.equal(placed()['top'], 140);
     assert.equal(placed()['opacity'], 1);
+    assert.equal(text('arrow'), '0');
   });
 
   it('flips to the other side when the asked one leaves the window', async () => {
@@ -156,6 +157,8 @@ describe('a tooltip drawn by the app', () => {
     assert.equal(text('side'), 'top');
     assert.equal(placed()['left'], 0);
     assert.equal(placed()['top'], 300 - 24);
+    // Kept 20px right of centred, so the arrow moves 20px back to the trigger's middle.
+    assert.equal(text('arrow'), '-20');
   });
 
   it('opens at once on a hover soon after another closed, and with the delay again later', async () => {
