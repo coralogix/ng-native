@@ -80,6 +80,12 @@ export {
 } from './drag-and-drop.ts';
 export { TrayIcon } from './tray-icon.ts';
 export {
+  TooltipOutlet,
+  TooltipTrigger,
+  type TooltipContext,
+  type TooltipSide,
+} from './tooltip-outlet.ts';
+export {
   SplitView,
   SplitViewContent,
   type SplitViewContentStyle,

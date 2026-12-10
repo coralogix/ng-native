@@ -118,6 +118,34 @@ A component that keeps `press` to itself can subscribe to the behavior instead, 
 nothing forwarded: `inject(PressBehavior).press.subscribe(() => this.toggle())` in the
 constructor.
 
+## A tooltip drawn by the app
+
+`tooltip="Close"` on a view is the system's tooltip, in the system's look. A design system that
+draws its own puts one `<tooltip-outlet>` last in the app's root, with the bubble as its template,
+and `tooltipTrigger` on each element that has one:
+
+```html
+<pressable tooltipTrigger="Hide the sidebar" tooltipSide="bottom">...</pressable>
+
+<tooltip-outlet>
+  <ng-template let-text let-side="side">
+    <view class="tip" [attr.data-side]="side"><text>{{ text }}</text></view>
+  </ng-template>
+</tooltip-outlet>
+```
+
+The bubble opens after `openDelay` (500ms) of a mouse or trackpad resting on the element, at once
+when the keyboard moves focus to it on macOS and Linux (iOS and Android do not say which focus came
+from a key, so focus opens none there), and at once on another element entered within `skipDelay`
+(300ms) of one closing. Leaving, losing focus or a press closes it. A finger opens none. It is
+placed on `tooltipSide` (`top` by default), centred on the element, flipped to the opposite side
+when only that one fits in the window, and kept inside the window along the other axis. `side` in
+the template is the side it settled on, for the app's CSS to point an arrow. A margin on the
+bubble is its gap from the element and from the window's edge. The outlet takes no touches, so the
+bubble never catches the pointer.
+
+The text is also the element's accessibility hint, which VoiceOver on macOS reads as its help.
+
 ## Reference
 
 <!-- api: Pressable -->
