@@ -390,7 +390,8 @@ function radial(value, context) {
 /** How far the gradient reaches: one of CSS's four keywords, or an explicit pair of radii. */
 function extent(value, context) {
   if (value?.type === 'extent') return value.value;
-  if (value?.type === 'length')
+  // A circle's one radius: `circle 9px`.
+  if (value?.type === 'length' || value?.type === 'radius')
     return { x: stop(value.value, context), y: stop(value.value, context) };
   if (value?.type === 'size') {
     return { x: stop(value.x, context), y: stop(value.y, context) };

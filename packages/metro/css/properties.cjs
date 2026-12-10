@@ -23,6 +23,7 @@ const { backgroundImage, placedBefore, tilePlacing } = require('./gradients.cjs'
 const { filter, backgroundSize, backgroundRepeat, backgroundPosition } = require('./filters.cjs');
 const { LOGICAL } = require('./shorthands.cjs');
 const grid = require('./grid.cjs');
+const { clipMaskTranslators } = require('./clip-mask.cjs');
 
 const LENGTH = new Set([
   'width',
@@ -460,7 +461,6 @@ const NO_NATIVE_EQUIVALENT = new Set([
   'visibility',
   'box-decoration-break',
   'clip',
-  'clip-path',
   'list-style',
   'list-style-type',
   'list-style-position',
@@ -1553,6 +1553,7 @@ const GRID = [
 
 const TRANSLATORS = new Map([
   ...GRID,
+  ...clipMaskTranslators((...args) => translate(...args)),
   ...each(['white-space', 'text-overflow', 'line-clamp', '-webkit-line-clamp'], truncation),
   ...each(['text-wrap', 'text-wrap-style'], textWrap),
   ['word-break', wordBreak],

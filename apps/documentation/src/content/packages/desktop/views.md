@@ -30,6 +30,11 @@ gradients (`background-image`) are drawn with their size, position and repeat, a
 outer or inset, is a blurred layer under the children. A view that clips its overflow also clips
 its outer shadows.
 
+`clip-path` and `mask` are the view's layer mask, so they cut its box, its border, its shadows and
+its children: a shape layer for a clip path alone, and otherwise the clip path filled with the
+alpha of the mask's gradients, drawn at the screen's scale. The GTK host draws neither, and a sheet
+built for Linux drops them with a warning.
+
 `filter` is drawn as Core Image filters on the view's layer, which apply to the view and its
 children, in the order written in the `filter` value. It draws `blur()`, `brightness()`,
 `contrast()`, `grayscale()`, `hue-rotate()`, `invert()`, `opacity()`, `saturate()` and `sepia()`,

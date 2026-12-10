@@ -227,13 +227,13 @@
         "'list-style-type' has no React Native equivalent: no style prop of a native view does what it does.": 1
       },
       "mask-image": {
-        "'mask-image' is drawn only for a library's stylesheet, by @ng-native/web-compat. In an app's own, draw an icon with <svg> or @ng-native/icons.": 2
+        "a clip path and a mask are drawn by the desktop host on macOS alone, and this sheet is built for ios and android.": 2
       },
       "mask-position": {
-        "'mask-position' is drawn only for a library's stylesheet, by @ng-native/web-compat. In an app's own, draw an icon with <svg> or @ng-native/icons.": 2
+        "a clip path and a mask are drawn by the desktop host on macOS alone, and this sheet is built for ios and android.": 2
       },
       "mask-size": {
-        "'mask-size' is drawn only for a library's stylesheet, by @ng-native/web-compat. In an app's own, draw an icon with <svg> or @ng-native/icons.": 2
+        "a clip path and a mask are drawn by the desktop host on macOS alone, and this sheet is built for ios and android.": 2
       },
       "overflow-anchor": {
         "'overflow-anchor' is not mapped yet. React Native may well support it; nothing here translates it. Check RN's style types, then add it to css/properties.cjs.": 1
@@ -1087,7 +1087,7 @@
         "'backdrop-filter' is not mapped yet. React Native may well support it; nothing here translates it. Check RN's style types, then add it to css/properties.cjs.": 1
       },
       "clip-path": {
-        "'clip-path' has no React Native equivalent: no style prop of a native view does what it does.": 1
+        "a clip path and a mask are drawn by the desktop host on macOS alone, and this sheet is built for ios and android.": 1
       },
       "columns": {
         "'columns' has no React Native equivalent: no style prop of a native view does what it does.": 1

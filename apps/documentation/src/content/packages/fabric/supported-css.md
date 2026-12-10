@@ -175,6 +175,25 @@ that is a token, `background: var(--surface)`, is the exception described below.
 through its letters: the rule applies to that element alone, and one written for another element
 is dropped with a warning. The other values of `background-clip` are dropped.
 
+`clip-path` and `mask` are drawn by the desktop host on macOS, as the view's layer mask: they cut
+the view's box, its border and its children, as in a browser. A sheet built for iOS, Android or
+Linux drops both with a warning that says so, since no view there has a prop for either.
+
+- `clip-path` takes `circle()`, `ellipse()`, `inset()` with its `round` corners, `polygon()` with
+  `nonzero` or `evenodd`, and `none`, against the border box. A length is points, a percentage of
+  the box or `calc()` of the two, a radius can be `closest-side` or `farthest-side`, and the centre
+  is one, two or four values, settled against the box as Chrome settles them:
+  `clip-path: circle(5px at 100% 100%)`.
+- `mask-image` takes `linear-gradient()` and `radial-gradient()` layers, or `none`, with
+  `mask-size`, `mask-position` and `mask-repeat`, and the `mask` shorthand, which sets what it
+  leaves out back to its initial value. The layers' alpha adds up and is placed in the border box:
+  `mask-image: radial-gradient(circle 9px at 100% 100%, transparent 8px, black 8.5px)` cuts a round
+  notch out of a box's corner for a dot to sit in.
+
+A `url()` or a `path()`, `shape()`, `rect()` or `xywh()` shape, a box other than the border box,
+`mask-composite` other than `add`, a `luminance` mask, `mask-origin` or `mask-clip` other than
+`border-box`, and a token in any of them are dropped with a warning.
+
 `filter` compiles to the list of functions React Native's `filter` prop takes, and which of them a
 device draws depends on the platform:
 
@@ -808,9 +827,9 @@ write another way:
   `mask-mode` are said with a warning, and the one layer is drawn once, by its alpha.
   The mask is placed in and cut to the box inside its border: `mask-clip` and `mask-origin` of
   `border-box` or `padding-box` are read, and any other is said with a warning. A token holding
-  several layers is said with a warning, and the box is drawn unmasked. In an app's own sheet, a
-  mask is dropped with a warning that says to draw an icon with `<svg>` or
-  [`@ng-native/icons`](/packages/icons).
+  several layers is said with a warning, and the box is drawn unmasked. An app's own sheet draws a
+  mask of gradients on macOS, above, and drops a `url()` with a warning: draw an icon with `<svg>`
+  or [`@ng-native/icons`](/packages/icons).
 - `will-change`, `contain`, `perspective` and `backdrop-filter` make a `position: static` box the
   one an absolute box inside it is placed against, as in a browser: a `will-change` naming
   `transform`, `translate`, `rotate`, `scale`, `perspective`, `filter`, `backdrop-filter`,
@@ -844,7 +863,8 @@ These are dropped with a warning that says so, not declarations that quietly do 
 - `will-change` and `contain`, which a sheet read as a browser's keeps for placing absolute boxes,
   above
 - CSS counters
-- `clip-path`, other than the shapes a sheet read as a browser reads it keeps, above
+- `clip-path` and `mask` on iOS, Android and Linux, other than what a sheet read as a browser
+  reads keeps, above
 
 ## What a warning says
 

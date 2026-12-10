@@ -262,6 +262,86 @@ const assertPlacing =
     assert.equal(written, browser, property);
   };
 
+/** A length of a clip path as Chrome writes it, read as `experimental_clipPath` holds one. */
+function clipLength(text: string): unknown {
+  const sum = /^calc\(([\d.]+)% ([+-]) ([\d.]+)px\)$/.exec(text);
+  if (sum) return [Number(sum[1]), Number(`${sum[2]}${sum[3]}`)];
+  if (text.endsWith('%')) return text;
+  return text.endsWith('px') ? Number(text.slice(0, -2)) : text;
+}
+
+/** The terms of a shape's text, split on spaces outside calc(). */
+const clipTerms = (text: string): string[] => text.match(/calc\([^)]*\)|[^\s,]+/g) ?? [];
+
+/** Four values from the one to four CSS writes, as a shorthand expands them. */
+const fourSides = <T>([a, b = a, c = a, d = b]: T[]): T[] => [a!, b!, c!, d!];
+
+/**
+ * A clip path as Chrome computes it, read into the form `experimental_clipPath` takes: what
+ * Chrome leaves out (a circle's radius, a shape's centre) at the value it stands for.
+ */
+function chromeClip(text: string): unknown {
+  if (text === 'none') return null;
+  const [, shape, args] = /^(\w+)\((.*)\)$/.exec(text)!;
+  if (shape === 'polygon') {
+    const evenOdd = args!.startsWith('evenodd, ');
+    const points = args!.replace(/^(evenodd|nonzero), /, '').split(', ');
+    const polygon = points.map((point) => clipTerms(point).map(clipLength));
+    return { polygon, ...(evenOdd ? { evenOdd } : {}) };
+  }
+  if (shape === 'inset') {
+    const [edges, corners] = args!.split(' round ');
+    const out: Record<string, unknown> = { inset: fourSides(clipTerms(edges!).map(clipLength)) };
+    if (corners) {
+      const [across, down = across] = corners.split(' / ');
+      const x = fourSides(clipTerms(across!).map(clipLength));
+      const y = fourSides(clipTerms(down!).map(clipLength));
+      out['round'] = x.map((one, at) => [one, y[at]]);
+    }
+    return out;
+  }
+  const [radii, centre = '50% 50%'] = args!.split(/ ?at /);
+  const sizes = clipTerms(radii!).map(clipLength);
+  const at = clipTerms(centre).map(clipLength);
+  return shape === 'circle'
+    ? { circle: sizes[0] ?? 'closest-side', at }
+    : { ellipse: sizes.length ? sizes : ['closest-side', 'closest-side'], at };
+}
+
+/** A clip path here against Chrome's, each settled to the same form. */
+function assertClip(style: Record<string, unknown>, browser: string): void {
+  assert.deepEqual(style['experimental_clipPath'] ?? null, chromeClip(browser), 'clip-path');
+}
+
+/** A mask's gradients here, and their text in the browser: each has its one layer. */
+function assertMaskImage(style: Record<string, unknown>, browser: string): void {
+  const drawn = (style['experimental_maskImage'] as unknown[] | undefined)?.length ?? 0;
+  assert.equal(drawn, browser.match(/gradient\(/g)?.length ?? 0, 'mask-image');
+}
+
+/** A position from any side, as Chrome writes it: from the right or the bottom in calc(). */
+function fromSides(layer: Record<string, unknown>): string {
+  const side = (start: string, end: string) => {
+    if (layer[start] !== undefined) return placed(layer[start]);
+    const offset = layer[end];
+    if (offset === 0) return '100%';
+    if (typeof offset === 'string') return `${100 - parseFloat(offset)}%`;
+    return `calc(100% - ${placed(offset)})`;
+  };
+  return `${side('left', 'right')} ${side('top', 'bottom')}`;
+}
+
+/** A mask's size, position or repeat, placed as a background's is. */
+const assertMaskPlacing =
+  (property: 'mask-size' | 'mask-position' | 'mask-repeat') =>
+  (style: Record<string, unknown>, browser: string): void => {
+    const background = `background-${property.slice(5)}`;
+    const layers = style[EXTRA_KEYS[property]] as Record<string, unknown>[] | undefined;
+    const place = property === 'mask-position' ? fromSides : PLACINGS[background]!;
+    const written = layers?.map(place).join(', ') ?? UNPLACED[background];
+    assert.equal(written, browser, property);
+  };
+
 /** One family by name here, and the whole stack, quoted where it needs to be, in the browser. */
 function assertFamily(style: Record<string, unknown>, browser: string): void {
   // Chrome quotes a family that needs it, and escapes a quote or a backslash inside.
@@ -291,6 +371,11 @@ const COMPARED: Partial<
   'background-repeat': assertPlacing('background-repeat'),
   'box-shadow': assertShadows,
   'font-family': assertFamily,
+  'clip-path': assertClip,
+  'mask-image': assertMaskImage,
+  'mask-size': assertMaskPlacing('mask-size'),
+  'mask-position': assertMaskPlacing('mask-position'),
+  'mask-repeat': assertMaskPlacing('mask-repeat'),
 };
 
 /** A ratio as the browser reports it, `16 / 9` or `1.5`, as the one number native takes. */
@@ -420,7 +505,10 @@ describe('what a browser does with the same stylesheet', () => {
       // of the sheet.
       const warnings: string[] = [];
       const onUnsupported = test.warns ? (message: string) => warnings.push(message) : undefined;
-      const sheet = compileCss(test.css, test.name, { onUnsupported }) as StyleSheet;
+      const sheet = compileCss(test.css, test.name, {
+        onUnsupported,
+        platform: test.platform,
+      }) as StyleSheet;
       if (test.warns) assert.notEqual(warnings.length, 0, 'the compiler should refuse the value');
       const style = test.inline ? committed(test, sheet) : resolved(test, sheet);
 
