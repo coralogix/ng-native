@@ -38,8 +38,9 @@ struct TextField {
   // The printable keys pressed whose `(keyPress)` waits for the text each puts in, oldest first:
   // a key reaches the field before its input method, which may start a composition with it
   // instead, and a composition sends none (React Native iOS's way). An input method that answers
-  // later (IBus's) can be a key or more behind.
-  std::deque<std::string> typedKeys;
+  // later (IBus's) can be a key or more behind. Each with the modifiers it was pressed with
+  // (MenuModifier).
+  std::deque<std::pair<std::string, unsigned>> typedKeys;
   // A controlled value that arrived while an input method composed, with the event count it had
   // seen: applied when composition ends, unless the user changed the text since or a newer value
   // replaced it.
@@ -65,7 +66,7 @@ std::string keyPressName(guint keyval);
 // Tab's and Shift-Tab's `(keyPress)` from the text input that has the focus in `window`, sent by the
 // window's own key handling (menus.h's routeKeys) before its focus keys take the press, which the
 // input then never sees. Once a window sends them, its inputs leave Tab to it.
-void sendTabKeyPress(GtkWindow *window);
+void sendTabKeyPress(GtkWindow *window, GdkModifierType state);
 
 // The UTF-16 length of the first `characters` characters of `utf8`.
 int utf16Units(const std::string &utf8, int characters);

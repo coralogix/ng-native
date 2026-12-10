@@ -217,6 +217,8 @@ const noDomEvents = {
       routerLink:
         'routerLink listens for a DOM click and never navigates on a device. Use nativeRouterLink from @ng-native/router, on a <pressable>.',
       event: '({{name}}) is a DOM event and never fires on a device. Use {{instead}}.',
+      filter:
+        '({{name}}) has a key filter, which only a browser applies, so it never fires on a device. Test $event.key in a (keydown) handler on macOS and Linux, or use {{instead}}.',
       desktop:
         '({{name}}) fires only on a desktop OS, and expo.platforms in app.json lists no desktop OS, so it never fires here. Use {{instead}}.',
       global:
@@ -236,14 +238,16 @@ const noDomEvents = {
         context.report({ ...where, messageId: 'global', data: { target, name } });
         return;
       }
-      // `(keydown.enter)` is the event `keydown` with a key filter.
+      // `(keydown.enter)` is the event `keydown` with a key filter, which is the browser's and
+      // never fires on a desktop either.
       const event = name.split('.')[0];
       const known = DOM_EVENTS.get(event);
       if (!known) return;
+      const messageId = !known.desktop ? 'event' : event === name ? 'desktop' : 'filter';
       // One a desktop sends is `desktop-only-events`' where the project builds for one.
-      if (known.desktop && desktop()) return;
-      const messageId = known.desktop ? 'desktop' : 'event';
-      const report = { ...where, messageId, data: { name: event, instead: known.instead } };
+      if (messageId === 'desktop' && desktop()) return;
+      const data = { name: messageId === 'filter' ? name : event, instead: known.instead };
+      const report = { ...where, messageId, data };
       if (fixes.press) report.fix = fixes.press;
       if (fixes.changeText) report.suggest = [{ messageId: 'changeText', fix: fixes.changeText }];
       context.report(report);
@@ -299,7 +303,8 @@ const desktopOnlyEvents = {
     const check = (where, name) => {
       const event = name.split('.')[0];
       const known = DOM_EVENTS.get(event);
-      if (!known?.desktop) return;
+      // A key filter never fires: `no-dom-events` reports it.
+      if (!known?.desktop || event !== name) return;
       context.report({
         ...where,
         messageId: 'event',

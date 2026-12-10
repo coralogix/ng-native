@@ -88,6 +88,33 @@ and `(scrollEndDrag)`, its momentum or a page settling `(momentumScrollBegin)` a
 wheel stops. A click focuses a focusable view, and a focus a key moved reports `focusVisible` and
 draws AppKit's focus ring unless the view styles `outline`.
 
+The keyboard reaches an app as on the web too. `(keydown)` and `(keyup)` go to the focused view, a
+`<text-input>` included, and then to each view it is inside, after the app's `[shortcut]`s and
+before the menus' key equivalents. `$event.key` and `$event.code` name the key as `KeyboardEvent`
+does (`'Enter'`, `'ArrowDown'`, `'a'`; `'KeyA'`, `'NumpadEnter'`), with `shiftKey`, `altKey`,
+`ctrlKey`, `metaKey` and `repeat` beside them, and the same fields are in `$event.nativeEvent`.
+A key down an input method takes while it composes sends no `(keydown)` and its release no
+`(keyup)`, and nor does the release of a press a `[shortcut]` took. On Linux the Super key is the
+desktop's, so `metaKey` is never set there. Angular's key filters, such as `(keydown.enter)`, are
+the browser's and never fire here: test `$event.key` in the handler.
+
+The handler runs after the host has acted on the key, so `preventDefault()` does nothing. List the
+presses a view's handlers own in `HandledKeys` instead, written as `[shortcut]` writes them: a
+press that matches one exactly, on the view or one it is inside, still sends `(keydown)`, and the
+host does nothing else with it or its release. No text goes in, Space and Return press nothing,
+Tab moves no focus, and no menu key equivalent runs.
+
+```html
+<view
+  role="listbox"
+  [tabIndex]="0"
+  [handledKeys]="['ArrowUp', 'ArrowDown', 'Home', 'End']"
+  (keydown)="move($event.key)"
+>
+  ...
+</view>
+```
+
 ## Controls
 
 The platform controls are AppKit's own, sized for Yoga at their `controlSize`: `<native-button>`

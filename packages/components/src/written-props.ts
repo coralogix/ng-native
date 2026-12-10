@@ -92,6 +92,7 @@ export const WRITTEN_PROPS: readonly string[] = [
   'fileDrop',
   'flexDirection',
   'focusable',
+  'handledKeys',
   'hardwareAccelerated',
   'hidesWhenStopped',
   'hitSlop',

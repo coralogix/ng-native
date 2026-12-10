@@ -31,6 +31,8 @@ using facebook::react::SurfaceId;
 std::vector<MenuItem> parseMenu(const folly::dynamic &entries);
 // The app's whole bar, with the host's Developer menu before Help when `options.developer`.
 std::vector<MenuItem> parseMenuBar(const folly::dynamic &groups, const DefaultMenuOptions &options);
+// A key as chords compare it: a single character in lower case, a named key as it is.
+std::string normalKey(std::string key);
 // `{ key, meta, ctrl, alt, shift }`, as `parseShortcut` reads a shortcut for macOS.
 KeyChord parseChord(const folly::dynamic &chord);
 

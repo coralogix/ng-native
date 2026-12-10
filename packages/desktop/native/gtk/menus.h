@@ -78,7 +78,8 @@ bool popUpContextMenu(GtkWidget *widget, facebook::react::Point point, const std
 bool popUpMenuUnder(GtkWidget *widget, const std::vector<MenuItem> &items, std::function<void(const MenuItem &)> chosen);
 
 // The window's key handling, in the order AppKit's has it, for a window holding the app's
-// surfaces: the app's shortcuts (`shortcut`, true when one took the press), then the focus keys
+// surfaces: the app's shortcuts (`shortcut`, true when one took the press), then the focused view's
+// `(keydown)` (`key`, true when the view handles the press, which then goes no further), then the focus keys
 // (`focus`: Tab, Shift-Tab and a composite widget's arrows, focus.h), then the back and
 // forward keys (`navigate`), then a menu item's key (`menuKey`, the item for the press or null).
 // A text input that has the focus keeps its own editing keys: an editing command's item's, and any
@@ -86,6 +87,9 @@ bool popUpMenuUnder(GtkWidget *widget, const std::vector<MenuItem> &items, std::
 // unused, Return presses the window's `default` native button and Escape its `cancel` one.
 struct KeyRouting {
   std::function<bool(const KeyChord &chord, bool textInputFocused)> shortcut;
+  // A key down or up on the window's focused view, with GDK's hardware `keycode`; told of every
+  // release too.
+  std::function<bool(GtkWindow *window, const KeyChord &chord, guint keycode, bool down)> key;
   std::function<bool(GtkWindow *window, guint keyval, GdkModifierType state)> focus;
   std::function<std::optional<NavigationDirection>(const KeyChord &chord)> navigation;
   std::function<bool(const KeyChord &chord)> editingKey;
