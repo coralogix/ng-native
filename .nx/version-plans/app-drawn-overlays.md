@@ -10,4 +10,6 @@ A tooltip opens after `openDelay` (500ms) on hover or the element's `tooltipOpen
 
 A popover on a `<pressable>` toggles on a press and closes on a press outside it, Escape and `close()`. It is a dialog to a screen reader, its trigger says whether it is expanded, a text field in it gets the keyboard, and on iOS and Android the screen reader moves into it and back to the trigger. `[(popoverOpen)]` opens it from the app, and bound one way leaves the decision to the app.
 
+Each overlay's template gets `state`, `closed` while it is measured and `open` once it is placed and a frame has been drawn, so a transition or keyframes on it animate it in from where it is. Closed, it stays drawn, taking no pointer and hidden from screen readers, until what `closed` started has ended; opened again meanwhile, it turns back from where it got to in the same view, and it is not animated again when placed again while open. A tooltip opened while another is still animating out takes its place at once.
+
 `@ng-native/fabric`'s engine gains `focusForAccessibility(node)`, which moves VoiceOver's or TalkBack's cursor to a node. The `tooltip` prop, the system's own tooltip, is unchanged.

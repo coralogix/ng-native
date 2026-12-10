@@ -33,6 +33,12 @@ export type OverlayPlacement = Omit<PlaceFloatingOptions, 'anchor' | 'floating' 
 
 /** What every overlay's template is given beside its own values: where it settled. */
 export interface OverlayPlacementContext {
+  /**
+   * `open` once it is placed and a frame has been drawn, and `closed` while it is measured and
+   * after it closes, for a transition or keyframes that animate it in and out. Closed, it stays
+   * drawn until what that started has ended.
+   */
+  state: 'open' | 'closed';
   /** The side it settled on, after any flip. */
   side: FloatingSide;
   align: FloatingAlign;
@@ -75,10 +81,12 @@ export interface AnchoredOverlay {
   hovered?(inside: boolean): void;
 }
 
-/** The overlays open now, drawn by `<overlay-outlet>` in this order, the last on top. */
+/** The overlays open now, and those drawn by `<overlay-outlet>`, in this order, the last on top. */
 @Injectable({ providedIn: 'root' })
 export class Overlays {
   readonly opened = signal<readonly AnchoredOverlay[]>([]);
+  /** The open overlays and those closed but still animating out. */
+  readonly drawn = signal<readonly AnchoredOverlay[]>([]);
   /** The outlet's tooltip timing, in ms: see `OverlayOutlet`. */
   openDelay = 500;
   skipDelay = 300;
@@ -87,6 +95,7 @@ export class Overlays {
   private stopEscape: (() => void) | null = null;
 
   open(overlay: AnchoredOverlay): void {
+    if (!untracked(this.drawn).includes(overlay)) this.drawn.update((all) => [...all, overlay]);
     if (untracked(this.opened).includes(overlay)) return;
     this.opened.update((all) => [...all, overlay]);
     // Escape closes the last one opened, as long as one is open.
@@ -95,14 +104,45 @@ export class Overlays {
     );
   }
 
-  close(overlay: AnchoredOverlay): void {
-    if (!untracked(this.opened).includes(overlay)) return;
-    this.opened.update((all) => all.filter((one) => one !== overlay));
-    if (untracked(this.opened).length === 0) {
-      this.stopEscape?.();
-      this.stopEscape = null;
+  /** Closed, it animates out; `instant` takes it away at once. */
+  close(overlay: AnchoredOverlay, instant = false): void {
+    if (untracked(this.opened).includes(overlay)) {
+      this.opened.update((all) => all.filter((one) => one !== overlay));
+      if (untracked(this.opened).length === 0) {
+        this.stopEscape?.();
+        this.stopEscape = null;
+      }
     }
+    if (instant) this.release(overlay);
   }
+
+  /** Stop drawing one that is closed: its animation out has ended. */
+  release(overlay: AnchoredOverlay): void {
+    if (untracked(this.opened).includes(overlay)) return;
+    this.drawn.update((all) => all.filter((one) => one !== overlay));
+  }
+}
+
+/** Run `then` once the next frame has been drawn. */
+function nextFrame(then: () => void): void {
+  if (globalThis.requestAnimationFrame) globalThis.requestAnimationFrame(then);
+  else setTimeout(then, 16);
+}
+
+/**
+ * Whether a transition or keyframes that end are running on `node` or inside it. One that repeats
+ * forever, a spinner, is left out: it would keep a closed overlay drawn for good.
+ */
+function animating(node: HostNode): boolean {
+  const running = (node as { getAnimations?(): readonly Running[] }).getAnimations?.() ?? [];
+  return (
+    running.some((one) => one.effect?.getTiming?.().iterations !== Infinity) ||
+    node.childList.some(animating)
+  );
+}
+
+interface Running {
+  effect?: { getTiming?(): { iterations?: number } };
 }
 
 /** Whether `node` is `ancestor` or inside it. */
@@ -119,19 +159,26 @@ export function within(node: HostNode | null, ancestor: HostNode | null): boolea
     '[style.left.px]': 'placed()?.x ?? 0',
     '[style.top.px]': 'placed()?.y ?? 0',
     '[style.opacity]': 'visible() ? 1 : 0',
-    '[class.interactive]': 'visible() && overlay().interactive()',
+    '[class.interactive]': "visible() && state() === 'open' && overlay().interactive()",
   },
 })
 export class OverlayPane implements OnInit {
   readonly overlay = input.required<AnchoredOverlay>({ alias: 'overlayPane' });
 
   private readonly engine = inject(HostEngine);
+  private readonly overlays = inject(Overlays);
   private readonly safeArea = inject(SafeArea);
   private readonly node = inject(ElementRef).nativeElement as HostNode;
   private readonly outlet = inject(OverlayOutlet).node;
   /** Where it was put, in the outlet's coordinates, and the size it was placed at. */
   protected readonly placed = signal<
-    (OverlayPlacementContext & { x: number; y: number; width: number; height: number }) | null
+    | (Omit<OverlayPlacementContext, 'state'> & {
+        x: number;
+        y: number;
+        width: number;
+        height: number;
+      })
+    | null
   >(null);
   /** Whether the anchor is scrolled out of a scroll view it is in. */
   private readonly detached = signal(false);
@@ -140,6 +187,11 @@ export class OverlayPane implements OnInit {
   protected readonly visible = computed(
     () => this.placed() !== null && !(this.detached() && this.overlay().hideWhenDetached()),
   );
+  /** Placed, and a frame drawn since, so a transition its template's state starts is seen. */
+  private readonly entered = signal(false);
+  private readonly open = computed(() => this.overlays.opened().includes(this.overlay()));
+  readonly state = computed(() => (this.open() && this.entered() ? 'open' : 'closed'));
+  private gone = false;
 
   /** What the template is given: the overlay's own values and where it settled. */
   readonly context = computed(() => {
@@ -151,12 +203,40 @@ export class OverlayPane implements OnInit {
       availableWidth: null,
       availableHeight: null,
     };
-    return { ...this.overlay().context(), side, align, arrow, availableWidth, availableHeight };
+    const state = this.state();
+    return {
+      ...this.overlay().context(),
+      state,
+      side,
+      align,
+      arrow,
+      availableWidth,
+      availableHeight,
+    };
   });
 
   constructor() {
-    inject(DestroyRef).onDestroy(() => this.stops.forEach((stop) => stop()));
+    inject(DestroyRef).onDestroy(() => {
+      this.gone = true;
+      this.stops.forEach((stop) => stop());
+    });
     afterNextRender(() => this.place());
+    // Open: the trigger moves focus in, again when opened while animating out. Closed: drawn until
+    // what the closed state started has ended, then taken away.
+    effect(() => {
+      const open = this.open();
+      const state = this.state();
+      untracked(() => {
+        const overlay = this.overlay();
+        if (state === 'open') {
+          overlay.pane.set(this.node);
+          overlay.shown?.(this.node);
+        } else if (!open) {
+          // Once this pass has committed, which is what starts what `closed` animates.
+          queueMicrotask(this.whenStill);
+        }
+      });
+    });
     // The safe area changing (a rotation), and the options changing while open.
     effect(() => {
       this.safeArea.insets();
@@ -240,8 +320,15 @@ export class OverlayPane implements OnInit {
     const first = untracked(this.placed) === null;
     this.placed.set({ ...placed, ...floating, x: placed.x - window.x, y: placed.y - window.y });
     this.detached.set(clips.some((clip) => !overlaps(anchor, clip)));
-    if (first) overlay.shown?.(this.node);
+    if (first) nextFrame(() => this.entered.set(true));
   }
+
+  /** Released once nothing in it animates; `release` keeps one opened again meanwhile. */
+  private readonly whenStill = (): void => {
+    if (this.gone) return;
+    if (animating(this.node)) return nextFrame(this.whenStill);
+    this.overlays.release(untracked(this.overlay));
+  };
 }
 
 const overlaps = (a: WindowFrame, b: WindowFrame): boolean =>
@@ -267,13 +354,13 @@ const overlaps = (a: WindowFrame, b: WindowFrame): boolean =>
   selector: 'overlay-outlet',
   imports: [OverlayPane, TemplateSlot, View],
   template: `
-    @for (overlay of overlays.opened(); track overlay) {
+    @for (overlay of overlays.drawn(); track overlay) {
       <view
         class="pane"
         #pane="overlayPane"
         [overlayPane]="overlay"
         [role]="overlay.role === 'dialog' ? 'dialog' : undefined"
-        [aria-hidden]="overlay.role === 'tooltip' ? true : undefined"
+        [aria-hidden]="overlay.role === 'tooltip' || pane.state() === 'closed' ? true : undefined"
       >
         <ng-container
           [templateSlot]="overlay.template() ?? template()!"

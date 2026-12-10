@@ -57,9 +57,11 @@ export class Tooltips {
   show(trigger: TooltipTrigger): void {
     this.cancelOpening();
     this.cancelClosing();
-    const was = untracked(this.open);
-    if (was === trigger) return;
-    if (was) this.overlays.close(was.overlay);
+    if (untracked(this.open) === trigger) return;
+    // One tooltip at a time: another, open or still animating out, goes at once, as Radix's does.
+    for (const other of untracked(this.overlays.drawn)) {
+      if (other.role === 'tooltip' && other !== trigger.overlay) this.overlays.close(other, true);
+    }
     this.open.set(trigger);
     this.overlays.open(trigger.overlay);
   }

@@ -140,6 +140,121 @@ Android. Use it for a native look, or for content that has to leave the window's
 `popoverTrigger` for a popover in the app's own look that is the same on every OS, placed with
 the options below and drawn inside the window.
 
+## Animating in and out
+
+Every overlay's template is given `state`, `open` or `closed`, for a transition or keyframes on it,
+and `side` and `align`, so it can come from the side it opened on. Bind them onto the template's
+own element: the app's stylesheet reaches only the app's elements, not the outlet's.
+
+- It is `closed` while the outlet measures the overlay, hidden, and `open` once it is placed and a
+  frame has been drawn, so an animation starts where the overlay is, from its first frame.
+- Closed, the overlay stays drawn until every transition and keyframes in it that `closed` started
+  has ended, and is then taken away. Meanwhile it takes no pointer and screen readers skip it. A
+  popover gives the keyboard and the screen reader back to its trigger as it closes, not once it
+  has gone. An animation that repeats forever, such as a spinner, is not waited for.
+- Opened again before that, it turns back from where it got to, in the same view: a transition
+  eases back from the value it had reached.
+- Placed again while open (new text, a rotation, the trigger moving), nothing starts over: only
+  where it is drawn changes.
+- One tooltip is drawn at a time. Moving straight to another element within `skipDelay` takes the
+  one closing away at once, as Radix does, and the next opens with its own animation.
+
+A tooltip that fades and scales from its element. The transition's time and curve are the ones of
+the style it goes to, so it opens over 150ms and closes over 100ms:
+
+```angular-html
+<overlay-outlet>
+  <ng-template let-text let-state="state" let-side="side">
+    <view class="tip" [attr.data-state]="state" [attr.data-side]="side">
+      <view class="pill"
+        ><text>{{ text }}</text></view
+      >
+    </view>
+  </ng-template>
+</overlay-outlet>
+```
+
+```css
+.tip {
+  transition-property: opacity, transform;
+  transition-duration: 150ms;
+  transition-timing-function: ease-out;
+  transform: scale(1);
+}
+.tip[data-state='closed'] {
+  opacity: 0;
+  transform: scale(0.9);
+  transition-duration: 100ms;
+  transition-timing-function: ease-in;
+}
+.tip[data-side='top'] {
+  transform-origin: bottom;
+}
+.tip[data-side='bottom'] {
+  transform-origin: top;
+}
+@media (prefers-reduced-motion: reduce) {
+  .tip[data-state='closed'] {
+    transform: scale(1);
+  }
+}
+```
+
+A popover that slides in from its trigger, whichever side it settled on:
+
+```angular-html
+<ng-template #filters let-close let-state="state" let-side="side">
+  <view class="pop" [attr.data-state]="state" [attr.data-side]="side">
+    <filter-options />
+  </view>
+</ng-template>
+```
+
+```css
+.pop {
+  transition-property: opacity, transform;
+  transition-duration: 200ms;
+  transition-timing-function: ease-out;
+}
+.pop[data-side='top'],
+.pop[data-side='bottom'] {
+  transform: translateY(0px);
+}
+.pop[data-side='left'],
+.pop[data-side='right'] {
+  transform: translateX(0px);
+}
+.pop[data-state='closed'] {
+  opacity: 0;
+  transition-duration: 150ms;
+  transition-timing-function: ease-in;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .pop[data-state='closed'][data-side='top'] {
+    transform: translateY(8px);
+  }
+  .pop[data-state='closed'][data-side='bottom'] {
+    transform: translateY(-8px);
+  }
+  .pop[data-state='closed'][data-side='left'] {
+    transform: translateX(8px);
+  }
+  .pop[data-state='closed'][data-side='right'] {
+    transform: translateX(-8px);
+  }
+}
+```
+
+`prefers-reduced-motion` follows the system's Reduce Motion setting on iOS, Android and macOS once
+`watchConditions(app.engine)` runs, as a generated app's `main.ts` has it (see
+[accessibility](/packages/device/accessibility)), so with it on, both only fade.
+
+Keyframes work the same way, on `[data-state='open']` and `[data-state='closed']`. Angular's
+`animate.leave` on an element of the template keeps the overlay drawn too, but Angular cannot call a
+leave back once it has started, so an overlay opened again meanwhile is drawn a second time beside
+it, and `animate.enter` starts as the overlay is created, while it is still being measured. `state`
+has neither problem.
+
 ## Placement
 
 Both triggers take the same options, prefixed `tooltip` or `popover`: `tooltipSide`,
@@ -156,7 +271,8 @@ The outlet measures the overlay, keeps it hidden until it has, and places it aga
 open when its size changes (new text), when the window resizes or rotates, and when the element
 moves.
 
-The template is given where it settled, for its CSS: `side` and `align`; `arrow`, how far the
+The template is given where it settled, for its CSS: `side` and `align` (and `state`, see
+[Animating in and out](#animating-in-and-out)); `arrow`, how far the
 element's centre is from the overlay's along the edge (0 when centred, and the shift when it was
 kept inside), so an arrow centred by flexbox and moved by `[style.left.px]="arrow"` (or `top` on a
 side placement) points at the element; and `availableWidth` and `availableHeight`, the room inside

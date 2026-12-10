@@ -73,6 +73,11 @@ async function hover(id: string): Promise<void> {
   await fireEvent(node(id), 'pointerEnter', mouse);
   await settle();
 }
+/** Pressed open, and a frame drawn, which is when it takes the pointer and focus moves in. */
+async function pressOpen(id: string): Promise<void> {
+  await fireEvent.press(node(id));
+  await afterDelay(20);
+}
 async function leave(id: string): Promise<void> {
   await fireEvent(node(id), 'pointerLeave', mouse);
   await settle();
@@ -411,7 +416,7 @@ describe('a tooltip drawn by the app', () => {
 describe('a popover drawn by the app', () => {
   it('opens on a press, below the trigger and centred, as a dialog, and says it is expanded', async () => {
     assert.equal(expanded('p'), false);
-    await fireEvent.press(node('p'));
+    await pressOpen('p');
     assert.ok(shown('popover'));
     assert.equal(text('popover-side'), 'bottom');
     assert.equal(placed('popover')['left'], 400 - 40);
@@ -423,7 +428,7 @@ describe('a popover drawn by the app', () => {
 
   it('moves the screen reader to the first focusable view inside, and back to the trigger', async () => {
     app.fabric.commands.length = 0;
-    await fireEvent.press(node('p'));
+    await pressOpen('p');
     assert.deepEqual(screenReaderFocus(), ['done']);
     await fireEvent.press(node('done'));
     assert.equal(shown('popover'), null, "the template's close closes it");
@@ -435,7 +440,7 @@ describe('a popover drawn by the app', () => {
     app.instance.field.set(true);
     await settle();
     app.fabric.commands.length = 0;
-    await fireEvent.press(node('p'));
+    await pressOpen('p');
     const field = app.fabric.commands.filter((one) => one.name === 'focus');
     assert.equal(field.length, 1);
     assert.equal(field[0]!.node?.props['testID'], 'field');
