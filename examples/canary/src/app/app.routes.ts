@@ -101,6 +101,11 @@ export const routes: Routes = [
     loadComponent: () => import('./overlays/overlays-page.ts').then((m) => m.OverlaysPage),
   },
   {
+    path: 'overlays/options',
+    loadComponent: () =>
+      import('./overlays/overlay-playground.ts').then((m) => m.OverlayPlayground),
+  },
+  {
     path: 'overlays/sheet',
     data: { sheet: true },
     loadComponent: () => import('./overlays/overlays-page.ts').then((m) => m.OverlaysPage),
