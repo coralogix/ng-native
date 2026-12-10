@@ -2896,23 +2896,27 @@ function easedByToken(declaration, out, deferred, context) {
  *
  * ponytail: one token, the curve of every entry, which the build cannot see the value of. So a
  * token holding a time is eased by as `ease`, where Chrome delays by it, and one set nowhere is
- * eased by `ease`, where Chrome runs no transition. Entries with different tokens, a token beside
- * a written curve and an entry with no written time are refused as before. Read the token's value
- * on device if a stylesheet is seen to need one of these.
+ * eased by `ease`, where Chrome runs no transition. Entries with different tokens or fallbacks, a
+ * token beside a written curve or first in its entry, where the property goes, and an entry with no
+ * written time are refused as before. Read the token's value on device if a stylesheet is seen to
+ * need one of these.
  */
 function curvedByToken(parts, out, deferred, context) {
   const entries = commaSeparated(parts).map(meaningful);
-  const name = entries[0]?.find((part) => part.type === 'var')?.value.name.ident;
+  const first = entries[0]?.find((part) => part.type === 'var');
   const curved = (entry) => {
     const tokens = entry.filter((part) => part.type === 'var');
     return (
       tokens.length === 1 &&
-      tokens[0].value.name.ident === name &&
+      // First in its entry, a token may be the property it transitions.
+      entry[0] !== tokens[0] &&
+      // The same fallback too: an unset token eases each entry by its own in Chrome.
+      JSON.stringify(tokens[0].value) === JSON.stringify(first.value) &&
       !fallsBackToTime(tokens[0]) &&
       entry.some((part) => isTime([part]))
     );
   };
-  if (!name || !entries.every(curved)) return false;
+  if (!first || !entries.every(curved)) return false;
   // Any curve holds the place: the token, or its fallback, is laid over it on device.
   const rest = parts.map((part) => (part.type === 'var' ? EASE : part));
   const typed = reparsed('transition', cssText(rest, context), context);

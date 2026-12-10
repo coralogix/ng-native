@@ -1590,6 +1590,10 @@ describe('a transition whose easing is a token', () => {
       'view { transition: opacity 100ms var(--a) var(--b) }',
       // A token that falls back to a time is a time: here the delay, which the build cannot read.
       'view { transition: opacity 100ms var(--d, 20ms) }',
+      // Where a property is written: the token may be the property, as it would be in Chrome.
+      'view { transition: var(--prop) 100ms }',
+      // One token with two fallbacks: unset, Chrome eases each entry by its own.
+      'view { transition: opacity 100ms var(--a, linear), width 100ms var(--a, ease-in) }',
     ]) {
       const reports: string[] = [];
       compileCss(css, 'app.css', { onUnsupported: (m: string) => reports.push(m) });
