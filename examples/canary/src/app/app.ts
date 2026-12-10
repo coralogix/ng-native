@@ -26,6 +26,7 @@ import { Settings } from './settings/settings-model.ts';
           let-side="side"
           let-arrow="arrow"
           let-availableWidth="availableWidth"
+          let-state="state"
         >
           <x-tooltip-bubble
             [text]="text"
@@ -34,6 +35,8 @@ import { Settings } from './settings/settings-model.ts';
             [availableWidth]="availableWidth"
             [arrowSize]="data?.arrowSize ?? 14"
             [keys]="data?.keys ?? null"
+            [state]="state"
+            [motion]="data?.motion ?? null"
           />
         </ng-template>
       </overlay-outlet>

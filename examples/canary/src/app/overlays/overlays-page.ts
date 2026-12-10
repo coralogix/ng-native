@@ -46,6 +46,9 @@ const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
       <pressable class="button" accessibilityRole="button" (press)="openOptions()">
         <text class="button-label">Every tooltip and popover option</text>
       </pressable>
+      <pressable class="button" accessibilityRole="button" (press)="openAnimations()">
+        <text class="button-label">Tooltips and popovers that animate</text>
+      </pressable>
       @if (!sheet()) {
         <pressable class="button" accessibilityRole="button" (press)="openSheet()">
           <text class="button-label">Open a sheet</text>
@@ -79,6 +82,10 @@ export class OverlaysPage {
 
   protected openOptions(): void {
     void this.nav.push('/overlays/options');
+  }
+
+  protected openAnimations(): void {
+    void this.nav.push('/overlays/animations');
   }
 
   protected openSheet(): void {

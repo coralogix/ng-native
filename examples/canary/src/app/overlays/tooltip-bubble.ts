@@ -14,6 +14,8 @@ import { Text, View, type FloatingSide } from '@ng-native/components';
       testID="tip"
       class="tip"
       [attr.data-side]="side()"
+      [attr.data-state]="state()"
+      [attr.data-motion]="motion()"
       [style.max-width.px]="availableWidth()"
     >
       <view
@@ -38,6 +40,7 @@ import { Text, View, type FloatingSide } from '@ng-native/components';
         @if (keys()) {
           <text class="keys">{{ keys() }}</text>
         }
+        <ng-content />
       </view>
     </view>
   `,
@@ -53,6 +56,42 @@ import { Text, View, type FloatingSide } from '@ng-native/components';
     }
     .tip[data-side='right'] {
       flex-direction: row;
+    }
+    /* Fades and scales in from the trigger's side as it opens, and out as it closes. */
+    .tip[data-motion] {
+      transition-property: opacity, transform;
+      transition-duration: 150ms;
+      transition-timing-function: ease-out;
+      transform: scale(1);
+    }
+    .tip[data-motion][data-state='closed'] {
+      opacity: 0;
+      transform: scale(0.9);
+      transition-duration: 100ms;
+      transition-timing-function: ease-in;
+    }
+    .tip[data-motion='slow'] {
+      transition-duration: 600ms;
+    }
+    .tip[data-motion='slow'][data-state='closed'] {
+      transition-duration: 400ms;
+    }
+    .tip[data-side='top'] {
+      transform-origin: bottom;
+    }
+    .tip[data-side='bottom'] {
+      transform-origin: top;
+    }
+    .tip[data-side='left'] {
+      transform-origin: right;
+    }
+    .tip[data-side='right'] {
+      transform-origin: left;
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .tip[data-motion][data-state='closed'] {
+        transform: scale(1);
+      }
     }
     .pill {
       flex-direction: row;
@@ -107,6 +146,10 @@ export class TooltipBubble {
   readonly arrowSize = input(14);
   /** A shortcut shown after the text. */
   readonly keys = input<string | null>(null);
+  /** The outlet's `state`, for `motion`. */
+  readonly state = input<'open' | 'closed'>('open');
+  /** Fade and scale in and out, at this speed; none by default, for the device tests. */
+  readonly motion = input<'normal' | 'slow' | null>(null);
 
   protected readonly across = computed(() => this.side() === 'top' || this.side() === 'bottom');
   protected readonly size = computed(() => this.arrowSize());
