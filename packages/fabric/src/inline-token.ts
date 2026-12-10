@@ -6,9 +6,9 @@
  * parser (`@ng-native/metro/css/values.cjs`). A bound one only exists here, where there is not,
  * so this takes the shapes a binding actually holds and nothing more: a length in `px`, `%`,
  * `rem`, `em` or a viewport unit, two to four lengths in `px`, a number, a colour as React Native
- * writes one, a `platform-color()`, a colour's three channels, a word, another token,
- * `var(--brand)`, and one made of others, `calc(var(--gap) * 2)`, `calc(10px * 2)` or a
- * `color-mix()` (see inline-derived-token.ts).
+ * writes one, a `platform-color()`, a colour's three channels, a transition's curve, a word,
+ * another token, `var(--brand)`, and one made of others, `calc(var(--gap) * 2)`, `calc(10px * 2)`
+ * or a `color-mix()` (see inline-derived-token.ts).
  * Anything else is kept as a word, which leaves a use site that wants a length or a colour unset,
  * as a token of the wrong kind does.
  */
@@ -40,6 +40,15 @@ const VAR = /^var\([ \t\n\r\f]*(--[\w-]+)[ \t\n\r\f]*(?:,([\s\S]*))?\)$/i;
  */
 const DERIVED = /var\(|^(?:calc|min|max|color-mix)\(|^[a-z]+\([ \t\n\r\f]*from[ \t\n\r\f]/i;
 const WEIGHTS: Record<string, string> = { normal: '400', bold: '700' };
+/** The curves a transition names, as the build reads them (`EASINGS` in properties.cjs). */
+const CURVES: Record<string, readonly number[]> = {
+  linear: [0, 0, 1, 1],
+  ease: [0.25, 0.1, 0.25, 1],
+  'ease-in': [0.42, 0, 1, 1],
+  'ease-out': [0, 0, 0.58, 1],
+  'ease-in-out': [0.42, 0, 0.58, 1],
+};
+const CUBIC_BEZIER = /^cubic-bezier\(([^()]*)\)$/i;
 /**
  * CSS whitespace at either end: a space, a tab, a newline, a carriage return or a form feed. A
  * no-break space is part of the value, as it is in a browser, where `trim()` would drop it.
@@ -90,6 +99,8 @@ export function firstFamily(value: string): string | undefined {
  * still no display.
  */
 function fromText(text: string): TokenValue {
+  const curve = fromCurve(text);
+  if (curve) return curve;
   const family = firstFamily(text);
   return family === undefined || family === text ? { keyword: text } : { keyword: text, family };
 }
@@ -120,11 +131,22 @@ function fromNumber(value: number): TokenValue | undefined {
 function fromWord(text: string): TokenValue {
   const lower = text.toLowerCase();
   const weight = Object.hasOwn(WEIGHTS, lower) ? WEIGHTS[lower] : undefined;
+  const easing = Object.hasOwn(CURVES, lower) ? CURVES[lower] : undefined;
   return {
     keyword: text,
     ...(isNamedColor(text) ? { color: text } : {}),
     ...(weight ? { weight } : {}),
+    ...(easing ? { easing } : {}),
   };
+}
+
+/** `cubic-bezier(0.2, 0.8, 0.2, 1)` as its four points, with both x within 0 and 1 as CSS asks. */
+function fromCurve(text: string): TokenValue | undefined {
+  const points = CUBIC_BEZIER.exec(text)?.[1]!.split(',').map(cssTrim);
+  if (points?.length !== 4 || !points.every((point) => NUMBER.test(point))) return undefined;
+  const [x1, y1, x2, y2] = points.map(Number) as [number, number, number, number];
+  if (x1 < 0 || x1 > 1 || x2 < 0 || x2 > 1) return undefined;
+  return { keyword: text, easing: [x1, y1, x2, y2] };
 }
 
 const clamp = (value: number, low: number, high: number) => Math.min(high, Math.max(low, value));

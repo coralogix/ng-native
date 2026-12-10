@@ -1477,6 +1477,170 @@ describe('a transition shorthand whose time is a token', () => {
   });
 });
 
+describe('a transition whose easing is a token', () => {
+  // A menu's pop: the curve is a token in the app's global sheet, used in a component's
+  // transition list. The whole declaration was dropped, so the menu appeared at once.
+  // Each expected value is Chrome 158's, read with the transition paused 50ms into 100ms.
+  const POP = 'cubic-bezier(0.2, 0.8, 0.2, 1)';
+  const GLOBAL = `:root { --pop: ${POP}; --lin: linear }`;
+  const BOX = 'view { opacity: 0; width: 0px } .open { opacity: 1; width: 100px }';
+
+  const scene = (css: string, bound?: string) => {
+    let now = 1000;
+    const reports: string[] = [];
+    const onUnsupported = (m: string) => reports.push(m);
+    const fabric = createFakeFabric();
+    const engine = new Engine(fabric, 1, {
+      globalStyles: compileCss(`${GLOBAL} ${BOX} ${css}`, 'app.css', { onUnsupported }) as never,
+      now: () => now,
+    });
+    const view = engine.createElement('view');
+    engine.appendChild(engine.root, view);
+    if (bound !== undefined) engine.setCustomProperty(view, '--x', bound);
+    engine.commit();
+    engine.setClasses(view, 'open');
+    engine.commit();
+    now += 50;
+    engine.advanceAnimations();
+    engine.commit();
+    const props = flatten(fabric.committed)[0]!.props;
+    return { reports, opacity: props['opacity'] as number, width: props['width'] };
+  };
+  const near = (actual: number, chrome: number, css: string) =>
+    assert.ok(Math.abs(actual - chrome) < 1e-3, `${css}: ${actual}, Chrome ${chrome}`);
+
+  it('eases a transition list by a token from the global sheet, as Chrome does', () => {
+    const css = 'view { transition: opacity 100ms var(--pop), width 100ms var(--pop) }';
+    const s = scene(css);
+    assert.deepEqual(s.reports, []);
+    near(s.opacity, 0.946079, css);
+    near(s.width as number, 94.6079, css);
+  });
+
+  it('eases the shorthand by the token wherever it is written in the entry', () => {
+    for (const [css, chrome] of [
+      ['view { transition: width 100ms var(--lin) }', 0.5],
+      ['view { transition: opacity var(--lin) 100ms }', 0.5],
+      ['view { transition: opacity 100ms var(--pop) 20ms }', 0.827631],
+      ['view { transition: opacity 100ms var(--missing, linear) }', 0.5],
+    ] as const) {
+      const s = scene(css);
+      assert.deepEqual(s.reports, [], css);
+      near(css.includes('width') ? (s.width as number) / 100 : s.opacity, chrome, css);
+    }
+  });
+
+  it('takes the curve a token is set to on the element, in the shorthand and the longhand', () => {
+    const longhand =
+      'view { transition-property: opacity; transition-duration: 100ms;' +
+      ' transition-timing-function: var(--x) }';
+    for (const css of ['view { transition: opacity 100ms var(--x) }', longhand]) {
+      near(scene(css, 'linear').opacity, 0.5, css);
+      near(scene(css, POP).opacity, 0.946079, css);
+    }
+  });
+
+  it('follows the curve set on the element as it changes, and ease once it goes', () => {
+    const css =
+      'view { transition-property: opacity; transition-duration: 100ms;' +
+      ' transition-timing-function: var(--x) }';
+    const fabric = createFakeFabric();
+    let now = 1000;
+    const engine = new Engine(fabric, 1, {
+      globalStyles: compileCss(`${GLOBAL} ${BOX} ${css}`) as never,
+      now: () => now,
+    });
+    const view = engine.createElement('view');
+    engine.appendChild(engine.root, view);
+    const opacityHalfway = (value: string | null) => {
+      engine.setClasses(view, '');
+      engine.setCustomProperty(view, '--x', value);
+      engine.commit();
+      now += 1000;
+      engine.advanceAnimations();
+      engine.commit();
+      engine.setClasses(view, 'open');
+      engine.commit();
+      now += 50;
+      engine.advanceAnimations();
+      engine.commit();
+      const opacity = flatten(fabric.committed)[0]!.props['opacity'] as number;
+      now += 1000;
+      engine.advanceAnimations();
+      engine.commit();
+      return opacity;
+    };
+    near(opacityHalfway('linear'), 0.5, 'linear');
+    near(opacityHalfway(POP), 0.946079, POP);
+    near(opacityHalfway(null), 0.802403, 'removed');
+  });
+
+  it('takes no curve from a value set on the element that CSS would not take, as Chrome', () => {
+    // An x outside 0 to 1 is no curve, so the longhand falls back to ease.
+    const css =
+      'view { transition-property: opacity; transition-duration: 100ms;' +
+      ' transition-timing-function: var(--x) }';
+    near(scene(css, 'cubic-bezier(2, 0, 0, 1)').opacity, 0.802403, css);
+  });
+
+  it('refuses a list it cannot ease by one token, as it did', () => {
+    for (const css of [
+      'view { transition: opacity 100ms var(--a), width 100ms var(--b) }',
+      'view { transition: opacity 100ms var(--lin), width 100ms ease }',
+      'view { transition: opacity 100ms var(--a) var(--b) }',
+      // A token that falls back to a time is a time: here the delay, which the build cannot read.
+      'view { transition: opacity 100ms var(--d, 20ms) }',
+      // Where a property is written: the token may be the property, as it would be in Chrome.
+      'view { transition: var(--prop) 100ms }',
+      // One token with two fallbacks: unset, Chrome eases each entry by its own.
+      'view { transition: opacity 100ms var(--a, linear), width 100ms var(--a, ease-in) }',
+    ]) {
+      const reports: string[] = [];
+      compileCss(css, 'app.css', { onUnsupported: (m: string) => reports.push(m) });
+      assert.match(reports[0] ?? '', /dropped 'transition'/, css);
+    }
+  });
+
+  it('reports a curve token whose fallback is not a curve, rather than leave it out unsaid', () => {
+    const reportsOf = (css: string) => {
+      const reports: string[] = [];
+      const sheet = compileCss(css, 'app.css', { onUnsupported: (m: string) => reports.push(m) });
+      return { reports: reports.join('\n'), sheet: sheet as StyleSheet };
+    };
+    // The longhand keeps the token, which eases by its curve where it is set, as in Chrome.
+    for (const css of [
+      'view { transition-property: opacity; transition-timing-function: var(--a, steps(4)) }',
+      'view { transition-property: opacity; transition-timing-function: var(--a, var(--b, 20px)) }',
+    ]) {
+      const { reports, sheet } = reportsOf(css);
+      assert.match(reports, /dropped part of 'transition-timing-function'/, css);
+      assert.equal(sheet.rules[0]?.deferred?.[0]?.reference, '--a', css);
+    }
+    // A list is dropped, as it was before it could take its curve from a token.
+    for (const css of [
+      'view { transition: opacity 100ms var(--a, steps(4)) }',
+      'view { transition: opacity 100ms var(--a, red), width 100ms var(--a, red) }',
+    ]) {
+      assert.match(reportsOf(css).reports, /dropped 'transition'/, css);
+    }
+    // A fallback of the right kind, or a chain ending in a token, is read without a word.
+    for (const css of [
+      'view { transition: opacity 100ms var(--a, linear) }',
+      'view { transition-property: opacity; transition-timing-function: var(--a, var(--b)) }',
+      'view { transition-property: opacity; transition-timing-function: var(--a, ease-out) }',
+    ]) {
+      assert.equal(reportsOf(css).reports, '', css);
+    }
+  });
+
+  it('takes the curve a token in a sheet holds in the longhand, as it did', () => {
+    const css =
+      'view { transition-property: opacity; transition-duration: 100ms;' +
+      ' transition-timing-function: var(--pop) }';
+    near(scene(css).opacity, 0.946079, css);
+  });
+});
+
 describe('a transition that arrives with the change it eases', () => {
   // CSS takes the transition from the style after the change, so one class change that brings
   // in both a new value and the rule that eases it animates, in Chrome, from the value the
