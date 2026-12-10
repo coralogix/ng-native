@@ -58,15 +58,21 @@ CTFontRef makeFont(const TextAttributes &a) {
   } else if (family == "monospace" || family == "ui-monospace") {
     font = appkit::monospacedSystemFont(size, weight);
   } else {
-    // A name a font was loaded under stands for that font's family, as expo-font's alias does on
-    // iOS, so the weight is picked among the faces loaded in it.
+    // A name a font was loaded under draws that font, as expo-font's alias does on iOS: the engine
+    // names the face it matched an @font-face to and drops the weight that face draws. A weight
+    // the text names is picked among the faces of the font's family.
     auto loaded = gFontLibrary ? gFontLibrary->fontOf(family) : std::nullopt;
     NSString *name = [NSString stringWithUTF8String:(loaded ? loaded->family : family).c_str()];
-    NSFontDescriptor *d = [NSFontDescriptor fontDescriptorWithFontAttributes:@{
-      NSFontFamilyAttribute : name,
-      NSFontTraitsAttribute : @{NSFontWeightTrait : @(weight)},
-    }];
-    font = [NSFont fontWithDescriptor:d size:size];
+    if (loaded && !a.fontWeight.has_value()) {
+      font = [NSFont fontWithName:[NSString stringWithUTF8String:loaded->postScriptName.c_str()] size:size];
+    }
+    if (font == nil) {
+      NSFontDescriptor *d = [NSFontDescriptor fontDescriptorWithFontAttributes:@{
+        NSFontFamilyAttribute : name,
+        NSFontTraitsAttribute : @{NSFontWeightTrait : @(weight)},
+      }];
+      font = [NSFont fontWithDescriptor:d size:size];
+    }
     if (font == nil && loaded) {
       font = [NSFont fontWithName:[NSString stringWithUTF8String:loaded->postScriptName.c_str()] size:size];
     }

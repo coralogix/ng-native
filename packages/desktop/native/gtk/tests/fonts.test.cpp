@@ -9,8 +9,11 @@
 #include <glib.h>
 
 #include <filesystem>
+#include <limits>
 #include <memory>
+#include <optional>
 #include <string>
+#include <utility>
 
 namespace {
 
@@ -97,4 +100,61 @@ TEST_CASE("text names a loaded font by the name it was loaded under") {
   CHECK(after > before * 1.5);
   CHECK(after == doctest::Approx(widthOf("mmmmmmmmmm", "CodeFace")).epsilon(0.01));
   ngn::gtk::useFontLibrary(nullptr);
+}
+
+TEST_CASE("a name a face was loaded under draws that face when the text names no weight or style") {
+  REQUIRE(ngn::testing::gtkReady());
+  // A family with a regular, a bold and a slanted file: the CI image's, or the Mac's.
+  std::string family, regular, bold, slanted;
+  for (const char *candidate : {"DejaVu Sans", "Georgia"}) {
+    family = candidate;
+    regular = fileOf((family + ":weight=80:slant=0").c_str());
+    bold = fileOf((family + ":weight=200:slant=0").c_str());
+    slanted = fileOf((family + ":weight=80:slant=100").c_str());
+    if (slanted.empty()) {
+      slanted = fileOf((family + ":weight=80:slant=110").c_str());
+    }
+    if (!regular.empty() && !bold.empty() && !slanted.empty()) {
+      break;
+    }
+  }
+  REQUIRE_FALSE(slanted.empty());
+  // What loadFonts loads each @font-face under, and the engine names once it has picked the face,
+  // dropping the weight and style the face already draws.
+  Copy regularCopy(regular, "Face.ttf"), boldCopy(bold, "Face-700.ttf"), slantedCopy(slanted, "Face-italic.ttf");
+  auto registrar = ngn::gtk::makeFontRegistrar();
+  auto library = std::make_shared<ngn::FontLibrary>();
+  library->add("Face", registrar->registerFile(regularCopy.path.string()));
+  library->add("Face-700", registrar->registerFile(boldCopy.path.string()));
+  library->add("Face-italic", registrar->registerFile(slantedCopy.path.string()));
+  ngn::gtk::useFontLibrary(library);
+  struct Restore {
+    ~Restore() { ngn::gtk::useFontLibrary(nullptr); }
+  } restore;
+  // The weight and whether it is slanted of the face Pango draws the text in.
+  auto drawnIn = [](const std::string &name, std::optional<facebook::react::FontWeight> weight = std::nullopt,
+                    std::optional<facebook::react::FontStyle> style = std::nullopt) {
+    facebook::react::AttributedString string;
+    facebook::react::TextAttributes attributes;
+    attributes.fontFamily = name;
+    attributes.fontSize = 20;
+    attributes.fontWeight = weight;
+    attributes.fontStyle = style;
+    string.appendFragment({"x", attributes, {}});
+    auto text = ngn::gtk::layoutText(string, {}, std::numeric_limits<facebook::react::Float>::infinity());
+    auto *run = static_cast<PangoGlyphItem *>(pango_layout_get_line_readonly(text.layout, 0)->runs->data);
+    PangoFontDescription *description = pango_font_describe(run->item->analysis.font);
+    auto drawn = std::make_pair(static_cast<int>(pango_font_description_get_weight(description)),
+                                pango_font_description_get_style(description) != PANGO_STYLE_NORMAL);
+    pango_font_description_free(description);
+    return drawn;
+  };
+  CHECK(drawnIn("Face-700") == std::make_pair(700, false));
+  CHECK(drawnIn("Face-italic") == std::make_pair(400, true));
+  CHECK(drawnIn("Face") == std::make_pair(400, false));
+  // A weight the text names is still picked among the family's faces.
+  CHECK(drawnIn("Face", facebook::react::FontWeight::Bold).first == 700);
+  CHECK(drawnIn("Face-700", facebook::react::FontWeight::Regular).first == 400);
+  // A slanted face stays slanted, as Core Text draws it on macOS.
+  CHECK(drawnIn("Face-italic", std::nullopt, facebook::react::FontStyle::Normal).second);
 }

@@ -9,6 +9,7 @@
 
 #include <atomic>
 #include <memory>
+#include <optional>
 #include <utility>
 #include <vector>
 
@@ -117,6 +118,39 @@ TEST_CASE("ui-monospace and monospace are the system's monospaced face, as Safar
   // Menlo is a family of its own, drawn as Chrome draws it, not the system's monospaced face.
   CHECK(drawnIn("Menlo") == std::make_pair(std::string("Menlo"), true));
   CHECK(system.first != "Menlo");
+}
+
+TEST_CASE("a name a face was loaded under draws that face when the text names no weight or style") {
+  // What loadFonts loads each @font-face under, and the engine names once it has picked the face,
+  // dropping the weight and style the face already draws.
+  auto library = std::make_shared<ngn::FontLibrary>();
+  library->add("Georgia", {"Georgia", "Georgia"});
+  library->add("Georgia-700", {"Georgia", "Georgia-Bold"});
+  library->add("Georgia-italic", {"Georgia", "Georgia-Italic"});
+  ngn::useFontLibrary(library);
+  struct Restore {
+    ~Restore() { ngn::useFontLibrary(nullptr); }
+  } restore;
+  auto drawnIn = [](const std::string &family, std::optional<FontWeight> weight = std::nullopt,
+                    std::optional<FontStyle> style = std::nullopt) {
+    auto f = fragment("x");
+    f.textAttributes.fontFamily = family;
+    f.textAttributes.fontWeight = weight;
+    f.textAttributes.fontStyle = style;
+    CFAttributedStringRef string = ngn::makeAttributedString(stringOf({f}));
+    auto font = (CTFontRef)CFAttributedStringGetAttribute(string, 0, kCTFontAttributeName, nullptr);
+    NSString *name = CFBridgingRelease(CTFontCopyPostScriptName(font));
+    CFRelease(string);
+    return std::string(name.UTF8String);
+  };
+  CHECK(drawnIn("Georgia-700") == "Georgia-Bold");
+  CHECK(drawnIn("Georgia-italic") == "Georgia-Italic");
+  CHECK(drawnIn("Georgia") == "Georgia");
+  // A weight the text names is still picked among the family's faces.
+  CHECK(drawnIn("Georgia", FontWeight::Bold) == "Georgia-Bold");
+  CHECK(drawnIn("Georgia-700", FontWeight::Regular) == "Georgia");
+  // A slanted face stays slanted, as on Linux.
+  CHECK(drawnIn("Georgia-italic", std::nullopt, FontStyle::Normal) == "Georgia-Italic");
 }
 
 TEST_CASE("ui-monospace has a font from every thread at once: AppKit's own answers nil when two ask together") {
