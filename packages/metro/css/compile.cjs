@@ -20,6 +20,7 @@ const {
   CssUnsupported,
   CURRENT_COLOUR,
   fallbackChain,
+  lastFallback,
   fallbacks,
   tokenValue,
   formOf,
@@ -617,6 +618,15 @@ function slotFallback(property, fallback, context) {
 }
 
 /**
+ * Whether a curve's token falls back to a written value that is not a curve, `var(--ease,
+ * steps(4))`, which an unset token would leave the transition to ease by `ease` with.
+ */
+function fallsBackToNoCurve(varPart, context) {
+  const written = meaningful(lastFallback(varPart.value?.fallback) ?? []).length > 0;
+  return written && fallbacks(varPart, 'easing', context).fallback === undefined;
+}
+
+/**
  * A declaration whose value contains `var()`, recorded for resolution at match time.
  *
  * The reference and the fallback are settled here, along with which RN property the result lands
@@ -653,6 +663,12 @@ function deferVar(value, context) {
   const timing = MOTION_FROM_TOKEN[property];
   if (timing && parts.length === 1 && parts[0]?.type === 'var') {
     const [key, kind] = timing;
+    if (kind === 'easing' && fallsBackToNoCurve(parts[0], context)) {
+      refusePart(
+        `${context}: ${parts[0].value.name.ident} falls back to a value that is not a curve a ` +
+          `native transition eases by, so it eases by 'ease' where the token is unset.`,
+      );
+    }
     return {
       props: [key],
       kind,
@@ -2897,8 +2913,8 @@ function easedByToken(declaration, out, deferred, context) {
  * ponytail: one token, the curve of every entry, which the build cannot see the value of. So a
  * token holding a time is eased by as `ease`, where Chrome delays by it, and one set nowhere is
  * eased by `ease`, where Chrome runs no transition. Entries with different tokens or fallbacks, a
- * token beside a written curve or first in its entry, where the property goes, and an entry with no
- * written time are refused as before. Read the token's value on device if a stylesheet is seen to
+ * token beside a written curve or first in its entry, where the property goes, one falling back to
+ * a value that is not a curve, and an entry with no written time are refused as before. Read the token's value on device if a stylesheet is seen to
  * need one of these.
  */
 function curvedByToken(parts, out, deferred, context) {
@@ -2913,6 +2929,7 @@ function curvedByToken(parts, out, deferred, context) {
       // The same fallback too: an unset token eases each entry by its own in Chrome.
       JSON.stringify(tokens[0].value) === JSON.stringify(first.value) &&
       !fallsBackToTime(tokens[0]) &&
+      !fallsBackToNoCurve(tokens[0], context) &&
       entry.some((part) => isTime([part]))
     );
   };

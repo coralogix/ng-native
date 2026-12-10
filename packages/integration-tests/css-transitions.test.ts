@@ -1601,6 +1601,38 @@ describe('a transition whose easing is a token', () => {
     }
   });
 
+  it('reports a curve token whose fallback is not a curve, rather than leave it out unsaid', () => {
+    const reportsOf = (css: string) => {
+      const reports: string[] = [];
+      const sheet = compileCss(css, 'app.css', { onUnsupported: (m: string) => reports.push(m) });
+      return { reports: reports.join('\n'), sheet: sheet as StyleSheet };
+    };
+    // The longhand keeps the token, which eases by its curve where it is set, as in Chrome.
+    for (const css of [
+      'view { transition-property: opacity; transition-timing-function: var(--a, steps(4)) }',
+      'view { transition-property: opacity; transition-timing-function: var(--a, var(--b, 20px)) }',
+    ]) {
+      const { reports, sheet } = reportsOf(css);
+      assert.match(reports, /dropped part of 'transition-timing-function'/, css);
+      assert.equal(sheet.rules[0]?.deferred?.[0]?.reference, '--a', css);
+    }
+    // A list is dropped, as it was before it could take its curve from a token.
+    for (const css of [
+      'view { transition: opacity 100ms var(--a, steps(4)) }',
+      'view { transition: opacity 100ms var(--a, red), width 100ms var(--a, red) }',
+    ]) {
+      assert.match(reportsOf(css).reports, /dropped 'transition'/, css);
+    }
+    // A fallback of the right kind, or a chain ending in a token, is read without a word.
+    for (const css of [
+      'view { transition: opacity 100ms var(--a, linear) }',
+      'view { transition-property: opacity; transition-timing-function: var(--a, var(--b)) }',
+      'view { transition-property: opacity; transition-timing-function: var(--a, ease-out) }',
+    ]) {
+      assert.equal(reportsOf(css).reports, '', css);
+    }
+  });
+
   it('takes the curve a token in a sheet holds in the longhand, as it did', () => {
     const css =
       'view { transition-property: opacity; transition-duration: 100ms;' +

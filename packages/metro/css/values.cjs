@@ -1372,4 +1372,5 @@ module.exports = {
   arithmeticTree,
   calcLength,
   cssText,
+  lastFallback,
 };
