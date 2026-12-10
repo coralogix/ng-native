@@ -92,6 +92,9 @@ export type SubmitBehavior = 'submit' | 'blurAndSubmit' | 'newline';
     // `disabled` is an input of ours, so it cannot reach `ngOnChanges` on the base; this is
     // the one binding that keeps the announced state in step with it.
     '[accessibilityState]': 'accessibilityStateProp()',
+    // For `:disabled`, as a disabled `<input>` matches it in a browser. `readonly` and an
+    // `editable` of false are read-only, which `:disabled` does not match.
+    '[disabled]': 'disabled() || null',
     '[attr.data-disabled]': "disabled() ? '' : null",
     '[attr.data-invalid]': "invalid() ? '' : null",
     '[attr.data-touched]': "touched() ? '' : null",
