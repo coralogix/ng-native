@@ -86,6 +86,15 @@ export {
   type TooltipSide,
 } from './tooltip-outlet.ts';
 export {
+  placeFloating,
+  type FloatingAlign,
+  type FloatingPlaced,
+  type FloatingPlacement,
+  type FloatingRect,
+  type FloatingSide,
+  type PlaceFloatingOptions,
+} from './place-floating.ts';
+export {
   SplitView,
   SplitViewContent,
   type SplitViewContentStyle,
