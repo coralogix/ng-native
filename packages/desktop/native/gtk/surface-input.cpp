@@ -4,6 +4,7 @@
 
 #include <cmath>
 #include <optional>
+#include <string_view>
 
 using facebook::react::Cursor;
 using facebook::react::SurfaceId;
@@ -97,7 +98,7 @@ struct PointerState {
   ClickCounter clicks{400, 5};
 };
 
-// The motion event the input sink is hearing, while it hears it.
+// The press or motion event the input sink is hearing, while it hears it.
 struct Moving {
   PointerState *state{nullptr};
   GdkEvent *event{nullptr};
@@ -178,7 +179,10 @@ gboolean pointerEvent(GtkEventControllerLegacy *, GdkEvent *event, gpointer user
       if (button == 3 && ((contextMenuShower() && contextMenuShower()(s->widget, input)) || s->input->contextMenu(input))) {
         return FALSE;
       }
+      // A press on a drag region moves the window from this event (moveWindowOfPointer).
+      gMoving = {s, event};
       s->input->pointerDown(input);
+      gMoving = {};
       return FALSE;
     }
     case GDK_BUTTON_RELEASE:
@@ -244,6 +248,34 @@ bool dragOutOfPointer(GtkWidget *view, const DragOutItem &item) {
     return false;
   }
   // The drag has the pointer to its release, which this widget never sees.
+  gMoving.state->buttons = 0;
+  return true;
+}
+
+bool moveWindowOfPointer(const PointerInput &input) {
+  if (!gMoving.event || gdk_event_get_event_type(gMoving.event) != GDK_BUTTON_PRESS) {
+    return false;
+  }
+  auto *window = GTK_WINDOW(gtk_widget_get_root(gMoving.state->widget));
+  if (input.clickCount == 2) {
+    // What the desktop's own title bars do on a double-click; libadwaita's header bar reads it too.
+    char *action = nullptr;
+    g_object_get(gtk_widget_get_settings(GTK_WIDGET(window)), "gtk-titlebar-double-click", &action, nullptr);
+    std::string_view chosen = action != nullptr ? action : "toggle-maximize";
+    if (chosen == "toggle-maximize") {
+      gtk_window_is_maximized(window) ? gtk_window_unmaximize(window) : gtk_window_maximize(window);
+    } else if (chosen == "minimize") {
+      gtk_window_minimize(window);
+    }
+    g_free(action);
+    return true;
+  }
+  double x = 0, y = 0;
+  gdk_event_get_position(gMoving.event, &x, &y);
+  gdk_toplevel_begin_move(
+      GDK_TOPLEVEL(gtk_native_get_surface(GTK_NATIVE(window))), gdk_event_get_device(gMoving.event),
+      static_cast<int>(gdk_button_event_get_button(gMoving.event)), x, y, gdk_event_get_time(gMoving.event));
+  // The move has the pointer to its release, which this widget never sees.
   gMoving.state->buttons = 0;
   return true;
 }

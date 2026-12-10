@@ -26,6 +26,9 @@ enum class ScrollbarGutter { Auto, Stable };
 // it (`antialiased`), or no antialiasing at all (`none`).
 enum class FontSmoothing { Auto, Antialiased, None };
 
+// CSS's `app-region`: whether a press on the view moves its window (input-dispatcher.h).
+enum class AppRegion { None, Drag, NoDrag };
+
 // How a ModalHostView shows (desktop-modal.h): a sheet on its window, a cover in the window, or a
 // popover at its anchor.
 enum class ModalPresentation { Sheet, Cover, Popover };
@@ -66,6 +69,8 @@ struct DesktopProps {
   bool fileDrop{false};
   // The `dragItem` prop: `{ files, text, url }` the view offers when dragged out, or null for none.
   folly::dynamic dragItem{nullptr};
+  // `app-region`. Not inherited: the nearest view with drag or no-drag decides for those in it.
+  AppRegion appRegion{AppRegion::None};
   // The `contextMenu` prop: the entries of the menu a secondary click shows, as the app sends them
   // (app-menus.h), or null for none.
   folly::dynamic contextMenu{nullptr};
@@ -100,7 +105,7 @@ struct HasDesktopProps {
 // hit test, the cursor and Tab order all read it, and a flattened view is not mounted.
 inline bool formsStackingContext(const DesktopProps &props) {
   return props.focusable.value_or(false) || props.tabIndex.has_value() || props.cursor.has_value() ||
-      !props.role.empty() || !props.tooltip.empty() || !props.accessibilityDescribedBy.empty() || props.onDoubleClick || props.onContextMenu || props.onWheel || props.fileDrop || !props.dragItem.isNull() ||
+      !props.role.empty() || !props.tooltip.empty() || !props.accessibilityDescribedBy.empty() || props.onDoubleClick || props.onContextMenu || props.onWheel || props.fileDrop || !props.dragItem.isNull() || props.appRegion != AppRegion::None ||
       !props.contextMenu.isNull();
 }
 
