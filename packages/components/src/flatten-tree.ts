@@ -8,7 +8,10 @@ export interface TreeRow<T> {
   readonly posInSet: number;
   /** How many siblings the row has, itself included, for `aria-setsize`. */
   readonly setSize: number;
-  /** Whether `childrenOf` gave the node children to show, even none: a folder, empty or not. */
+  /**
+   * Whether `childrenOf` gave the node children to show, even none: a folder, empty or not. Not
+   * where a node repeats inside itself, as it can be opened only where it first appears.
+   */
   readonly expandable: boolean;
   /** Whether the node's children follow it. Only an expandable node is expanded. */
   readonly expanded: boolean;
@@ -27,7 +30,7 @@ export interface FlattenTreeOptions<T> {
 /**
  * Flatten a tree into the rows a `<virtual-list>` shows: each node, then its children when its key
  * is in `expanded`, depth first. A collapsed node's subtree is left out, so the list holds only
- * the rows that can be seen. A node that is its own descendant is shown closed where it repeats.
+ * the rows that can be seen. A node that is its own descendant is a leaf where it repeats.
  *
  * The rows are new objects each time, so bind `keyExtractor` to `row.key` for a row to keep its
  * measured height and its slot across an expand or a collapse.
@@ -54,8 +57,11 @@ export function flattenTree<T>(
     const item = level.siblings[index]!;
     const key = keyOf(item);
     const children = childrenOf(item);
-    const expandable = children != null;
-    const open = expandable && expanded.has(key) && !path.has(key);
+    // A node repeated inside itself shares its key with the open ancestor, so opening it there
+    // would close that ancestor instead: it is a leaf where it repeats.
+    const repeated = path.has(key);
+    const expandable = children != null && !repeated;
+    const open = expandable && expanded.has(key);
     rows.push({
       item,
       key,

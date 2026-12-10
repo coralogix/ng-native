@@ -656,7 +656,8 @@ protected toggle(row: Row): void {
 ```
 
 `childrenOf` returns a node's children, or `null` or `undefined` for a leaf. An empty array is a
-folder with nothing in it, which can still be opened. The rows are new objects each time the tree
+folder with nothing in it, which can still be opened. A node that is its own descendant is a leaf
+where it repeats, so a press there closes nothing. The rows are new objects each time the tree
 or `expanded` changes, so `keyExtractor` is what carries a row's measured height and slot across
 an expand or a collapse: key each row by its `key`.
 

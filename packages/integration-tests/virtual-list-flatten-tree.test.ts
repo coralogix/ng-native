@@ -99,16 +99,16 @@ describe('flattenTree', () => {
     assert.equal(first!.item, TREE[0]);
   });
 
-  it('shows a node that is its own descendant closed where it repeats', () => {
+  it('shows a node that is its own descendant as a leaf where it repeats', () => {
     const loop: { id: string; children: Node[] } = { id: 'loop', children: [] };
     loop.children.push(loop, { id: 'leaf' });
     const rows = flatten(['loop'], [loop]);
     assert.deepEqual(
-      rows.map((row) => [row.key, row.depth, row.expanded]),
+      rows.map((row) => [row.key, row.depth, row.expandable, row.expanded]),
       [
-        ['loop', 0, true],
-        ['loop', 1, false],
-        ['leaf', 1, false],
+        ['loop', 0, true, true],
+        ['loop', 1, false, false],
+        ['leaf', 1, false, false],
       ],
     );
   });
