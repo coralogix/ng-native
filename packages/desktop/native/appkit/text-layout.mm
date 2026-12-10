@@ -63,8 +63,14 @@ CTFontRef makeFont(const TextAttributes &a) {
     // the text names is picked among the faces of the font's family.
     auto loaded = gFontLibrary ? gFontLibrary->fontOf(family) : std::nullopt;
     NSString *name = [NSString stringWithUTF8String:(loaded ? loaded->family : family).c_str()];
-    if (loaded && !a.fontWeight.has_value()) {
-      font = [NSFont fontWithName:[NSString stringWithUTF8String:loaded->postScriptName.c_str()] size:size];
+    if (loaded) {
+      NSFont *face = [NSFont fontWithName:[NSString stringWithUTF8String:loaded->postScriptName.c_str()] size:size];
+      if (!a.fontWeight.has_value()) {
+        font = face;
+      } else if (face.fontDescriptor.symbolicTraits & NSFontDescriptorTraitItalic) {
+        // A slanted face stays slanted where its weight is picked among the family's faces.
+        italic = true;
+      }
     }
     if (font == nil) {
       NSFontDescriptor *d = [NSFontDescriptor fontDescriptorWithFontAttributes:@{

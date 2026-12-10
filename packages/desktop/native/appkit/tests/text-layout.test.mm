@@ -151,6 +151,8 @@ TEST_CASE("a name a face was loaded under draws that face when the text names no
   CHECK(drawnIn("Georgia-700", FontWeight::Regular) == "Georgia");
   // A slanted face stays slanted, as on Linux.
   CHECK(drawnIn("Georgia-italic", std::nullopt, FontStyle::Normal) == "Georgia-Italic");
+  // Also where a weight is picked, as for a face covering a range, whose weight the engine keeps.
+  CHECK(drawnIn("Georgia-italic", FontWeight::Bold) == "Georgia-BoldItalic");
 }
 
 TEST_CASE("ui-monospace has a font from every thread at once: AppKit's own answers nil when two ask together") {
