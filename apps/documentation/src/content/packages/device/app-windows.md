@@ -57,9 +57,9 @@ A header the app draws under a `'transparent'` or `'hidden'` title bar moves the
 `app-region: drag`, as in Electron. A primary press anywhere in it drags the window, and a
 double-click does what double-clicking the system's title bar does: on macOS the action chosen in
 System Settings (zoom, minimise or nothing), on Linux the desktop's `gtk-titlebar-double-click`
-(maximise or restore by default, or minimise; its other actions do nothing). A view in the header that takes clicks itself, such as a
-pressable, a native control or a text input, keeps its presses; `app-region: no-drag` gives them
-back to any other view:
+(maximise or restore by default, or minimise; its other actions do nothing). A view in the
+header that takes clicks itself, such as a pressable, a native control or a text input, keeps its
+presses; `app-region: no-drag` gives them back to any other view:
 
 ```css
 .header {
