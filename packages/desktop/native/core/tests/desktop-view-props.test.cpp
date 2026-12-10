@@ -148,6 +148,7 @@ TEST_CASE("a view with desktop props is mounted with its children under it, not 
   CHECK(plain.check(ShadowNodeTraits::Trait::FormsStackingContext) == ngn::kDrawnViewsKeepChildren);
   // With nothing to draw, nothing asks for one.
   CHECK_FALSE(traitsOf(folly::dynamic::object()).check(ShadowNodeTraits::Trait::FormsStackingContext));
+  CHECK_FALSE(traitsOf(folly::dynamic::object("appRegion", "none")).check(ShadowNodeTraits::Trait::FormsStackingContext));
 
   std::vector<folly::dynamic> asking{
       folly::dynamic::object("desktopCursor", "grab"),
@@ -159,6 +160,9 @@ TEST_CASE("a view with desktop props is mounted with its children under it, not 
       folly::dynamic::object("tooltip", "Hide the sidebar"),
       folly::dynamic::object("dragItem", folly::dynamic::object("text", "Hello")),
       folly::dynamic::object("tabIndex", 0),
+      // A drag region is hit tested as itself, and so is a view taken back out of one.
+      folly::dynamic::object("appRegion", "drag"),
+      folly::dynamic::object("appRegion", "no-drag"),
   };
   for (const auto &raw : asking) {
     CHECK(traitsOf(raw).check(ShadowNodeTraits::Trait::FormsStackingContext));

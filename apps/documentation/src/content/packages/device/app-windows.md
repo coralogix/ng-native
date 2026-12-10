@@ -53,6 +53,23 @@ provideMainWindow({ titleBar: 'hidden', trafficLightPosition: { x: 18, y: 28 } }
 `--safe-area-inset-titlebar-leading` follows the buttons. Linux and iPadOS ignore it: libadwaita
 and iPadOS draw the window controls themselves.
 
+A header the app draws under a `'transparent'` or `'hidden'` title bar moves the window when it has
+`app-region: drag`, as in Electron. A primary press anywhere in it drags the window, and a
+double-click does what double-clicking the system's title bar does: on macOS the action chosen in
+System Settings (zoom, minimise or nothing), on Linux the desktop's `gtk-titlebar-double-click`
+(maximise or restore by default, or minimise; its other actions do nothing). A view in the header that takes clicks itself, such as a
+pressable, a native control or a text input, keeps its presses; `app-region: no-drag` gives them
+back to any other view:
+
+```css
+.header {
+  app-region: drag;
+}
+.header .status {
+  app-region: no-drag;
+}
+```
+
 On macOS and Linux, a resizable main window opens at its saved size when there is one. Use a new
 `restoreKey` when changing the defaults should give the window a fresh frame, for example
 `provideMainWindow({ width: 1280, height: 800, restoreKey: 'workspace-v2' })`. Choose a key
