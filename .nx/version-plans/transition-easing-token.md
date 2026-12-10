@@ -1,0 +1,9 @@
+---
+__default__: patch
+---
+
+A `transition` shorthand that takes its curve from a custom property, such as `transition: opacity 180ms var(--pop), transform 180ms var(--pop)`, now eases by the curve the property holds, where the build dropped the whole declaration with a warning and the change happened at once.
+
+Each transition in the list has to write its duration and use the same custom property for its curve. A list that uses different properties, or a property beside a written curve, is still dropped with a warning, as is a property that falls back to a time beside a written duration. A property set nowhere eases by `ease`, where Chrome runs no transition.
+
+A curve set on an element, `[style.--pop]="'cubic-bezier(0.2, 0.8, 0.2, 1)'"` or a keyword such as `linear`, is now read by `transition-timing-function: var(--pop)` and by the shorthand; before, the transition eased by `ease` instead.

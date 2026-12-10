@@ -16,6 +16,7 @@ const {
 } = require('./colour-expression.cjs');
 const {
   calcLength,
+  commaSeparated,
   CssUnsupported,
   CURRENT_COLOUR,
   fallbackChain,
@@ -2860,16 +2861,20 @@ function sideLengths(written, context) {
  * shorthand with that time left out, and the time as `transition-duration` reads a token, for
  * the device to settle. Answers whether it was one.
  *
- * ponytail: one transition, and one time in it. A list of them, or a token for the delay beside
- * a written duration, is still refused; read each in turn if a stylesheet writes one.
+ * ponytail: one transition, and one time in it. A list of them is read only when one token is
+ * the curve of each (`curvedByToken`), and a token for the delay beside a written duration is
+ * still refused; read each in turn if a stylesheet writes one.
  */
 function easedByToken(declaration, out, deferred, context) {
   if (declaration.property !== 'unparsed') return false;
   if (declaration.value?.propertyId?.property !== 'transition') return false;
   const parts = declaration.value.value ?? [];
   const timed = parts.filter((part) => part.type === 'var');
-  // A token alone is the whole transition, or none: not a time, and not this to read.
-  if (timed.length !== 1 || meaningful(parts).length < 2 || parts.some(isListOrTime)) return false;
+  // A token alone is the whole transition, or none: not a time, and not this to read. A list, or
+  // one with a time written out, may take its curve from the token.
+  if (timed.length !== 1 || meaningful(parts).length < 2 || parts.some(isListOrTime)) {
+    return curvedByToken(parts, out, deferred, context);
+  }
   // A token in a transition may as well be its easing: one that falls back to a time is the time.
   if (!fallsBackToTime(timed[0])) return false;
   const rest = parts.map((part) => (part === timed[0] ? PLACEHOLDER_TIME : part));
@@ -2881,6 +2886,46 @@ function easedByToken(declaration, out, deferred, context) {
   );
   return true;
 }
+
+/**
+ * `transition: opacity 180ms var(--pop), transform 180ms var(--pop)`: a list whose every entry
+ * writes its time and takes its curve from one token, which is how an app shares one curve
+ * between its transitions. Read as the shorthand with `ease` for the curve, and the curve as
+ * `transition-timing-function` reads a token, for the device to settle.
+ * Answers whether it was one.
+ *
+ * ponytail: one token, the curve of every entry, which the build cannot see the value of. So a
+ * token holding a time is eased by as `ease`, where Chrome delays by it, and one set nowhere is
+ * eased by `ease`, where Chrome runs no transition. Entries with different tokens, a token beside
+ * a written curve and an entry with no written time are refused as before. Read the token's value
+ * on device if a stylesheet is seen to need one of these.
+ */
+function curvedByToken(parts, out, deferred, context) {
+  const entries = commaSeparated(parts).map(meaningful);
+  const name = entries[0]?.find((part) => part.type === 'var')?.value.name.ident;
+  const curved = (entry) => {
+    const tokens = entry.filter((part) => part.type === 'var');
+    return (
+      tokens.length === 1 &&
+      tokens[0].value.name.ident === name &&
+      !fallsBackToTime(tokens[0]) &&
+      entry.some((part) => isTime([part]))
+    );
+  };
+  if (!name || !entries.every(curved)) return false;
+  // Any curve holds the place: the token, or its fallback, is laid over it on device.
+  const rest = parts.map((part) => (part.type === 'var' ? EASE : part));
+  const typed = reparsed('transition', cssText(rest, context), context);
+  if (typed?.property !== 'transition') return false;
+  translate('transition', typed.value, out, context);
+  const token = parts.find((part) => part.type === 'var');
+  deferred.push(
+    deferVar({ propertyId: { property: 'transition-timing-function' }, value: [token] }, context),
+  );
+  return true;
+}
+
+const EASE = { type: 'token', value: { type: 'ident', value: 'ease' } };
 
 /**
  * `animation: enter var(--duration, 0.15s) var(--ease, ease) var(--delay, 0s) ...`: one

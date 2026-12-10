@@ -824,10 +824,13 @@
     }
   },
   "open-props": {
-    "rules": 95,
-    "dropped": 181,
+    "rules": 96,
+    "dropped": 180,
     "emitted": [
+      "$transition",
+      "$transitionDelay",
       "$transitionDuration",
+      "$transitionEasing",
       "alignItems",
       "aspectRatio",
       "backgroundColor",
@@ -968,9 +971,6 @@
       },
       "text-underline-offset": {
         "'text-underline-offset' has no React Native equivalent: no style prop of a native view does what it does.": 1
-      },
-      "transition": {
-        "'transition' mixes var() with other values, which needs a parser on device. calc() of tokens, numbers and points, max(var(--x), <length>), colours and transforms are understood; anything else has to be worked out at build time.": 1
       },
       "white-space": {
         "white-space: pre is not supported: native text has no switch for how spaces and line breaks are kept. nowrap, read as one line, and normal are.": 1
