@@ -102,6 +102,26 @@ describe('<tree-list>', () => {
     );
   });
 
+  it('closes nothing on a press where a folder repeats inside itself', async () => {
+    const { instance, fabric, at } = await boot((page) => {
+      const loop: { path: string; children: FileNode[] } = { path: 'loop', children: [] };
+      loop.children.push(loop, { path: 'loop/file' });
+      page.roots.set([loop]);
+      page.open.set(new Set(['loop']));
+    });
+    const repeat = all(fabric.committed).find(
+      (node) => node.props['nativeID'] === 'loop' && node.props['top'] === ROW,
+    )!;
+    assert.equal(
+      (repeat.props['accessibilityState'] as { expanded?: boolean } | undefined)?.expanded,
+      undefined,
+      'the repeat is a leaf, not a closed folder',
+    );
+    await fireEvent.press(repeat);
+    assert.deepEqual([...instance.open()], ['loop'], 'the folder it repeats stays open');
+    assert.equal(at('loop/file'), 2 * ROW, 'and so do its contents');
+  });
+
   it('follows the app opening a folder', async () => {
     const { instance, at } = await boot();
     instance.open.set(new Set(['docs']));
