@@ -146,7 +146,7 @@ if(NGN_TESTS)
     tests/views/window-first-show.test.mm tests/views/masked-view.test.mm
     tests/views/modal-state-size.test.mm
     tests/views/tags-after-reload.test.mm tests/views/surface-resize.test.mm
-    tests/views/text-input-key-press.test.mm tests/views/window-subtitle.test.mm tests/views/header-svg-icons.test.mm)
+    tests/views/text-input-key-press.test.mm tests/views/window-subtitle.test.mm tests/views/header-svg-icons.test.mm tests/views/capture-layers.test.mm)
   target_include_directories(ngn_appkit_tests PRIVATE ../core/tests)
   target_link_libraries(ngn_appkit_tests PRIVATE ngn_appkit doctest ${NGN_APPKIT_FRAMEWORKS})
   if(NGN_HERMES_TEST_RPATH)
