@@ -204,6 +204,13 @@ export abstract class HostEngine {
   focus(_node: HostNode): void {}
 
   /**
+   * Move a screen reader's cursor to a node, as a popover does to its content when it opens and to
+   * its trigger when it closes: VoiceOver's and TalkBack's focus, not the keyboard's. A host with no
+   * screen reader to tell does nothing.
+   */
+  focusForAccessibility(_node: HostNode): void {}
+
+  /**
    * Scroll whatever the node is in just far enough to show all of it; `visibleBottom` is where in
    * the window the visible area ends, when something such as the keyboard covers its bottom.
    */

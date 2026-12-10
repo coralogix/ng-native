@@ -73,7 +73,7 @@ as AppKit's cursor for it (the arrow for one AppKit has none of), and the I-beam
 input. A view's `tooltip` is its `toolTip`: AppKit shows the words beside the pointer once it has
 rested on the view, as it does for its own controls, and a view with a tooltip is mounted as a view
 of its own. A tooltip in the app's own look is
-[`tooltipTrigger`](/packages/components/pressable#a-tooltip-drawn-by-the-app).
+[`tooltipTrigger`](/packages/components/overlays#a-tooltip).
 
 Scroll views follow the "Show scroll bars" setting in System Settings, changing as it does:
 overlay scrollers float over the content, and legacy ones (always shown) take their strip from it,

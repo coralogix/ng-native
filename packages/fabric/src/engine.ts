@@ -415,6 +415,8 @@ export interface FabricUIManager {
   setIsJSResponder?(node: FabricNode, isResponder: boolean, blockNativeResponder: boolean): void;
   /** A view command: `focus` on a text input, `scrollTo` on a scroll view. */
   dispatchCommand?(node: FabricNode, name: string, args: readonly unknown[]): void;
+  /** An accessibility event on a view: `focus` moves VoiceOver's or TalkBack's cursor to it. */
+  sendAccessibilityEvent?(node: FabricNode, eventType: string): void;
   /**
    * A node's frame in window coordinates, which is the only frame two nodes can be compared in.
    *
@@ -18032,6 +18034,11 @@ export class Engine implements HostEngine {
   dispatchCommand(node: EngineNode, name: string, args: readonly unknown[] = []): void {
     const handle = node.committed?.handle;
     if (handle && this.fabric.dispatchCommand) this.fabric.dispatchCommand(handle, name, args);
+  }
+
+  focusForAccessibility(node: EngineNode): void {
+    const handle = node.committed?.handle;
+    if (handle) this.fabric.sendAccessibilityEvent?.(handle, 'focus');
   }
 
   /**

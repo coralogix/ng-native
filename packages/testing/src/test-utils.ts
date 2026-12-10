@@ -320,6 +320,10 @@ export function createFakeFabric(): FakeFabric {
       Object.defineProperty(command, 'node', { value: node, enumerable: false });
       commands.push(command as typeof command & { node: FakeFabricNode });
     },
+    // Kept with the commands, as `accessibilityEvent` with the event's type.
+    sendAccessibilityEvent(node, eventType) {
+      this.dispatchCommand!(node, 'accessibilityEvent', [eventType]);
+    },
     responderCalls,
     commands,
     frames,

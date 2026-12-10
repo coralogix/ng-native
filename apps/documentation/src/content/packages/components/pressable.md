@@ -120,60 +120,9 @@ constructor.
 
 ## A tooltip drawn by the app
 
-`tooltip="Close"` on a view is the system's tooltip, in the system's look. A design system that
-draws its own puts one `<tooltip-outlet>` last in the app's root, with the bubble as its template,
-and `tooltipTrigger` on each element that has one:
-
-```html
-<pressable tooltipTrigger="Hide the sidebar" tooltipSide="bottom">...</pressable>
-
-<tooltip-outlet>
-  <ng-template let-text let-side="side" let-arrow="arrow">
-    <view class="tip" [attr.data-side]="side">
-      <view class="arrow" [style.left.px]="arrow"></view>
-      <view class="pill"><text>{{ text }}</text></view>
-    </view>
-  </ng-template>
-</tooltip-outlet>
-```
-
-```css
-.tip {
-  margin: 6px;
-  align-items: center;
-}
-.tip[data-side='top'] {
-  flex-direction: column-reverse;
-}
-.pill {
-  padding: 4px 10px;
-  border-radius: 12px;
-  background-color: #1c1c1e;
-}
-.arrow {
-  width: 10px;
-  height: 10px;
-  margin: -5px 0;
-  background-color: #1c1c1e;
-  transform: rotate(45deg);
-}
-```
-
-The bubble opens after `openDelay` (500ms) of a mouse or trackpad resting on the element, at once
-when the keyboard moves focus to it on macOS and Linux (iOS and Android do not say which focus came
-from a key, so focus opens none there), and at once on another element entered within `skipDelay`
-(300ms) of one closing. Leaving, losing focus or a press closes it. A finger opens none. It is
-placed on `tooltipSide` (`top` by default), centred on the element, flipped to the opposite side
-when only that one fits in the window, and kept inside the window along the other axis. `side` in
-the template is the side it settled on, for the app's CSS to point an arrow, and `arrow` how far the
-element's centre is from the bubble's: 0 when centred, and the shift when the bubble was kept inside
-the window, so an arrow centred on the bubble by `align-items: center` and moved by it points at the
-element. Centre it with flexbox rather than `left: 50%`, which by default is a percentage of the
-bubble's content box, not its padding box (see `layoutConformance`). A margin on the bubble is its
-gap from the element and from the window's edge. The outlet takes no touches, so the bubble never
-catches the pointer.
-
-The text is also the element's accessibility hint, which VoiceOver on macOS reads as its help.
+`tooltip="Close"` on a view is the system's tooltip, in the system's look. A tooltip in the app's
+own look is [`tooltipTrigger`](/packages/components/overlays#a-tooltip), and a popover opened by a
+press is [`popoverTrigger`](/packages/components/overlays#a-popover).
 
 ## Reference
 

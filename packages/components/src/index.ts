@@ -80,12 +80,6 @@ export {
 } from './drag-and-drop.ts';
 export { TrayIcon } from './tray-icon.ts';
 export {
-  TooltipOutlet,
-  TooltipTrigger,
-  type TooltipContext,
-  type TooltipSide,
-} from './tooltip-outlet.ts';
-export {
   placeFloating,
   type FloatingAlign,
   type FloatingPlaced,
@@ -94,6 +88,15 @@ export {
   type FloatingSide,
   type PlaceFloatingOptions,
 } from './place-floating.ts';
+export {
+  OverlayOutlet,
+  Overlays,
+  type AnchoredOverlay,
+  type OverlayPlacement,
+  type OverlayPlacementContext,
+} from './overlay-outlet.ts';
+export { TooltipTrigger, Tooltips, type TooltipContext } from './tooltip-trigger.ts';
+export { PopoverTrigger, type PopoverContext } from './popover-trigger.ts';
 export {
   SplitView,
   SplitViewContent,

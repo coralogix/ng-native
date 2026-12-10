@@ -1,0 +1,231 @@
+---
+title: Tooltips and popovers
+summary: A tooltip and a popover the app draws and styles, placed at an element inside the window.
+art: overlays
+---
+
+# Tooltips and popovers
+
+`tooltipTrigger` and `popoverTrigger` open an overlay at an element, drawn with the app's own
+template and CSS by one `<overlay-outlet>`. Where it goes is `placeFloating`, the placement Floating
+UI and Radix use: a side and an alignment, a gap, a flip to another side when there is no room, a
+shift to stay inside the window, an offset for an arrow, and the room left for the overlay.
+
+The other two are the system's own: `tooltip="Close"` on a view is AppKit's tooltip on macOS, and a
+`<modal [anchor]>` is a native popover (see [Which popover](#which-popover)).
+
+## The smallest useful example
+
+The outlet goes once, last in the app's root, so what it draws is over everything else. Its template
+is the tooltips' look.
+
+```angular-html
+<pressable tooltipTrigger="Hide the sidebar" tooltipSide="bottom" [tooltipSideOffset]="6">
+  <svg-icon name="sidebar" />
+</pressable>
+
+<pressable [popoverTrigger]="filters" [popoverSideOffset]="8"><text>Filter</text></pressable>
+<ng-template #filters let-close>
+  <view class="card">
+    <filter-options />
+    <pressable (press)="close()"><text>Done</text></pressable>
+  </view>
+</ng-template>
+
+<overlay-outlet>
+  <ng-template let-text let-side="side" let-arrow="arrow">
+    <view class="tip" [attr.data-side]="side">
+      <view class="arrow" [style.left.px]="arrow"><view class="point"></view></view>
+      <view class="pill"
+        ><text>{{ text }}</text></view
+      >
+    </view>
+  </ng-template>
+</overlay-outlet>
+```
+
+The arrow is the half of a turned square that its 14 by 7 box shows, so all of it is inside the
+tooltip and `tooltipSideOffset` is the gap between its point and the element. This covers `top` and
+`bottom`; `left` and `right` turn the box to 7 by 14 and move it with `[style.top.px]`.
+
+```css
+.tip {
+  align-items: center;
+}
+.tip[data-side='top'] {
+  flex-direction: column-reverse;
+}
+.pill {
+  padding: 4px 10px;
+  border-radius: 12px;
+  background-color: #1c1c1e;
+}
+.arrow {
+  width: 14px;
+  height: 7px;
+  overflow: hidden;
+  align-items: center;
+}
+.point {
+  width: 10px;
+  height: 10px;
+  margin-top: 2px;
+  background-color: #1c1c1e;
+  transform: rotate(45deg);
+}
+.tip[data-side='top'] .point {
+  margin-top: -5px;
+}
+```
+
+## A tooltip
+
+A tooltip opens after the outlet's `openDelay` (500ms) of a mouse or trackpad resting on the
+element, or the element's own `tooltipOpenDelay`. It opens at once when the keyboard moves focus to
+the element, and at once on another element entered within `skipDelay` (300ms) of one closing.
+
+As the pointer leaves, it stays for `closeDelay` (100ms), long enough to move onto it, and stays
+while the pointer is on it, so its text can be read (WCAG 1.4.13).
+`tooltipDisableHoverableContent` closes it as the pointer leaves the element instead, and the
+tooltip then takes no pointer at all. Escape, losing focus, a press on the element and a scroll of a
+scroll view the element is in close it too. `tooltipDisabled` opens none, and closes one that is
+open.
+
+The text is the element's accessibility hint, which VoiceOver on macOS reads as its help, so the
+tooltip itself is hidden from screen readers, and it never takes focus. `tooltipData` reaches the
+template as `let-data`, for a tooltip that shows more than text, such as a shortcut beside it:
+
+```angular-html
+<pressable tooltipTrigger="Save" [tooltipData]="{ keys: '⌘S' }">...</pressable>
+
+<overlay-outlet>
+  <ng-template let-text let-data="data">
+    <view class="pill">
+      <text>{{ text }}</text>
+      @if (data?.keys) {
+        <text class="keys">{{ data.keys }}</text>
+      }
+    </view>
+  </ng-template>
+</overlay-outlet>
+```
+
+## A popover
+
+`popoverTrigger` on a `<pressable>` takes the popover's content as an `<ng-template>`, whose
+`let-close` (also `let-close="close"`) closes it. A press on the trigger opens and closes it, and a
+press anywhere outside it and the trigger, Escape or `close()` closes it. Its view is a dialog to a
+screen reader, and the trigger says whether it is expanded.
+
+As it opens, the first text field inside it gets the keyboard, and the screen reader moves to the
+first focusable view inside it, or to the popover itself. As it closes, the field gives the
+keyboard back and the screen reader moves back to the trigger.
+
+It opens and closes by itself, or from the app with `[(popoverOpen)]`. Bound one way, as
+`[popoverOpen]` with `(popoverOpenChange)`, the app decides: a press, Escape or `close()` only asks.
+
+```angular-html
+<pressable [popoverTrigger]="share" [(popoverOpen)]="sharing">...</pressable>
+```
+
+When a scroll view the trigger is in scrolls, the popover follows the trigger. A finger that drags
+the page, outside the popover, is a scroll and not a press, so it leaves the popover open.
+`popoverHideWhenDetached` hides it while the trigger is scrolled out of that scroll view.
+
+### Which popover
+
+A `<modal [anchor]>` is the system's popover: `NSPopover` on macOS and a popover window on Linux,
+with the system's look, its own window and the system's dismissal, and a plain modal on iOS and
+Android. Use it for a native look, or for content that has to leave the window's bounds. Use
+`popoverTrigger` for a popover in the app's own look that is the same on every OS, placed with
+the options below and drawn inside the window.
+
+## Placement
+
+Both triggers take the same options, prefixed `tooltip` or `popover`: `tooltipSide`,
+`popoverAlign`, and so on. The overlay is placed on `side` of the element (`top` for a tooltip,
+`bottom` for a popover), at `align` along it, `sideOffset` away and `alignOffset` in from a `start`
+or `end` alignment. When it would leave the window, it is first shifted along the element's edge,
+no further than keeps it touching the element, and then flipped to the opposite side, or tried in
+`fallbackPlacements` order. The window here is the window less its safe area (the notch, the
+Dynamic Island, the status, navigation and home indicator bars), less `collisionPadding`. The safe
+area is what a [`<safe-area-provider>`](/packages/components/safe-area) at the root reports; without
+one it is the whole window.
+
+The outlet measures the overlay, keeps it hidden until it has, and places it again while it is
+open when its size changes (new text), when the window resizes or rotates, and when the element
+moves.
+
+The template is given where it settled, for its CSS: `side` and `align`; `arrow`, how far the
+element's centre is from the overlay's along the edge (0 when centred, and the shift when it was
+kept inside), so an arrow centred by flexbox and moved by `[style.left.px]="arrow"` (or `top` on a
+side placement) points at the element; and `availableWidth` and `availableHeight`, the room inside
+the window there, for a long list to cap itself with `[style.max-height.px]`. Centre the arrow with
+flexbox rather than `left: 50%`, which by default is a percentage of the overlay's content box, not
+its padding box (see `layoutConformance`).
+
+`placeFloating` is the placement on its own, for an overlay an app draws itself:
+
+```ts
+import { placeFloating } from '@ng-native/components';
+
+const { x, y, side, arrow } = placeFloating({
+  anchor: { x: 120, y: 80, width: 44, height: 44 },
+  floating: { width: 200, height: 40 },
+  boundary: { x: 0, y: 47, width: 393, height: 771 },
+  side: 'top',
+  sideOffset: 6,
+  collisionPadding: 8,
+});
+```
+
+| Option                      | Default                            | What it does                                                                                                                  |
+| --------------------------- | ---------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| `anchor`                    | required                           | The element's frame, in the same coordinates as `boundary`.                                                                   |
+| `floating`                  | required                           | The overlay's width and height.                                                                                               |
+| `boundary`                  | required                           | The frame to stay inside.                                                                                                     |
+| `side`                      | `'bottom'`                         | `top`, `right`, `bottom` or `left` of the anchor.                                                                             |
+| `align`                     | `'center'`                         | `start`, `center` or `end` along that side.                                                                                   |
+| `sideOffset`                | `0`                                | The gap to the anchor.                                                                                                        |
+| `alignOffset`               | `0`                                | A shift inward from a `start` or `end` alignment. Ignored when centred.                                                       |
+| `avoidCollisions`           | `true`                             | Flip and shift to stay inside `boundary`; `false` does neither.                                                               |
+| `fallbackPlacements`        | the opposite side (and alignments) | The placements tried in order when the asked one overflows, such as `['left', 'right-start']`.                                |
+| `fallbackAxisSideDirection` | `'none'`                           | After the default fallbacks, try the perpendicular sides, `start` (left or top) or `end` first.                               |
+| `fallbackStrategy`          | `'bestFit'`                        | When nothing fits: the placement that overflows least, preferring top and bottom, or `'initialPlacement'`, the asked one.     |
+| `flipAlignment`             | `true`                             | Whether the default fallbacks for `start` or `end` try the opposite alignment, on this side and then the opposite one.        |
+| `collisionPadding`          | `0`                                | Room kept free inside `boundary`, on every side or per side: `{ top: 8, bottom: 8 }`.                                         |
+| `arrowPadding`              | `0`                                | How close the arrow may come to the overlay's ends. An aligned overlay moves along when its arrow could not reach the anchor. |
+| `arrowSize`                 | `0`                                | The arrow's length along the edge, so `arrow` keeps it whole.                                                                 |
+
+It answers `{ x, y, side, align, arrow, availableWidth, availableHeight }`, with `x` and `y` the
+overlay's top-left corner in `boundary`'s coordinates.
+
+## Platform differences
+
+- A finger opens no tooltip. A mouse or trackpad does on macOS and Linux, and on an iPad or an
+  Android device with one connected once the app turns on pointer events (the `pointerEvents`
+  option of `@ng-native/expo`'s config plugin).
+- Keyboard focus opens a tooltip on macOS and Linux only: iOS and Android do not say which focus
+  came from a key. An app opens one from code with `show()` on the trigger,
+  `#tip="tooltipTrigger"`, and closes it with `hide()`.
+- Escape closes the last overlay opened, from a hardware keyboard on iOS and Android.
+- The screen reader moves into a popover and back on iOS and Android. On macOS and Linux it stays
+  where it was, and on every OS the keyboard moves only into a text field, not to another
+  focusable view.
+- A popover opens on a press on every OS.
+
+## In a test
+
+Both open in a Node test as they do in the app. A hover is `fireEvent(node, 'pointerEnter', {
+pointerType: 'mouse' })`, a press `fireEvent.press(node)`, and the outlet places the overlay from
+the frames the test gives its element, the outlet and the overlay's view in `fabric.frames`. The
+tooltip is hidden from screen readers, so a query finds its content with
+`{ includeHiddenElements: true }`.
+
+## Reference
+
+<!-- api: OverlayOutlet -->
+
+<!-- api: TooltipTrigger -->
+
+<!-- api: PopoverTrigger -->
