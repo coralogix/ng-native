@@ -181,6 +181,25 @@ describe('the main window', () => {
     assert.equal(windows.windows()[0]!.key, 'main');
   });
 
+  it("puts each window's root inside a safe-area provider of its own", async () => {
+    const registry = globalThis as {
+      __nativeComponentRegistry__hasComponent?: (name: string) => boolean;
+    };
+    const before = registry.__nativeComponentRegistry__hasComponent;
+    registry.__nativeComponentRegistry__hasComponent = (name) => name === 'RNCSafeAreaProvider';
+    try {
+      const host = fakeHost();
+      const { fabric } = start('MainWindowApp', host, [provideMainWindow({ title: 'Notes' })]);
+      await settle();
+      const [provider] = fabric.committedOn(11);
+      assert.equal(provider?.viewName, 'RNCSafeAreaProvider');
+      assert.equal(textContent(provider!).trim(), '0', 'the root component, inside it');
+    } finally {
+      if (before) registry.__nativeComponentRegistry__hasComponent = before;
+      else delete registry.__nativeComponentRegistry__hasComponent;
+    }
+  });
+
   it('asks for the window controls where trafficLightPosition puts them', async () => {
     const host = fakeHost();
     start('MainWindowApp', host, [

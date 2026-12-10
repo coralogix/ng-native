@@ -60,3 +60,19 @@ export class SafeAreaToggleHost {
   readonly first = signal(true);
   readonly second = signal(false);
 }
+
+/** An app with no provider of its own: the platform's, around the root, serves it. */
+@Component({
+  selector: 'x-safe-area-rooted',
+  imports: [SafeAreaView, Text, View],
+  template: `
+    <safe-area-view nativeID="all"><text>everything</text></safe-area-view>
+    <view nativeID="floating"></view>
+  `,
+  styles: `
+    #floating {
+      margin-bottom: var(--safe-area-inset-bottom, 0px);
+    }
+  `,
+})
+export class SafeAreaRootedHost {}

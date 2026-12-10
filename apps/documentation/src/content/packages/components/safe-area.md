@@ -9,30 +9,30 @@ art: safe-area
 
 The safe area is the part of the screen nothing else draws over: inside the status bar, the notch
 or Dynamic Island, the home indicator, and on Android the navigation bar. Two components keep
-content inside it: `<safe-area-provider>` measures it once at the root, and `<safe-area-view>`
-insets its content by it. The numbers themselves, for code that needs them, come from the
+content inside it: `<safe-area-provider>` measures it, and `<safe-area-view>` insets its content by
+it. The numbers themselves, for code that needs them, come from the
 [`SafeArea`](/packages/device/safe-area) service in `@ng-native/device`.
 
-`<safe-area-provider>` measures the safe area once, at the root of the app, and reports it; every
-`<safe-area-view>` in the tree depends on one being above it. This dependency is easy to miss
-because a missing provider does not fail loudly: a `<safe-area-view>` walks up looking for a
-provider exactly once, as it first enters the window and before it has been laid out, and falls
-back to reading its own insets if it does not find one - which reads as zero insets and looks
-indistinguishable from "it is working, there is just nothing to inset here" until the app is run
-on a device with a notch or a home indicator. On iOS it reads them again only when a later update
-reaches that view, such as an appearance change, so the content can jump into place well after
-launch.
+The platform puts a provider around each window's root, so an app does not write one there: it
+measures the window's safe area and reports it, and every `<safe-area-view>` in the window finds
+it above. It is there wherever `react-native-safe-area-context` is installed, which the template
+and Expo Go include, on iOS, Android, macOS and Linux. One an app writes at its root measures the
+same frame and reports nothing.
+
+A screen presented outside the window's view tree - a modal, or a sheet - needs a
+`<safe-area-provider>` of its own, because the root one is not above it. A `<safe-area-view>`
+looks for a provider once, as it first enters the window and before it has been laid out, and
+with none it reads its own insets, which are zero at that point, so content under the notch looks
+fine until a later update moves it. Give that provider `[reportInsets]="false"` so its own
+measurements do not overwrite the app-wide safe area while it is on screen.
 
 ```html
-<safe-area-provider>
-  <native-stack-outlet />
+<safe-area-provider [reportInsets]="false" class="flex-1">
+  <safe-area-view [edges]="['bottom']" class="flex-1">
+    <text>A sheet's content</text>
+  </safe-area-view>
 </safe-area-provider>
 ```
-
-A screen presented outside the normal navigation tree - a modal - needs its own
-`<safe-area-provider>`, because it sits outside the stack's own view hierarchy. Give it
-`[reportInsets]="false"` so its own measurements do not overwrite the app-wide safe area while it
-is on screen.
 
 `<safe-area-view>` applies the insets as padding (or, with `mode="margin"`, as margin) natively,
 in the same layout pass as everything else, so there is no frame where content sits under the
@@ -47,8 +47,8 @@ left unset. A per-edge object lets one edge take the larger of its own padding o
 </safe-area-view>
 ```
 
-Inside a tab, the provider's insets stop short of the tab bar: it measures the window from the
-root, above the bar, so a `<safe-area-view>` there clears the home indicator and nothing more.
+Inside a tab, the root provider's insets stop short of the tab bar: it measures the window from
+the root, above the bar, so a `<safe-area-view>` there clears the home indicator and nothing more.
 Content pinned to the bottom of a tab uses `<tab-safe-area-view>` from `@ng-native/router`, which
 asks the tab screen what the bar covers - see
 [Content above the tab bar](/packages/router/tabs#content-above-the-tab-bar). Under a clear
@@ -70,9 +70,9 @@ The same insets are also published as CSS custom properties - `--safe-area-inset
 `env(safe-area-inset-bottom)` and the other three sides compile to the same custom properties, so a
 stylesheet shared with the web can keep its `env()`.
 
-A `<safe-area-provider>` publishes them, the macOS and Linux title bar ones too, once it has been
-laid out. With none in the window they are never set, so each `var()` stays at its fallback, and
-in development the first one read warns once.
+The root provider publishes them, the macOS and Linux title bar ones too, once it has been laid
+out. Without `react-native-safe-area-context` there is none, so they are never set: each `var()`
+stays at its fallback, and in development the first one read warns once.
 
 On macOS, `--safe-area-inset-titlebar-leading` is how far the window's close, minimise and zoom
 buttons reach into the pane that last reported, from its leading edge, so a toolbar row can start

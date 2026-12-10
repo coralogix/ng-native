@@ -1,5 +1,5 @@
 import { Component, inject } from '@angular/core';
-import { MenuBar, MenuGroup, MenuItem, SafeAreaProvider } from '@ng-native/components';
+import { MenuBar, MenuGroup, MenuItem } from '@ng-native/components';
 import { nativePlatform } from '@ng-native/fabric';
 import { NativeNavigation, NativeStackOutlet } from '@ng-native/router';
 
@@ -10,16 +10,14 @@ import { NativeNavigation, NativeStackOutlet } from '@ng-native/router';
  */
 @Component({
   selector: 'app-root',
-  imports: [MenuBar, MenuGroup, MenuItem, NativeStackOutlet, SafeAreaProvider],
+  imports: [MenuBar, MenuGroup, MenuItem, NativeStackOutlet],
   template: `
     <menu-bar>
       <menu-group label="File" menuRole="file">
         <menu-item label="New Note" shortcut="mod+n" (select)="newNote()" />
       </menu-group>
     </menu-bar>
-    <safe-area-provider>
-      <native-stack-outlet />
-    </safe-area-provider>
+    <native-stack-outlet />
   `,
   // The class the Tailwind preset's ios: and android: variants match against.
   host: { '[class]': 'platformClass', '[style]': 'fill' },

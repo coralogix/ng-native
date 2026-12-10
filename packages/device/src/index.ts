@@ -57,7 +57,7 @@ export {
   type KeyboardSource,
 } from './keyboard.ts';
 export type { NativeKeyboardEvent } from './react-native.ts';
-export { SafeArea, type Frame, type Insets } from './safe-area.ts';
+export { SafeArea, type Frame, type Insets, type InsetsChange } from './safe-area.ts';
 export { COMPACT_WIDTH, Screen, type ScreenSource, type Size, type Sizes } from './screen.ts';
 export {
   StatusBar,

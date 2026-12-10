@@ -40,12 +40,8 @@ as on the web: leave it out and the outlets leave a page's inputs alone.
 ```ts
 @Component({
   selector: 'app-root',
-  imports: [NativeStackOutlet, SafeAreaProvider],
-  template: `
-    <safe-area-provider>
-      <native-stack-outlet />
-    </safe-area-provider>
-  `,
+  imports: [NativeStackOutlet],
+  template: ` <native-stack-outlet /> `,
   host: { '[style]': 'fill' },
 })
 export class App {

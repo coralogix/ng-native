@@ -23,7 +23,7 @@ import { servicesWith } from './injected.ts';
  * test itself hold the same instance and `report()` reaches the signal `Screen.window` reads.
  */
 function boot(window: { width: number; height: number }) {
-  const safeArea = new SafeArea();
+  const safeArea = servicesWith([], () => new SafeArea());
   const screen = servicesWith(
     [
       [

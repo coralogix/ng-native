@@ -408,14 +408,12 @@ empty. On Android it is a view filling the window; put it last in the root compo
 it draws on top.
 
 ```html
-<safe-area-provider>
-  <native-stack-outlet />
-  <full-window-overlay>
-    @if (toast(); as message) {
-    <view class="toast"><text>{{ message }}</text></view>
-    }
-  </full-window-overlay>
-</safe-area-provider>
+<native-stack-outlet />
+<full-window-overlay>
+  @if (toast(); as message) {
+  <view class="toast"><text>{{ message }}</text></view>
+  }
+</full-window-overlay>
 ```
 
 It fills the window and follows it through a rotation. `[modal]="true"` keeps VoiceOver inside

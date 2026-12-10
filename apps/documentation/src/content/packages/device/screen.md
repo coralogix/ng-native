@@ -27,9 +27,9 @@ export class Frame {
 because on Android 15 an app draws edge to edge - behind the status bar and the navigation bar - and
 `Dimensions` reports only the area between them. On a 1080x2400 phone it reports 838.5pt against a
 drawable height of 914.3pt, so anything sizing itself from `Dimensions` is short by the bars.
-`Dimensions` is only the fallback, for the one frame between the app mounting and
-`<safe-area-provider>` laying out and calling `SafeArea.report()`; an app with no provider never
-gets past that fallback, so it always gets what `Dimensions` reports. See the
+`Dimensions` is only the fallback, for the one frame between the app mounting and the root safe-area
+provider laying out and calling `SafeArea.report()`; an app without `react-native-safe-area-context`
+has no provider, so it always gets what `Dimensions` reports. See the
 [safe area](/packages/device/safe-area) page for `SafeArea` itself.
 
 `display` is the physical screen, which on Android is larger than `window` because the system bars

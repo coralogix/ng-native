@@ -29,8 +29,7 @@ Delete `styles` from `app.ts`, and put the same design on the elements as classe
 
 `pt-safe` applies the top safe-area inset, and `pt-4` on the title adds the 16 points the
 stylesheet's calculation did. `pt-safe-4` would do both on the screen in one class. Either reads
-the safe-area custom properties from the first lesson, so on a device they need a
-`<safe-area-provider>` too.
+the safe-area custom properties from the first lesson.
 
 ## Style the habit row with utilities
 

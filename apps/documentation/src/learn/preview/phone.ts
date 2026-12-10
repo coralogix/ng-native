@@ -12,7 +12,7 @@ import { ColorScheme } from '@ng-native/device';
 import { mount, type MountResult } from '@ng-native/web';
 import type { Platform, Scheme } from '../protocol.ts';
 
-/** Where the status bar and home indicator are, as `<safe-area-provider>` would report them. */
+/** Where the status bar and home indicator are, as the root safe-area provider would report them. */
 const INSETS: Record<Platform, { top: number; bottom: number }> = {
   ios: { top: 54, bottom: 34 },
   android: { top: 28, bottom: 16 },

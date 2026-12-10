@@ -41,8 +41,9 @@ npm install @angular/core @angular/common \
   @ng-native/components @ng-native/device @ng-native/metro
 ```
 
-`<safe-area-view>` and `<safe-area-provider>` use `react-native-safe-area-context` native views.
-Install it if you use them, as most apps do to clear the notch:
+`<safe-area-view>` and `<safe-area-provider>` use `react-native-safe-area-context` native views, and
+with it installed the platform puts a provider around the app's root, which `SafeArea` and the
+`--safe-area-inset-*` custom properties read. Install it, as most apps do to clear the notch:
 
 ```sh
 npx expo install react-native-safe-area-context

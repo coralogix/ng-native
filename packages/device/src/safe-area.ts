@@ -13,7 +13,8 @@
  * This is for the cases neither covers: a floating button that must clear the home indicator, a
  * scroll view whose content inset is computed, a sheet drawing its own chrome.
  */
-import { Service, computed, signal, type Signal } from '@angular/core';
+import { InjectionToken, Service, computed, inject, signal, type Signal } from '@angular/core';
+import { Engine } from '@ng-native/fabric';
 
 export interface Insets {
   readonly top: number;
@@ -29,10 +30,31 @@ export interface Frame {
   readonly height: number;
 }
 
+/** What a safe-area provider's `insetsChange` event carries. */
+export interface InsetsChange {
+  readonly insets: Insets;
+  readonly frame: Frame;
+  /** The desktop host's window controls' extent from each side of the pane. Absent elsewhere. */
+  readonly titlebarLeading?: number;
+  readonly titlebarTrailing?: number;
+}
+
 const NOTHING: Insets = { top: 0, right: 0, bottom: 0, left: 0 };
 
 @Service()
 export class SafeArea {
+  /**
+   * True where the platform has put a provider around the window's root, which measures and
+   * reports the window's safe area. A `<safe-area-provider>` the app also has there then reports
+   * nothing, so the window has one reporter.
+   */
+  static readonly ROOT_PROVIDER = new InjectionToken<boolean>('angular-native.safeAreaRoot', {
+    factory: () => false,
+  });
+
+  /** Where the insets are published as custom properties, for a stylesheet. */
+  private readonly engine = inject(Engine, { optional: true });
+
   /** Whether the service is here: on every OS, where it answers what the OS reports. */
   readonly available: Signal<boolean> = signal(true).asReadonly();
 
@@ -81,7 +103,7 @@ export class SafeArea {
   readonly known = computed(() => this.measured() !== null);
 
   /**
-   * Called by `<safe-area-provider>` when native reports. Not for apps: an inset written from
+   * Called by a safe-area provider when native reports. Not for apps: an inset written from
    * anywhere else is a number that stops matching the screen the moment the device rotates.
    */
   report(
@@ -96,13 +118,15 @@ export class SafeArea {
     this.controls.set(titlebarLeading);
     this.trailingControls.set(titlebarTrailing);
     this.reporter = from ?? null;
-    if (!from) return;
-    this.reports.delete(from);
-    this.reports.set(from, { insets, frame, titlebarLeading, titlebarTrailing });
+    if (from) {
+      this.reports.delete(from);
+      this.reports.set(from, { insets, frame, titlebarLeading, titlebarTrailing });
+    }
+    this.publish();
   }
 
   /**
-   * Called by `<safe-area-provider>` as it goes: forgets its report. When that report was the
+   * Called by a safe-area provider as it goes: forgets its report. When that report was the
    * latest, what a provider still up last reported takes its place, or nothing when none is.
    * True when the values changed.
    */
@@ -115,6 +139,26 @@ export class SafeArea {
     this.measured.set(previous?.[1].frame ?? null);
     this.controls.set(previous?.[1].titlebarLeading ?? 0);
     this.trailingControls.set(previous?.[1].titlebarTrailing ?? 0);
+    this.publish();
     return true;
+  }
+
+  /**
+   * The insets, in the form the cascade carries: one custom property per edge, in points, and the
+   * extent of a desktop window's title bar controls into the provider's pane from each side (zero
+   * in the content pane beside a sidebar, which they do not reach, and on every OS that has none).
+   * Where a padding that clears the home indicator belongs. `env()` on the web; a seeded custom
+   * property here.
+   */
+  private publish(): void {
+    const insets = this.current();
+    this.engine?.updateTokens({
+      '--safe-area-inset-titlebar-leading': { length: this.controls() },
+      '--safe-area-inset-titlebar-trailing': { length: this.trailingControls() },
+      '--safe-area-inset-top': { length: insets.top },
+      '--safe-area-inset-right': { length: insets.right },
+      '--safe-area-inset-bottom': { length: insets.bottom },
+      '--safe-area-inset-left': { length: insets.left },
+    });
   }
 }

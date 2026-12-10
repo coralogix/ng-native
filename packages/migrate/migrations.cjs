@@ -25,6 +25,7 @@ const { libraryTypecheckDeclarationMap } = require('./library-typecheck-declarat
 const { nativeTypecheckTarget } = require('./native-typecheck-target.cjs');
 const { osComparisonsOnLinux } = require('./os-comparisons-on-linux.cjs');
 const { osComparisonsOnMacos } = require('./os-comparisons-on-macos.cjs');
+const { rootSafeAreaProvider } = require('./root-safe-area-provider.cjs');
 const { splitStoreAndPlayer } = require('./split-store-and-player.cjs');
 const { stopWatchingConditions } = require('./stop-watching-conditions.cjs');
 const { syncAppVersions } = require('./sync-app-versions.cjs');
@@ -120,6 +121,13 @@ const migrations = [
     description:
       "Note each comparison with 'ios', 'macos' or !== 'android', which answers differently now that Linux is reported as 'linux'.",
     run: osComparisonsOnLinux,
+  },
+  {
+    name: 'root-safe-area-provider',
+    version: '0.33.1',
+    description:
+      "Remove the <safe-area-provider> around each app's root component, which the platform now puts in a provider of its own.",
+    run: rootSafeAreaProvider,
   },
 ];
 

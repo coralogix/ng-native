@@ -43,7 +43,7 @@ own defaults.
 
 Most services also expose a `SOURCE` injection token, which a test overrides to drive the service
 without a device underneath it (`SafeArea` is the exception - it has no native module behind it,
-only `report()`, which `<safe-area-provider>` calls):
+only `report()`, which a safe-area provider calls):
 
 ```ts
 import { ColorScheme } from '@ng-native/device';
@@ -113,8 +113,8 @@ providers: [
 
 - [Screen](/packages/device/screen) - the window, the physical display, orientation, and the
   `compact` breakpoint.
-- [Safe area](/packages/device/safe-area) - the insets `SafeArea` reports, fed by
-  `<safe-area-provider>`.
+- [Safe area](/packages/device/safe-area) - the insets `SafeArea` reports, fed by the
+  safe-area provider around the app's root.
 
 **Appearance**
 

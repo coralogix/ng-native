@@ -1794,3 +1794,182 @@ describe('os-comparisons-on-macos: inline templates, backticks and template OS_V
     assert.deepEqual(cli, nx);
   });
 });
+
+describe('root-safe-area-provider, through nx migrate, ng update and ng-native-migrate', () => {
+  const main = [
+    "import { AppRegistry } from 'react-native';",
+    "import { mount } from '@ng-native/platform';",
+    "import { getFabricUIManager } from '@ng-native/fabric';",
+    "import { App } from './app/app.ts';",
+    '',
+    "AppRegistry.registerRunnable('main', ({ rootTag }) => {",
+    '  mount(Number(rootTag), App, getFabricUIManager());',
+    '});',
+    '',
+  ].join('\n');
+  const sheet = [
+    "import { Component } from '@angular/core';",
+    "import { SafeAreaProvider, SafeAreaView } from '@ng-native/components';",
+    '',
+    '@Component({',
+    "  selector: 'app-sheet',",
+    '  imports: [SafeAreaProvider, SafeAreaView],',
+    '  template: `',
+    '    <safe-area-provider>',
+    '      <safe-area-view />',
+    '    </safe-area-provider>',
+    '  `,',
+    '})',
+    'export class Sheet {}',
+    '',
+  ].join('\n');
+
+  it("unwraps the mounted root component's template and drops the import it no longer needs", async () => {
+    const files = {
+      'src/main.ts': main,
+      'src/app/app.ts': [
+        "import { Component } from '@angular/core';",
+        "import { SafeAreaProvider, SafeAreaView, Text } from '@ng-native/components';",
+        '',
+        '@Component({',
+        "  selector: 'app-root',",
+        '  imports: [SafeAreaProvider, SafeAreaView, Text],',
+        '  template: `',
+        '    <safe-area-provider>',
+        '      <safe-area-view class="screen">',
+        '        <text>Hi</text>',
+        '      </safe-area-view>',
+        '    </safe-area-provider>',
+        '  `,',
+        '})',
+        'export class App {}',
+        '',
+      ].join('\n'),
+      'src/app/sheet.ts': sheet,
+    };
+    const { nx, angular, cli } = await acrossAdapters(files, 'root-safe-area-provider', '0.33.0');
+    assert.equal(
+      nx.files['src/app/app.ts'],
+      [
+        "import { Component } from '@angular/core';",
+        "import { SafeAreaView, Text } from '@ng-native/components';",
+        '',
+        '@Component({',
+        "  selector: 'app-root',",
+        '  imports: [SafeAreaView, Text],',
+        '  template: `',
+        '    <safe-area-view class="screen">',
+        '      <text>Hi</text>',
+        '    </safe-area-view>',
+        '  `,',
+        '})',
+        'export class App {}',
+        '',
+      ].join('\n'),
+    );
+    assert.equal(nx.files['src/app/sheet.ts'], sheet, "a modal's provider stays");
+    assert.deepEqual(nx.notes, []);
+    assert.deepEqual(angular, nx);
+    assert.deepEqual(cli, nx);
+  });
+
+  it('unwraps a provider beside other top-level elements, in each component main.ts mounts', async () => {
+    const files = {
+      'src/main.ts': [
+        "import { mount } from '@ng-native/platform';",
+        "import { Bench } from './bench.ts';",
+        "import { App } from './app/app.ts';",
+        '',
+        'if (bench) mount(1, Bench, fabric);',
+        'else mount(1, App, fabric);',
+        '',
+      ].join('\n'),
+      'src/bench.ts': "@Component({ selector: 'x-bench', template: '' })\nexport class Bench {}\n",
+      'src/app/app.ts': [
+        "import { SafeAreaProvider } from '@ng-native/components';",
+        '',
+        '@Component({',
+        '  imports: [SafeAreaProvider],',
+        '  template: `',
+        '    <menu-bar>',
+        '      <safe-area-provider>',
+        '        <view />',
+        '      </safe-area-provider>',
+        '    </menu-bar>',
+        '    <safe-area-provider>',
+        '      <native-stack-outlet />',
+        '    </safe-area-provider>',
+        '  `,',
+        '})',
+        'export class App {}',
+        '',
+      ].join('\n'),
+    };
+    const { nx, angular, cli } = await acrossAdapters(files, 'root-safe-area-provider', '0.33.0');
+    assert.equal(
+      nx.files['src/app/app.ts'],
+      [
+        "import { SafeAreaProvider } from '@ng-native/components';",
+        '',
+        '@Component({',
+        '  imports: [SafeAreaProvider],',
+        '  template: `',
+        '    <menu-bar>',
+        '      <safe-area-provider>',
+        '        <view />',
+        '      </safe-area-provider>',
+        '    </menu-bar>',
+        '    <native-stack-outlet />',
+        '  `,',
+        '})',
+        'export class App {}',
+        '',
+      ].join('\n'),
+      'the nested one stays, and so does the import it still needs',
+    );
+    assert.deepEqual(angular, nx);
+    assert.deepEqual(cli, nx);
+  });
+
+  it('unwraps a templateUrl, and notes a root provider with attributes rather than dropping them', async () => {
+    const files = {
+      'src/main.ts': main,
+      'src/app/app.ts': [
+        "import { Component } from '@angular/core';",
+        "import { SafeAreaProvider } from '@ng-native/components';",
+        '',
+        "@Component({ selector: 'app-root', imports: [SafeAreaProvider], templateUrl: './app.html' })",
+        'export class App {}',
+        '',
+      ].join('\n'),
+      'src/app/app.html': '<safe-area-provider>\n  <view></view>\n</safe-area-provider>\n',
+    };
+    const { nx, angular, cli } = await acrossAdapters(files, 'root-safe-area-provider', '0.33.0');
+    assert.equal(nx.files['src/app/app.html'], '<view></view>\n');
+    assert.equal(
+      nx.files['src/app/app.ts'],
+      [
+        "import { Component } from '@angular/core';",
+        '',
+        "@Component({ selector: 'app-root', imports: [], templateUrl: './app.html' })",
+        'export class App {}',
+        '',
+      ].join('\n'),
+    );
+
+    const attributed = {
+      ...files,
+      'src/app/app.html':
+        '<safe-area-provider class="screen">\n  <view></view>\n</safe-area-provider>\n',
+    };
+    const second = await acrossAdapters(attributed, 'root-safe-area-provider', '0.33.0');
+    assert.deepEqual(second.nx.files, attributed);
+    assert.equal(second.nx.notes.length, 1);
+    assert.match(
+      second.nx.notes[0]!,
+      /^src\/app\/app\.html:1: <safe-area-provider> wraps the root/,
+    );
+    assert.deepEqual(angular, nx);
+    assert.deepEqual(cli, nx);
+  });
+});

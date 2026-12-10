@@ -27,8 +27,8 @@ a layout that already had padding and only needs it to grow where the device nee
 <view class="min-pt-safe-4">...</view>
 ```
 
-On native the insets arrive at runtime from `<safe-area-provider>`; on the web they come from
-`env(safe-area-inset-*)`.
+On native the insets arrive at runtime from the safe-area provider around the app's root; on the web
+they come from `env(safe-area-inset-*)`.
 
 ## Hairline utilities
 

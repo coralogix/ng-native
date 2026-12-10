@@ -4,7 +4,6 @@ import {
   MenuGroup,
   MenuItem,
   NativeButton,
-  SafeAreaProvider,
   SafeAreaView,
   Sidebar,
   SidebarItem,
@@ -47,7 +46,6 @@ const PAGES: readonly Page[] = [
     MenuGroup,
     MenuItem,
     NativeButton,
-    SafeAreaProvider,
     SafeAreaView,
     Sidebar,
     SidebarItem,
@@ -68,31 +66,29 @@ const PAGES: readonly Page[] = [
       </menu-group>
     </menu-bar>
 
-    <safe-area-provider>
-      <split-view>
-        <sidebar minWidth="180" autosave="main">
-          <sidebar-section title="My App">
-            @for (page of pages; track page.id) {
-              <sidebar-item
-                [label]="page.label"
-                [sfSymbol]="page.sfSymbol"
-                [selected]="page.id === current().id"
-                (select)="show(page.id)"
-              />
-            }
-          </sidebar-section>
-        </sidebar>
-
-        <safe-area-view class="content">
-          <text class="title" accessibilityRole="header">{{ current().label }}</text>
-          <text class="hint">{{ current().hint }}</text>
-          <native-button (press)="copyTitle()">Copy Title</native-button>
-          @if (copied()) {
-            <text class="hint">Copied {{ copied() }}.</text>
+    <split-view>
+      <sidebar minWidth="180" autosave="main">
+        <sidebar-section title="My App">
+          @for (page of pages; track page.id) {
+            <sidebar-item
+              [label]="page.label"
+              [sfSymbol]="page.sfSymbol"
+              [selected]="page.id === current().id"
+              (select)="show(page.id)"
+            />
           }
-        </safe-area-view>
-      </split-view>
-    </safe-area-provider>
+        </sidebar-section>
+      </sidebar>
+
+      <safe-area-view class="content">
+        <text class="title" accessibilityRole="header">{{ current().label }}</text>
+        <text class="hint">{{ current().hint }}</text>
+        <native-button (press)="copyTitle()">Copy Title</native-button>
+        @if (copied()) {
+          <text class="hint">Copied {{ copied() }}.</text>
+        }
+      </safe-area-view>
+    </split-view>
   `,
   styles: `
     :host {
