@@ -1,7 +1,9 @@
 #import "printing.h"
 
+#import <QuartzCore/QuartzCore.h>
 #import <WebKit/WebKit.h>
 
+#include <cmath>
 #include <filesystem>
 
 // Loads one HTML string into a WKWebView in a window never shown, then prints it with the print
@@ -104,6 +106,56 @@
     self->_keep = nil;
   });
 }
+@end
+
+// A layer's shadow drawn as the layer's own picture, for a drawing of the layers: Core Animation's
+// software renderer, which cacheDisplayInRect draws layers with, leaves shadows out. It covers the
+// shadow's reach in the coordinates of the layer that casts it, whose mask clips it as it does the
+// shadow (a box shadow's mask cuts the box out).
+@interface NGNShadowPicture : CALayer
+- (instancetype)initWithCaster:(CALayer *)caster scale:(CGFloat)scale;
+// The caster's shadow opacity, given back once the drawing is done.
+@property (nonatomic, readonly) float casterOpacity;
+@end
+
+@implementation NGNShadowPicture {
+  CGPathRef _path;
+  CGColorRef _color;
+  CGFloat _blur;
+}
+
+- (instancetype)initWithCaster:(CALayer *)caster scale:(CGFloat)scale {
+  if ((self = [super init])) {
+    _path = CGPathRetain(caster.shadowPath);
+    _color = CGColorCreateCopyWithAlpha(caster.shadowColor, CGColorGetAlpha(caster.shadowColor) * caster.shadowOpacity);
+    // CGContextSetShadowWithColor's blur is twice Core Animation's shadowRadius, as CSS's blur
+    // radius is twice the shadowRadius a box shadow is given; the blur reaches that far.
+    _blur = caster.shadowRadius * 2;
+    _casterOpacity = caster.shadowOpacity;
+    CGFloat reach = std::ceil(_blur) + 1;
+    self.frame = CGRectInset(CGPathGetBoundingBox(_path), -reach, -reach);
+    self.contentsScale = scale;
+  }
+  return self;
+}
+
+- (void)dealloc {
+  CGPathRelease(_path);
+  CGColorRelease(_color);
+}
+
+// The path drawn far to the left with its shadow thrown back into place, so only the shadow shows.
+// A layer's context has its scale in its base transform, so the shadow is in points too.
+- (void)drawInContext:(CGContextRef)context {
+  CGFloat away = CGRectGetWidth(self.bounds) + _blur * 4;
+  CGContextTranslateCTM(context, -self.frame.origin.x - away, -self.frame.origin.y);
+  CGContextSetShadowWithColor(context, CGSizeMake(away, 0), _blur, _color);
+  CGContextAddPath(context, _path);
+  // Opaque, since the shadow takes the fill's alpha as well as its own.
+  CGContextSetGrayFillColor(context, 0, 1);
+  CGContextFillPath(context);
+}
+
 @end
 
 namespace ngn::appkit {
@@ -309,6 +361,29 @@ PDFDocument *pageOf(NSBitmapImageRep *drawn, NSSize size) {
   return pdf;
 }
 
+// A picture of the shadow of `layer` and of each layer under it that casts one from a path with no
+// offset, the way a box shadow is cast, added to the caster, whose own shadow is off until the
+// picture goes.
+void addShadowPictures(CALayer *layer, CGFloat scale, NSMutableArray<CALayer *> *casters, NSMutableArray<NGNShadowPicture *> *pictures) {
+  NSArray<CALayer *> *sublayers = [layer.sublayers copy];
+  // ponytail: a box shadow's offset is in its path, so a shadow with an offset of its own is left
+  // out, as before; draw it moved by the offset when a layer casts one.
+  if (layer.shadowPath != nil && layer.shadowColor != nil && layer.shadowOpacity > 0 &&
+      CGSizeEqualToSize(layer.shadowOffset, CGSizeZero)) {
+    NGNShadowPicture *picture = [[NGNShadowPicture alloc] initWithCaster:layer scale:scale];
+    [picture setNeedsDisplay];
+    [picture displayIfNeeded];
+    // Under anything the layer holds, as its shadow is.
+    [layer insertSublayer:picture atIndex:0];
+    layer.shadowOpacity = 0;
+    [casters addObject:layer];
+    [pictures addObject:picture];
+  }
+  for (CALayer *sublayer in sublayers) {
+    addShadowPictures(sublayer, scale, casters, pictures);
+  }
+}
+
 // The content drawn as the screen draws it, layers and all, at the window's scale, with each web
 // view's snapshot shown in its place for the drawing: an image view just above the web view, so
 // the views that cover the web view cover its snapshot too, and everything is drawn in one layout.
@@ -331,7 +406,20 @@ NSBitmapImageRep *drawnRep(NSView *content, NSRect bounds, NSArray<WKWebView *> 
   }
   NSBitmapImageRep *drawn = [content bitmapImageRepForCachingDisplayInRect:bounds];
   if (drawn != nil) {
+    // Each layer's shadow as a picture in its place, at the drawing's scale, with the shadow
+    // itself off meanwhile, so the screen shows it once should the change reach it. Nothing
+    // animates either way.
+    [CATransaction begin];
+    [CATransaction setDisableActions:YES];
+    NSMutableArray<CALayer *> *casters = [NSMutableArray array];
+    NSMutableArray<NGNShadowPicture *> *pictures = [NSMutableArray array];
+    addShadowPictures(content.layer, drawn.pixelsWide / NSWidth(bounds), casters, pictures);
     [content cacheDisplayInRect:bounds toBitmapImageRep:drawn];
+    for (NSUInteger i = 0; i < casters.count; i++) {
+      casters[i].shadowOpacity = pictures[i].casterOpacity;
+      [pictures[i] removeFromSuperlayer];
+    }
+    [CATransaction commit];
   }
   for (NSView *image in stand) {
     [image removeFromSuperview];
