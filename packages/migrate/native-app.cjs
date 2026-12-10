@@ -35,7 +35,7 @@ const dependencies = {
   'expo-status-bar': '~58.0.3',
   'expo-system-ui': '~58.0.6',
   react: '19.3.0',
-  'react-native': '0.88.1',
+  'react-native': '0.88.2',
   'react-native-safe-area-context': '~5.11.1',
 };
 

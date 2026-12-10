@@ -60,7 +60,7 @@ export const FLAVOURS = /** @type {const} */ (['debug', 'release']);
  * full set of host builds per release. The release workflow's host jobs build one per version, and
  * `native/scripts/fetch.sh` pins each one's sources.
  */
-export const HOST_REACT_NATIVE = ['0.88.1'];
+export const HOST_REACT_NATIVE = ['0.88.2'];
 
 /**
  * A prebuilt host a release publishes: its React Native version, flavour and platform.
