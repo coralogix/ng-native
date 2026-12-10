@@ -3,6 +3,7 @@
 
 #include "ngn/desktop-modal.h"
 
+#include <react/renderer/components/view/BackgroundImagePropsConversions.h>
 #include <react/renderer/components/view/conversions.h>
 #include <react/renderer/core/propsConversions.h>
 
@@ -60,6 +61,11 @@ DesktopProps parseDesktopProps(const PropsParserContext &context, const DesktopP
           convertRawProp(context, rawProps, "accessibilityDescribedBy", source.accessibilityDescribedBy, {}),
       .aria = parseAriaFields(context, source.aria, rawProps),
       .fontSmoothing = convertRawProp(context, rawProps, "fontSmoothing", source.fontSmoothing, FontSmoothing::Auto),
+      .clipPath = convertRawProp(context, rawProps, "experimental_clipPath", source.clipPath, folly::dynamic(nullptr)),
+      .maskImage = convertRawProp(context, rawProps, "experimental_maskImage", source.maskImage, {}),
+      .maskSize = convertRawProp(context, rawProps, "experimental_maskSize", source.maskSize, {}),
+      .maskPosition = convertRawProp(context, rawProps, "experimental_maskPosition", source.maskPosition, {}),
+      .maskRepeat = convertRawProp(context, rawProps, "experimental_maskRepeat", source.maskRepeat, {}),
   };
 }
 

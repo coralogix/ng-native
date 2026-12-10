@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdlib>
 #include <numbers>
 
 using namespace facebook::react;
@@ -669,23 +670,60 @@ std::vector<SvgRect> backgroundTiles(
 
 namespace {
 
-// background-origin: padding-box; background-clip: border-box. The first image is on top, so it
-// comes last.
+// background-origin: padding-box; background-clip: border-box.
 std::vector<BackgroundLayer> backgroundLayers(const ViewProps &props, const SvgRect &bounds, const EdgeWidths &widths) {
+  return imageLayers(
+      props.backgroundImage, props.backgroundSize, props.backgroundPosition, props.backgroundRepeat, inset(bounds, widths), bounds);
+}
+
+// One length of a clip path: points, a percentage of `reference`, or `[percent, points]`.
+double clipLength(const folly::dynamic &value, double reference) {
+  if (value.isNumber()) {
+    return value.asDouble();
+  }
+  if (value.isString()) {
+    return std::strtod(value.getString().c_str(), nullptr) / 100 * reference;
+  }
+  if (value.isArray() && value.size() == 2 && value[0].isNumber() && value[1].isNumber()) {
+    return value[0].asDouble() / 100 * reference + value[1].asDouble();
+  }
+  return 0;
+}
+
+// A shape's radius along one axis from its centre `at` in a box `size` long: `closest-side`,
+// `farthest-side` or a length of `reference`.
+double shapeRadius(const folly::dynamic &value, double at, double size, double reference) {
+  if (value.isString() && value.getString() == "closest-side") {
+    return std::min(std::abs(at), std::abs(size - at));
+  }
+  if (value.isString() && value.getString() == "farthest-side") {
+    return std::max(std::abs(at), std::abs(size - at));
+  }
+  return std::max(0.0, clipLength(value, reference));
+}
+
+} // namespace
+
+std::vector<BackgroundLayer> imageLayers(
+    const std::vector<BackgroundImage> &images,
+    const std::vector<BackgroundSize> &sizes,
+    const std::vector<BackgroundPosition> &positions,
+    const std::vector<BackgroundRepeat> &repeats,
+    const SvgRect &area,
+    const SvgRect &bounds) {
   std::vector<BackgroundLayer> layers;
-  auto area = inset(bounds, widths);
-  for (size_t i = props.backgroundImage.size(); i-- > 0;) {
+  for (size_t i = images.size(); i-- > 0;) {
     auto pick = [i](const auto &list, auto fallback) { return list.empty() ? fallback : list[i % list.size()]; };
     auto tiles = backgroundTiles(
         area,
         bounds,
-        pick(props.backgroundSize, BackgroundSize{BackgroundSizeLengthPercentage{}}),
-        pick(props.backgroundPosition, BackgroundPosition{}),
-        pick(props.backgroundRepeat, BackgroundRepeat{}));
+        pick(sizes, BackgroundSize{BackgroundSizeLengthPercentage{}}),
+        pick(positions, BackgroundPosition{}),
+        pick(repeats, BackgroundRepeat{}));
     if (tiles.empty()) {
       continue;
     }
-    const auto &image = props.backgroundImage[i];
+    const auto &image = images[i];
     double w = tiles[0].width, h = tiles[0].height;
     std::optional<SvgGradient> gradient = std::holds_alternative<LinearGradient>(image)
         ? std::optional{linearGradient(std::get<LinearGradient>(image), w, h)}
@@ -698,7 +736,106 @@ std::vector<BackgroundLayer> backgroundLayers(const ViewProps &props, const SvgR
   return layers;
 }
 
-} // namespace
+std::optional<ClipShape> clipShape(const folly::dynamic &shape, double width, double height) {
+  if (!shape.isObject()) {
+    return std::nullopt;
+  }
+  auto at = [&]() -> std::pair<double, double> {
+    const auto *centre = shape.get_ptr("at");
+    if (centre == nullptr || !centre->isArray() || centre->size() != 2) {
+      return {width / 2, height / 2};
+    }
+    return {clipLength((*centre)[0], width), clipLength((*centre)[1], height)};
+  };
+  auto ellipse = [](double cx, double cy, double rx, double ry) {
+    CornerRadii::Corner corner{rx, ry};
+    return ClipShape{.path = roundedRect({cx - rx, cy - ry, 2 * rx, 2 * ry}, {corner, corner, corner, corner})};
+  };
+  if (const auto *r = shape.get_ptr("circle")) {
+    auto [cx, cy] = at();
+    // A percentage is of the box's diagonal over the square root of 2; a side is the nearest or
+    // farthest of all four.
+    double reference = std::hypot(width, height) / std::numbers::sqrt2;
+    double radius = r->isString() && (r->getString() == "closest-side" || r->getString() == "farthest-side")
+        ? (r->getString() == "closest-side" ? std::min(shapeRadius(*r, cx, width, 0), shapeRadius(*r, cy, height, 0))
+                                            : std::max(shapeRadius(*r, cx, width, 0), shapeRadius(*r, cy, height, 0)))
+        : shapeRadius(*r, cx, width, reference);
+    return ellipse(cx, cy, radius, radius);
+  }
+  if (const auto *radii = shape.get_ptr("ellipse"); radii != nullptr && radii->isArray() && radii->size() == 2) {
+    auto [cx, cy] = at();
+    return ellipse(cx, cy, shapeRadius((*radii)[0], cx, width, width), shapeRadius((*radii)[1], cy, height, height));
+  }
+  if (const auto *edges = shape.get_ptr("inset"); edges != nullptr && edges->isArray() && edges->size() == 4) {
+    double top = clipLength((*edges)[0], height), right = clipLength((*edges)[1], width);
+    double bottom = clipLength((*edges)[2], height), left = clipLength((*edges)[3], width);
+    SvgRect rect{left, top, std::max(0.0, width - left - right), std::max(0.0, height - top - bottom)};
+    CornerRadii radii;
+    if (const auto *round = shape.get_ptr("round"); round != nullptr && round->isArray() && round->size() == 4) {
+      CornerRadii::Corner *corners[4] = {&radii.topLeft, &radii.topRight, &radii.bottomRight, &radii.bottomLeft};
+      for (size_t i = 0; i < 4; ++i) {
+        const auto &corner = (*round)[i];
+        if (corner.isArray() && corner.size() == 2) {
+          *corners[i] = {std::max(0.0, clipLength(corner[0], width)), std::max(0.0, clipLength(corner[1], height))};
+        }
+      }
+    }
+    return ClipShape{.path = roundedRect(rect, radii)};
+  }
+  if (const auto *points = shape.get_ptr("polygon"); points != nullptr && points->isArray()) {
+    ClipShape out;
+    for (const auto &point : *points) {
+      if (!point.isArray() || point.size() != 2) {
+        continue;
+      }
+      double x = clipLength(point[0], width), y = clipLength(point[1], height);
+      if (out.path.segments.empty()) {
+        out.path.moveTo(x, y);
+      } else {
+        out.path.lineTo(x, y);
+      }
+    }
+    if (!out.path.segments.empty()) {
+      out.path.close();
+    }
+    const auto *evenOdd = shape.get_ptr("evenOdd");
+    out.evenOdd = evenOdd != nullptr && evenOdd->isBool() && evenOdd->getBool();
+    return out;
+  }
+  return std::nullopt;
+}
+
+void drawClipMask(
+    const std::optional<SvgPath> &clip,
+    const std::optional<ClipShape> &shape,
+    const std::vector<BackgroundLayer> &maskLayers,
+    SvgCanvas &canvas) {
+  canvas.save();
+  if (clip) {
+    canvas.clip(*clip, false);
+  }
+  if (maskLayers.empty()) {
+    // A shape alone: all of it shows. With neither, nothing calls this.
+    if (shape) {
+      canvas.fill(shape->path, shape->evenOdd, SvgPaint{});
+    }
+    canvas.restore();
+    return;
+  }
+  if (shape) {
+    canvas.clip(shape->path, shape->evenOdd);
+  }
+  // `mask-composite: add`: each layer drawn over those under it, so their alpha adds up.
+  for (const auto &layer : maskLayers) {
+    for (const auto &tile : layer.tiles) {
+      SvgPaint paint;
+      paint.gradient = layer.gradient;
+      paint.gradient->transform = SvgMatrix::translate(tile.x, tile.y) * layer.gradient.transform;
+      canvas.fill(rectPath(tile), false, paint);
+    }
+  }
+  canvas.restore();
+}
 
 BoxDescription describeBox(const ViewProps &props, const LayoutMetrics &layout) {
   auto metrics = props.resolveBorderMetrics(layout);

@@ -94,6 +94,37 @@ struct BackgroundLayer {
   bool operator==(const BackgroundLayer &) const = default;
 };
 
+// Image layers whose tiles are placed in `area` and painted over `bounds`, bottom first (the first
+// listed is on top): a view's background images in its padding box, and its mask's in its border
+// box. A layer with nothing to draw is left out.
+std::vector<BackgroundLayer> imageLayers(
+    const std::vector<facebook::react::BackgroundImage> &images,
+    const std::vector<facebook::react::BackgroundSize> &sizes,
+    const std::vector<facebook::react::BackgroundPosition> &positions,
+    const std::vector<facebook::react::BackgroundRepeat> &repeats,
+    const SvgRect &area,
+    const SvgRect &bounds);
+
+// A view's `clip-path`, as the engine commits it in `experimental_clipPath` (a circle, an ellipse,
+// an inset or a polygon, each length points, a percentage of the border box, or both): a path in
+// the border box from (0, 0), its lengths settled as CSS settles them.
+struct ClipShape {
+  SvgPath path;
+  bool evenOdd{false};
+  bool operator==(const ClipShape &) const = default;
+};
+// nullopt for no clip: null, or a value that is no shape.
+std::optional<ClipShape> clipShape(const folly::dynamic &shape, double width, double height);
+
+// Draws what a view's clip and mask let show, opaque where it shows: within `clip`, and within
+// `shape` where there is one, either filled or, where the mask has layers, the layers' alpha added
+// up. For a layer mask's contents.
+void drawClipMask(
+    const std::optional<SvgPath> &clip,
+    const std::optional<ClipShape> &shape,
+    const std::vector<BackgroundLayer> &maskLayers,
+    SvgCanvas &canvas);
+
 struct BoxDescription {
   // The border box, from (0, 0).
   SvgRect bounds;

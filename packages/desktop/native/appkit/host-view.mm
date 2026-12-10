@@ -78,6 +78,37 @@ CAShapeLayer *shapeLayer(const ngn::SvgPath &path, BOOL evenOdd, NSRect bounds) 
   return mask;
 }
 
+// A mask layer over `bounds` showing what a view's clip, clip path and mask let show
+// (ngn::drawClipMask): a shape layer for one shape, otherwise the alpha drawn at `scale`.
+CALayer *clipMaskLayer(
+    const std::optional<ngn::SvgPath> &clip,
+    const std::optional<ngn::ClipShape> &shape,
+    const std::vector<ngn::BackgroundLayer> &maskLayers,
+    NSRect bounds,
+    CGFloat scale) {
+  if (!clip && maskLayers.empty() && shape) {
+    return shapeLayer(shape->path, shape->evenOdd, bounds);
+  }
+  CALayer *mask = [CALayer layer];
+  mask.frame = bounds;
+  size_t width = (size_t)std::ceil(bounds.size.width * scale), height = (size_t)std::ceil(bounds.size.height * scale);
+  if (width == 0 || height == 0) {
+    return mask;
+  }
+  CGColorSpaceRef space = CGColorSpaceCreateWithName(kCGColorSpaceSRGB);
+  CGContextRef context = CGBitmapContextCreate(nullptr, width, height, 8, 0, space, kCGImageAlphaPremultipliedLast);
+  CGColorSpaceRelease(space);
+  // Top left, y down, in points, as the canvas draws a view.
+  CGContextTranslateCTM(context, 0, height);
+  CGContextScaleCTM(context, scale, -scale);
+  auto canvas = NGNMakeCGCanvas(context, bounds.size, scale, nil);
+  ngn::drawClipMask(clip, shape, maskLayers, *canvas);
+  CGImageRef image = CGBitmapContextCreateImage(context);
+  CGContextRelease(context);
+  mask.contents = (__bridge_transfer id)image;
+  return mask;
+}
+
 NSString *nsString(const std::string &s) {
   NSString *result = [NSString stringWithUTF8String:s.c_str()];
   return result != nil ? result : @"";
@@ -266,6 +297,10 @@ static ngn::InputDispatcher *gViewInput;
   [super viewDidChangeBackingProperties];
   if (self.window) {
     self.layer.contentsScale = self.window.backingScaleFactor;
+  }
+  // A mask drawn as an image (clipMaskLayer) is drawn again at the new scale.
+  if (self.layer.mask != nil && ![self.layer.mask isKindOfClass:CAShapeLayer.class]) {
+    [self applyVisuals];
   }
 }
 
@@ -783,9 +818,15 @@ static BOOL focusFromKeyboard() {
 
 - (void)updateDesktopProps:(const ngn::DesktopProps &)props {
   // Kept for the Tab-order walk; focusable already decides acceptsFirstResponder.
+  BOOL masks = !(_desktop.clipPath == props.clipPath) || _desktop.maskImage != props.maskImage ||
+      _desktop.maskSize != props.maskSize || _desktop.maskPosition != props.maskPosition ||
+      _desktop.maskRepeat != props.maskRepeat;
   _desktop = props;
   // AppKit shows it itself once the pointer has rested on the view.
   self.toolTip = props.tooltip.empty() ? nil : [NSString stringWithUTF8String:props.tooltip.c_str()];
+  if (masks) {
+    [self applyVisuals];
+  }
 }
 
 - (void)handleCommand:(const std::string &)name args:(const folly::dynamic &)args {
@@ -805,7 +846,17 @@ static BOOL focusFromKeyboard() {
   layer.borderWidth = box.borderWidth;
   layer.borderColor = box.borderColor ? cgColor(*box.borderColor) : nil;
   layer.masksToBounds = viewProps->yogaStyle.overflow() != facebook::yoga::Overflow::Visible;
-  layer.mask = box.clip ? shapeLayer(*box.clip, NO, self.bounds) : nil;
+  // CSS's clip-path and mask cut the view, its border and its children, with its overflow clip.
+  auto shape = ngn::clipShape(_desktop.clipPath, self.bounds.size.width, self.bounds.size.height);
+  NSRect bounds = self.bounds;
+  ngn::SvgRect area{0, 0, bounds.size.width, bounds.size.height};
+  auto maskLayers = ngn::imageLayers(_desktop.maskImage, _desktop.maskSize, _desktop.maskPosition, _desktop.maskRepeat, area, area);
+  if (shape || !_desktop.maskImage.empty()) {
+    CGFloat scale = self.window ? self.window.backingScaleFactor : NSScreen.mainScreen.backingScaleFactor;
+    layer.mask = clipMaskLayer(box.clip, shape, maskLayers, bounds, scale);
+  } else {
+    layer.mask = box.clip ? shapeLayer(*box.clip, NO, bounds) : nil;
+  }
   [self applyShadows:box.shadows];
   [self applyEffects:*viewProps];
   // Its transform, about its centre on a layer anchored at its corner (view-transform.h).
