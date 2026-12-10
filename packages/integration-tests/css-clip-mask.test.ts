@@ -111,6 +111,12 @@ describe('clip-path, on the macOS desktop host', () => {
     }
   });
 
+  it('names a shape it cannot draw, and not a token there is none of', () => {
+    const { warnings } = compiled('.a { clip-path: path("M0 0 L10 10") }');
+    assert.equal(warnings.length, 1);
+    assert.match(warnings[0]!, /'clip-path: path' is not a value native can take/);
+  });
+
   it('refuses a token, which nothing reads on device', () => {
     const { sheet, warnings } = compiled('.a { clip-path: circle(var(--r)) }');
     assert.equal(sheet.rules.length, 0);
@@ -164,6 +170,67 @@ describe('mask, on the macOS desktop host', () => {
       experimental_maskPosition: background.experimental_backgroundPosition,
       experimental_maskRepeat: background.experimental_backgroundRepeat,
     });
+  });
+
+  it('keeps calc() of a share and points in a position or a size as the two', () => {
+    const { declarations, warnings } = compiled(
+      '.a { mask-position: calc(100% - 10px) calc(50% + 2px), right calc(10% + 1px) top 0; mask-size: calc(100% - 24px) 100% }',
+    );
+    assert.deepEqual(warnings, []);
+    assert.deepEqual(declarations.experimental_maskPosition, [
+      { left: [100, -10], top: [50, 2] },
+      { right: [10, 1], top: 0 },
+    ]);
+    assert.deepEqual(declarations.experimental_maskSize, [{ x: [100, -24], y: '100%' }]);
+  });
+
+  it("keeps calc() in the shorthand's position and size: a tab's concave feet", () => {
+    const feet = 'radial-gradient(circle 12px at 0 0, transparent 98%, #000)';
+    const { declarations, warnings } = compiled(
+      `.a { mask: linear-gradient(#000, #000) 12px 0 / calc(100% - 24px) 100% no-repeat, ${feet} 0 100% / 12px 12px no-repeat }`,
+    );
+    assert.deepEqual(warnings, []);
+    assert.equal(declarations.experimental_maskImage.length, 2);
+    assert.deepEqual(declarations.experimental_maskSize, [
+      { x: [100, -24], y: '100%' },
+      { x: 12, y: 12 },
+    ]);
+    assert.deepEqual(declarations.experimental_maskPosition, [
+      { left: 12, top: 0 },
+      { left: 0, top: '100%' },
+    ]);
+  });
+
+  it("settles a gradient's centre of calc() from the end it is near: an icon's cut-out", () => {
+    const at = (centre: string) =>
+      compiled(
+        `.a { mask-image: radial-gradient(circle 13px at ${centre}, transparent 98%, #000) }`,
+      ).declarations?.experimental_maskImage?.[0]?.position;
+    assert.deepEqual(at('calc(100% - 12px) calc(100% - 12px)'), { right: 12, bottom: 12 });
+    assert.deepEqual(at('calc(0% + 4px) calc(100% + 2px)'), { left: 4, bottom: -2 });
+    // The same in a background, which draws the same gradient.
+    const background = compiled(
+      '.a { background-image: radial-gradient(circle 13px at calc(100% - 12px) 50%, transparent 98%, #000) }',
+    ).declarations;
+    assert.deepEqual(background.experimental_backgroundImage[0].position, {
+      right: 12,
+      top: '50%',
+    });
+  });
+
+  it('refuses calc() where native has no form for it, saying so', () => {
+    for (const css of [
+      // A centre between the ends, which native places from a side by one length.
+      'mask-image: radial-gradient(circle 4px at calc(50% + 2px) 0, #000, transparent)',
+      // A stop, which native keeps as one length.
+      'mask-image: linear-gradient(#000 calc(100% - 4px), transparent)',
+      // A background, which native places by one length.
+      'background-position: calc(100% - 10px) 0',
+    ]) {
+      const { warnings } = compiled(`.a { ${css} }`);
+      assert.equal(warnings.length, 1, css);
+      assert.match(warnings[0]!, /calc\(\)/, css);
+    }
   });
 
   it('accepts the initial composite, mode, origin and clip, which change nothing', () => {

@@ -850,7 +850,7 @@ static BOOL focusFromKeyboard() {
   auto shape = ngn::clipShape(_desktop.clipPath, self.bounds.size.width, self.bounds.size.height);
   NSRect bounds = self.bounds;
   ngn::SvgRect area{0, 0, bounds.size.width, bounds.size.height};
-  auto maskLayers = ngn::imageLayers(_desktop.maskImage, _desktop.maskSize, _desktop.maskPosition, _desktop.maskRepeat, area, area);
+  auto maskLayers = ngn::maskLayers(_desktop, area);
   if (shape || !_desktop.maskImage.empty()) {
     CGFloat scale = self.window ? self.window.backingScaleFactor : NSScreen.mainScreen.backingScaleFactor;
     layer.mask = clipMaskLayer(box.clip, shape, maskLayers, bounds, scale);

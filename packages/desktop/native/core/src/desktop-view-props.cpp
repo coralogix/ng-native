@@ -63,8 +63,8 @@ DesktopProps parseDesktopProps(const PropsParserContext &context, const DesktopP
       .fontSmoothing = convertRawProp(context, rawProps, "fontSmoothing", source.fontSmoothing, FontSmoothing::Auto),
       .clipPath = convertRawProp(context, rawProps, "experimental_clipPath", source.clipPath, folly::dynamic(nullptr)),
       .maskImage = convertRawProp(context, rawProps, "experimental_maskImage", source.maskImage, {}),
-      .maskSize = convertRawProp(context, rawProps, "experimental_maskSize", source.maskSize, {}),
-      .maskPosition = convertRawProp(context, rawProps, "experimental_maskPosition", source.maskPosition, {}),
+      .maskSize = convertRawProp(context, rawProps, "experimental_maskSize", source.maskSize, folly::dynamic(nullptr)),
+      .maskPosition = convertRawProp(context, rawProps, "experimental_maskPosition", source.maskPosition, folly::dynamic(nullptr)),
       .maskRepeat = convertRawProp(context, rawProps, "experimental_maskRepeat", source.maskRepeat, {}),
   };
 }

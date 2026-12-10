@@ -108,7 +108,7 @@ TEST_CASE("a mask draws its layers' alpha in the clip path, and a shape alone is
   auto props = parsed(dynamic::object("experimental_maskImage", kCutOut)(
       "experimental_maskRepeat", dynamic::array(dynamic::object("x", "no-repeat")("y", "no-repeat"))));
   ngn::SvgRect box{0, 0, 20, 10};
-  auto layers = ngn::imageLayers(props.maskImage, props.maskSize, props.maskPosition, props.maskRepeat, box, box);
+  auto layers = ngn::maskLayers(props, box);
   REQUIRE(layers.size() == 1);
   // One tile, the border box, placed in it from its top left.
   REQUIRE(layers[0].tiles.size() == 1);
@@ -130,4 +130,69 @@ TEST_CASE("a mask draws its layers' alpha in the clip path, and a shape alone is
   CHECK(shapeOnly.calls[1].rfind("clip ", 0) == 0);
   CHECK(shapeOnly.calls[2].rfind("fill M", 0) == 0);
   CHECK(shapeOnly.calls[2].find("#ff000000") != std::string::npos);
+}
+
+TEST_CASE("radii that overlap in an inset are all scaled down together, as CSS scales a border's") {
+  // `inset(0 round 100%)` in a 20 by 10 box: radii of 20 by 10, twice what each side has room
+  // for, so all are halved into an ellipse that fills the box. React Native's per-corner limit
+  // would leave no rounding at all.
+  auto all = dynamic::array(pair("100%", "100%"), pair("100%", "100%"), pair("100%", "100%"), pair("100%", "100%"));
+  auto ellipse = ngn::clipShape(dynamic::object("inset", dynamic::array(0, 0, 0, 0))("round", all), 20, 10);
+  REQUIRE(ellipse.has_value());
+  CHECK(Recorder::path(ellipse->path).find('L') == std::string::npos);
+  checkRect(ellipse->path.bounds().value(), 0, 0, 20, 10);
+  // `inset(13px round 50%)` in an 80 point square: radii of 40 on a 54 point square, a circle.
+  auto half = dynamic::array(pair("50%", "50%"), pair("50%", "50%"), pair("50%", "50%"), pair("50%", "50%"));
+  auto circle = ngn::clipShape(dynamic::object("inset", dynamic::array(13, 13, 13, 13))("round", half), 80, 80);
+  REQUIRE(circle.has_value());
+  CHECK(Recorder::path(circle->path).find('L') == std::string::npos);
+  // Radii of 4 by 8 in a 20 by 10 box overflow its height alone, so all are scaled by 10/16, to 2.5
+  // by 5: the sides are all curve, and the top and the bottom keep their lines.
+  auto tall = dynamic::array(pair(4, 8), pair(4, 8), pair(4, 8), pair(4, 8));
+  auto flat = ngn::clipShape(dynamic::object("inset", dynamic::array(0, 0, 0, 0))("round", tall), 20, 10);
+  REQUIRE(flat.has_value());
+  CHECK(Recorder::path(flat->path).rfind("M2.5,0L17.5,0C", 0) == 0);
+  auto path = Recorder::path(flat->path);
+  CHECK(std::count(path.begin(), path.end(), 'L') == 2);
+}
+
+TEST_CASE("a tile placed from the right or the bottom is placed there, past the top left React Native defaults to") {
+  // What React Native's parser makes of `{ right: 2, bottom: 1 }`: the two keys on top of its
+  // default `top: 0, left: 0`.
+  BackgroundPosition position;
+  position.right = ValueUnit(2, UnitType::Point);
+  position.bottom = ValueUnit(1, UnitType::Percent);
+  BackgroundSizeLengthPercentage size;
+  size.x = ValueUnit(4, UnitType::Point);
+  size.y = ValueUnit(4, UnitType::Point);
+  BackgroundRepeat once;
+  once.x = once.y = BackgroundRepeatStyle::NoRepeat;
+  ngn::SvgRect box{0, 0, 20, 10};
+  auto tiles = ngn::backgroundTiles(box, box, size, position, once);
+  REQUIRE(tiles.size() == 1);
+  checkRect(tiles[0], 14, 5.94, 4, 4);
+}
+
+TEST_CASE("a mask's size and position can be a share and points, as calc() writes them") {
+  auto repeat = dynamic::array(dynamic::object("x", "no-repeat")("y", "no-repeat"));
+  ngn::SvgRect box{0, 0, 20, 10};
+  auto layersOf = [&](dynamic size, dynamic position) {
+    auto props = parsed(dynamic::object("experimental_maskImage", kCutOut)("experimental_maskRepeat", repeat)(
+        "experimental_maskSize", dynamic::array(std::move(size)))("experimental_maskPosition", dynamic::array(std::move(position))));
+    return ngn::maskLayers(props, box);
+  };
+  // `12px 0 / calc(100% - 8px) 100%`: a tab's middle.
+  auto middle = layersOf(dynamic::object("x", pair(100, -8))("y", "100%"), dynamic::object("left", 4)("top", 0));
+  REQUIRE(middle.size() == 1);
+  REQUIRE(middle[0].tiles.size() == 1);
+  checkRect(middle[0].tiles[0], 4, 0, 12, 10);
+  // `calc(100% - 2px) calc(50% + 1px)` of a 4 point tile: 2 from the right, 1 below the middle.
+  auto corner = layersOf(dynamic::object("x", 4)("y", 4), dynamic::object("left", pair(100, -2))("top", pair(50, 1)));
+  REQUIRE(corner.size() == 1);
+  checkRect(corner[0].tiles[0], 14, 4, 4, 4);
+  // `right calc(10% + 1px)` from the right: 10% of the free 16 and 1 more.
+  auto right = layersOf(dynamic::object("x", 4)("y", 4), dynamic::object("right", pair(10, 1))("bottom", 0));
+  checkRect(right[0].tiles[0], 13.4, 6, 4, 4);
+  // A size calc() takes below nothing draws nothing.
+  CHECK(layersOf(dynamic::object("x", pair(0, -2))("y", 4), dynamic::object("left", 0)("top", 0)).empty());
 }

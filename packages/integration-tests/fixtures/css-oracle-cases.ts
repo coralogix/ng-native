@@ -1612,6 +1612,17 @@ const CLIP_MASK_CASES: OracleCase[] = [
   masked('mask-position: right 2px bottom 3px'),
   masked('mask-image: none'),
   masked('mask: none'),
+  // calc() of a share and points, in a position, a size and the shorthand: a tab's middle.
+  masked('mask-position: calc(100% - 10px) calc(50% + 2px)'),
+  masked('mask-size: calc(100% - 24px) 100%'),
+  masked(
+    'mask: linear-gradient(rgb(0, 0, 0), rgb(0, 0, 0)) 12px 0px / calc(100% - 24px) 100% no-repeat',
+  ),
+  // An icon's cut-out, centred by calc() from the bottom right.
+  masked(
+    'mask-image: radial-gradient(13px at calc(100% - 12px) calc(100% - 12px), rgba(0, 0, 0, 0) 98%, rgb(0, 0, 0))',
+  ),
+  clipped('inset(calc(10% + 5px) round 50%)'),
 ];
 
 export const CASES: OracleCase[] = [

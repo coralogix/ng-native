@@ -188,7 +188,10 @@ Linux drops both with a warning that says so, since no view there has a prop for
   `mask-size`, `mask-position` and `mask-repeat`, and the `mask` shorthand, which sets what it
   leaves out back to its initial value. The layers' alpha adds up and is placed in the border box:
   `mask-image: radial-gradient(circle 9px at 100% 100%, transparent 8px, black 8.5px)` cuts a round
-  notch out of a box's corner for a dot to sit in.
+  notch out of a box's corner for a dot to sit in. A size or a position can be `calc()` of a
+  length and a percentage, `mask-size: calc(100% - 24px) 100%`, and a gradient's centre can be
+  `calc()` from either end, `at calc(100% - 12px) calc(100% - 12px)`. A centre of `calc()` between
+  the ends, `calc(50% + 2px)`, and a `calc()` stop are dropped with a warning.
 
 A `url()` or a `path()`, `shape()`, `rect()` or `xywh()` shape, a box other than the border box,
 `mask-composite` other than `add`, a `luminance` mask, `mask-origin` or `mask-clip` other than

@@ -3174,6 +3174,8 @@ function addDeclaration(declaration, out, tokens, deferred, context) {
 function refuseClipToken(declaration, context) {
   const property = declaration.value?.propertyId?.property;
   if (property !== 'clip-path' && !/^mask(-|$)/.test(property ?? '')) return;
+  // A value lightningcss leaves unparsed with no token in it, `path()`, is named below as a value.
+  if (!declaration.value.value?.some((part) => variables(part).length)) return;
   throw new CssUnsupported(
     `${context}: '${property}' is read at build time, and a token in it is not: write it out.`,
   );

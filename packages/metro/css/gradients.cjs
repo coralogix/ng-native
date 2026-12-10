@@ -17,6 +17,7 @@ const {
   commaSeparated,
   length,
   meaningful,
+  percentAndPoints,
   round,
 } = require('./values.cjs');
 const { colourExpression } = require('./colour-expression.cjs');
@@ -416,8 +417,13 @@ function edge(value, start, end, context) {
   switch (value?.type) {
     case 'center':
       return { edge: start, offset: '50%' };
-    case 'length':
+    case 'length': {
+      // calc() from the far end, `calc(100% - 12px)`, is that far from it; native has no sum.
+      // lightningcss folds one from the near end, `calc(0% + 4px)`, to the length.
+      const [percent, points] = percentAndPoints(value.value, context) ?? [];
+      if (percent === 100) return { edge: end, offset: round(-points) };
       return { edge: start, offset: stop(value.value, context) };
+    }
     case 'side':
       return {
         edge: value.side === end ? end : start,

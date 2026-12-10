@@ -55,7 +55,8 @@ function clipMaskTranslators(translate) {
       (property, value, out, context) => {
         if (property === 'mask-position') value.forEach((one) => noThreeValues(one, context));
         if (property === 'mask-image') value.forEach((one) => noUrl(one, context));
-        asBackground(background, value, out, context);
+        // Read in the mask's own name, where a size and a position keep calc() (values.cjs).
+        asBackground(background, value, out, property);
       },
     ]),
     [
@@ -80,7 +81,7 @@ function clipMaskTranslators(translate) {
           out.experimental_maskImage = [];
           return;
         }
-        asBackground('background', withColour(painted), out, context);
+        asBackground('background', withColour(painted), out, property);
       },
     ],
     ...Object.keys(INITIAL).map((property) => [

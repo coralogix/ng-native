@@ -231,7 +231,15 @@ function assertGradients(style: Record<string, unknown>, browser: string): void 
 }
 
 /** A length or percentage of a background's placing, as the browser writes it. */
-const placed = (value: unknown): string => (typeof value === 'number' ? `${value}px` : `${value}`);
+const placed = (value: unknown): string => {
+  if (typeof value === 'number') return `${value}px`;
+  // A share and points, as a mask keeps calc(): Chrome writes the sum.
+  if (Array.isArray(value)) {
+    const [percent, points] = value as [number, number];
+    return `calc(${percent}% ${points < 0 ? '-' : '+'} ${Math.abs(points)}px)`;
+  }
+  return `${value}`;
+};
 
 /** Each layer of a background's size, position or repeat as the browser writes it, by property. */
 const PLACINGS: Readonly<Record<string, (layer: Record<string, unknown>) => string>> = {

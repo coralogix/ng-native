@@ -95,10 +95,12 @@ struct DesktopProps {
   // null for none.
   folly::dynamic clipPath{nullptr};
   // CSS's `mask-image`, `mask-size`, `mask-position` and `mask-repeat`: gradient layers placed in
-  // the border box, in the forms a background image takes. No layers is no mask.
+  // the border box, in the forms a background image takes. No layers is no mask. A size or a
+  // position can also be calc() of a share and points, as `[percent, points]`, which React
+  // Native's own forms have no room for, so they are kept as committed (view-box.h maskLayers).
   std::vector<facebook::react::BackgroundImage> maskImage;
-  std::vector<facebook::react::BackgroundSize> maskSize;
-  std::vector<facebook::react::BackgroundPosition> maskPosition;
+  folly::dynamic maskSize{nullptr};
+  folly::dynamic maskPosition{nullptr};
   std::vector<facebook::react::BackgroundRepeat> maskRepeat;
 
   bool operator==(const DesktopProps &other) const = default;

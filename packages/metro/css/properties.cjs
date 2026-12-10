@@ -1846,8 +1846,8 @@ const TRANSLATORS = new Map([
   ],
   [
     'background-size',
-    (property, value, out) => {
-      out.experimental_backgroundSize = backgroundSize(value, property);
+    (property, value, out, context = property) => {
+      out.experimental_backgroundSize = backgroundSize(value, context);
     },
   ],
   [
@@ -1858,8 +1858,8 @@ const TRANSLATORS = new Map([
   ],
   [
     'background-position',
-    (property, value, out) => {
-      out.experimental_backgroundPosition = backgroundPosition(value, property);
+    (property, value, out, context = property) => {
+      out.experimental_backgroundPosition = backgroundPosition(value, context);
     },
   ],
   [
@@ -1871,7 +1871,7 @@ const TRANSLATORS = new Map([
   ],
   [
     'background',
-    (property, value, out) => {
+    (property, value, out, context = property) => {
       // A list of layers, each with an image, and a colour on the last of them. The shorthand
       // says all of a background at once, so what it leaves out is back at its initial value:
       // no colour is transparent, and no image takes away one a rule before it gave. Honouring
@@ -1890,13 +1890,14 @@ const TRANSLATORS = new Map([
         painted.map((layer) => layer.image),
         property,
       );
+      // In the context given, where a mask's keeps calc() (`mixed` in values.cjs).
       out.experimental_backgroundPosition = backgroundPosition(
         placed.map((layer) => layer.position),
-        property,
+        context,
       );
       out.experimental_backgroundSize = backgroundSize(
         placed.map((layer) => layer.size),
-        property,
+        context,
       );
       out.experimental_backgroundRepeat = backgroundRepeat(
         placed.map((layer) => layer.repeat),
