@@ -346,7 +346,8 @@ describe('linuxLauncher stop', () => {
         mkdirSync(path.join(dir, 'state'));
         const scenario = `
           const { linuxLauncher } = await import(${JSON.stringify(new URL('./linux-launcher.ts', import.meta.url).href)});
-          const launcher = linuxLauncher({ host: ${JSON.stringify(host)}, container: false, fakeSystemUi: false, display: 'inherit', stopGraceMs: 300 });
+          // A bundle of its own, so no Metro warm-up prints beside the result.
+          const launcher = linuxLauncher({ host: ${JSON.stringify(host)}, bundle: 'index.bundle', container: false, fakeSystemUi: false, display: 'inherit', stopGraceMs: 300 });
           const app = await launcher.start({ port: 1, metroPort: 1, projectRoot: ${JSON.stringify(dir)}, runId: 'reaper', stateDir: ${JSON.stringify(path.join(dir, 'state'))} });
           await new Promise((resolve) => setTimeout(resolve, 500));
           const stopped = app.stop().then(() => 'stopped');
