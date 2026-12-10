@@ -271,17 +271,17 @@ release finds those caches warm.
   "version": 1,
   "hosts": [
     {
-      "reactNative": "0.88.1",
+      "reactNative": "0.88.2",
       "flavour": "debug",
-      "url": "https://github.com/coralogix/ng-native/releases/download/v<release>/ng-native-desktop-host-<release>-rn-0.88.1-macos-universal-debug.tar.gz",
+      "url": "https://github.com/coralogix/ng-native/releases/download/v<release>/ng-native-desktop-host-<release>-rn-0.88.2-macos-universal-debug.tar.gz",
       "sha256": "<64 hex digits>",
       "libraries": { "react-native-screens": "<version>" },
       "inputs": "<64 hex digits>"
     },
     {
-      "reactNative": "0.88.1",
+      "reactNative": "0.88.2",
       "flavour": "release",
-      "url": "https://github.com/coralogix/ng-native/releases/download/v<release>/ng-native-desktop-host-<release>-rn-0.88.1-macos-universal.tar.gz",
+      "url": "https://github.com/coralogix/ng-native/releases/download/v<release>/ng-native-desktop-host-<release>-rn-0.88.2-macos-universal.tar.gz",
       "sha256": "<64 hex digits>",
       "libraries": { "react-native-screens": "<version>" }
     }

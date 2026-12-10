@@ -42,8 +42,13 @@ case "$RN_VERSION" in
     HERMES_TAG=hermes-v260318099.0.5
     HERMES_SHA=9a115f15785851f4ff2747ebb090ddd066fc8ad2
     ;;
+  0.88.2)
+    RN_SHA=6a619b0c87067440f6641c1a81b555b157263610
+    HERMES_TAG=hermes-v260318099.0.5
+    HERMES_SHA=9a115f15785851f4ff2747ebb090ddd066fc8ad2
+    ;;
   *)
-    echo "fetch.sh: react-native $RN_VERSION is not supported; this release builds against 0.88.0 and 0.88.1." >&2
+    echo "fetch.sh: react-native $RN_VERSION is not supported; this release builds against 0.88.0, 0.88.1 and 0.88.2." >&2
     exit 1
     ;;
 esac

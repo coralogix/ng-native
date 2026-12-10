@@ -159,7 +159,7 @@ package name, the slug, takes 64 characters at most.
 ## Prebuilt hosts
 
 An app with no native desktop code of its own compiles nothing when `prebuilt.json` has a host for
-its React Native version, which each release has for React Native 0.88.1. Each version has two,
+its React Native version, which each release has for React Native 0.88.2. Each version has two,
 both universal and packed with their `hermesc`, `hermesvm.framework` and Sparkle: `run` downloads
 the debug host, the dev build with React Native's
 debugger, and `package` the release host, the Release build without it. Each unpacks into the

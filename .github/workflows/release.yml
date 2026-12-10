@@ -96,7 +96,7 @@ jobs:
     runs-on: macos-latest
     strategy:
       matrix:
-        react-native: ['0.88.1']
+        react-native: ['0.88.2']
         flavour: [debug, release]
     # It builds fetched third-party sources, so it gets no write access, and its read-only token
     # goes only to the step that fetches main's host, before anything is built.
@@ -154,7 +154,7 @@ jobs:
     if: github.ref == 'refs/heads/main' || inputs.dry_run
     strategy:
       matrix:
-        react-native: ['0.88.1']
+        react-native: ['0.88.2']
         arch: [x64, arm64]
         flavour: [debug, release]
         include:

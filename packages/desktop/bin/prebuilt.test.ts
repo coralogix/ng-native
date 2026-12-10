@@ -164,23 +164,23 @@ describe('the prebuilt manifest', () => {
         `prebuilt-host-rn-${reactNative}-debug.json`,
       );
     }
-    const name = 'prebuilt-host-rn-0.88.1-linux-arm64-release.json';
+    const name = 'prebuilt-host-rn-0.88.2-linux-arm64-release.json';
     const entry = entries[name];
     delete entries[name];
     assert.throws(
       () => withReleaseHosts({ version: 1, hosts: [] }, read),
-      /ENOENT prebuilt-host-rn-0.88.1-linux-arm64-release/,
+      /ENOENT prebuilt-host-rn-0.88.2-linux-arm64-release/,
     );
     entries[name] = { ...entry, arch: 'x64' };
     assert.throws(
       () => withReleaseHosts({ version: 1, hosts: [] }, read),
-      /prebuilt-host-rn-0.88.1-linux-arm64-release.json is not the React Native 0.88.1 linux-arm64 release host/,
+      /prebuilt-host-rn-0.88.2-linux-arm64-release.json is not the React Native 0.88.2 linux-arm64 release host/,
     );
     // A host built against another React Native is not this slot's either.
     entries[name] = { ...entry, reactNative: '0.88.0' };
     assert.throws(
       () => withReleaseHosts({ version: 1, hosts: [] }, read),
-      /is not the React Native 0.88.1 linux-arm64 release host/,
+      /is not the React Native 0.88.2 linux-arm64 release host/,
     );
   });
 

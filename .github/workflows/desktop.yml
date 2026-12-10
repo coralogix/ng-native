@@ -543,7 +543,7 @@ jobs:
       fail-fast: false
       matrix:
         # The release's versions (HOST_REACT_NATIVE in packages/desktop/bin/prebuilt.mjs).
-        react-native: ['0.88.1']
+        react-native: ['0.88.2']
         arch: [x64, arm64]
         flavour: [debug, release]
         include:
@@ -587,7 +587,7 @@ jobs:
     strategy:
       matrix:
         # The release's versions (HOST_REACT_NATIVE in packages/desktop/bin/prebuilt.mjs).
-        react-native: ['0.88.1']
+        react-native: ['0.88.2']
         flavour: [debug, release]
     # As the release's desktop-host: room for a build from scratch.
     timeout-minutes: 75
