@@ -3127,6 +3127,7 @@ function addDeclaration(declaration, out, tokens, deferred, context) {
   }
 
   if (declaration.property === 'unparsed') {
+    refuseClipToken(declaration, context);
     addUnparsed(declaration, out, deferred, context);
     return;
   }
@@ -3164,6 +3165,20 @@ function addDeclaration(declaration, out, tokens, deferred, context) {
       delete out[key];
     }
   }
+}
+
+/**
+ * A clip or a mask with a token in it, which nothing reads on device: refused here, before the
+ * token is read as the background's or another property's it looks like.
+ */
+function refuseClipToken(declaration, context) {
+  const property = declaration.value?.propertyId?.property;
+  if (property !== 'clip-path' && !/^mask(-|$)/.test(property ?? '')) return;
+  // A value lightningcss leaves unparsed with no token in it, `path()`, is named below as a value.
+  if (!declaration.value.value?.some((part) => variables(part).length)) return;
+  throw new CssUnsupported(
+    `${context}: '${property}' is read at build time, and a token in it is not: write it out.`,
+  );
 }
 
 /**
@@ -3487,6 +3502,26 @@ function assertDrawnEverywhere(declaration, out, tokens, deferred, from, platfor
   assertDrawn(out, deferred, from, platforms, context);
   assertTokenDrawn(tokens, name, platforms, context);
   assertSkewDrawn(out, tokens, deferred, from, name, platforms, context);
+  assertClipDrawn(out, platforms, context);
+}
+
+/** The platforms that draw a clip path and a mask: the macOS desktop host's layer mask. */
+const CLIPS = ['macos'];
+const CLIP_PROPS = /^experimental_(clipPath|mask)/;
+
+/**
+ * Refuse a clip path or a mask in a rule built for a platform that does not draw them: React
+ * Native's views on iOS and Android have no prop for either, and nor does the GTK host yet.
+ */
+function assertClipDrawn(out, platforms, context) {
+  const props = Object.keys(out).filter((key) => CLIP_PROPS.test(key));
+  const undrawn = platforms.filter((platform) => !CLIPS.includes(platform));
+  if (!props.length || !undrawn.length) return;
+  for (const key of props) delete out[key];
+  throw new CssUnsupported(
+    `${context}: a clip path and a mask are drawn by the desktop host on macOS alone, and this ` +
+      `sheet is built for ${undrawn.join(' and ')}.`,
+  );
 }
 
 /**

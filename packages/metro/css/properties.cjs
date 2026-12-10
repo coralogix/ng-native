@@ -23,6 +23,7 @@ const { backgroundImage, placedBefore, tilePlacing } = require('./gradients.cjs'
 const { filter, backgroundSize, backgroundRepeat, backgroundPosition } = require('./filters.cjs');
 const { LOGICAL } = require('./shorthands.cjs');
 const grid = require('./grid.cjs');
+const { clipMaskTranslators } = require('./clip-mask.cjs');
 
 const LENGTH = new Set([
   'width',
@@ -460,7 +461,6 @@ const NO_NATIVE_EQUIVALENT = new Set([
   'visibility',
   'box-decoration-break',
   'clip',
-  'clip-path',
   'list-style',
   'list-style-type',
   'list-style-position',
@@ -1553,6 +1553,7 @@ const GRID = [
 
 const TRANSLATORS = new Map([
   ...GRID,
+  ...clipMaskTranslators((...args) => translate(...args)),
   ...each(['white-space', 'text-overflow', 'line-clamp', '-webkit-line-clamp'], truncation),
   ...each(['text-wrap', 'text-wrap-style'], textWrap),
   ['word-break', wordBreak],
@@ -1845,8 +1846,8 @@ const TRANSLATORS = new Map([
   ],
   [
     'background-size',
-    (property, value, out) => {
-      out.experimental_backgroundSize = backgroundSize(value, property);
+    (property, value, out, context = property) => {
+      out.experimental_backgroundSize = backgroundSize(value, context);
     },
   ],
   [
@@ -1857,8 +1858,8 @@ const TRANSLATORS = new Map([
   ],
   [
     'background-position',
-    (property, value, out) => {
-      out.experimental_backgroundPosition = backgroundPosition(value, property);
+    (property, value, out, context = property) => {
+      out.experimental_backgroundPosition = backgroundPosition(value, context);
     },
   ],
   [
@@ -1870,7 +1871,7 @@ const TRANSLATORS = new Map([
   ],
   [
     'background',
-    (property, value, out) => {
+    (property, value, out, context = property) => {
       // A list of layers, each with an image, and a colour on the last of them. The shorthand
       // says all of a background at once, so what it leaves out is back at its initial value:
       // no colour is transparent, and no image takes away one a rule before it gave. Honouring
@@ -1889,13 +1890,14 @@ const TRANSLATORS = new Map([
         painted.map((layer) => layer.image),
         property,
       );
+      // In the context given, where a mask's keeps calc() (`mixed` in values.cjs).
       out.experimental_backgroundPosition = backgroundPosition(
         placed.map((layer) => layer.position),
-        property,
+        context,
       );
       out.experimental_backgroundSize = backgroundSize(
         placed.map((layer) => layer.size),
-        property,
+        context,
       );
       out.experimental_backgroundRepeat = backgroundRepeat(
         placed.map((layer) => layer.repeat),

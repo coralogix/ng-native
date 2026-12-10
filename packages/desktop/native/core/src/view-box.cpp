@@ -1,10 +1,13 @@
 #include "ngn/view-box.h"
+#include "ngn/desktop-props.h"
 
 #include <react/renderer/graphics/BackgroundImage.h>
 
 #include <algorithm>
 #include <cmath>
+#include <cstdlib>
 #include <numbers>
+#include <tuple>
 
 using namespace facebook::react;
 
@@ -610,17 +613,18 @@ std::vector<SvgRect> backgroundTiles(
     const SvgRect &painting,
     const BackgroundSize &size,
     const BackgroundPosition &position,
-    const BackgroundRepeat &repeat) {
+    const BackgroundRepeat &repeat,
+    const TileShift &shift) {
   if (area.width <= 0 || area.height <= 0 || painting.width <= 0 || painting.height <= 0) {
     return {};
   }
   double w = area.width, h = area.height;
   if (const auto *lengths = std::get_if<BackgroundSizeLengthPercentage>(&size)) {
     if (const auto *x = std::get_if<ValueUnit>(&lengths->x)) {
-      w = resolve(*x, area.width);
+      w = resolve(*x, area.width) + shift.width;
     }
     if (const auto *y = std::get_if<ValueUnit>(&lengths->y)) {
-      h = resolve(*y, area.height);
+      h = resolve(*y, area.height) + shift.height;
     }
   }
   // CSS's round: the area over a whole number of tiles, at least one.
@@ -639,16 +643,18 @@ std::vector<SvgRect> backgroundTiles(
   if (w <= 0 || h <= 0) {
     return {};
   }
-  double x = area.x, y = area.y;
-  if (position.top) {
-    y += resolve(*position.top, area.height - h);
-  } else if (position.bottom) {
+  // The bottom and the right first: React Native's parser adds what it reads to a default of
+  // `top: 0, left: 0`, so a position from the bottom right has those too.
+  double x = area.x + shift.x, y = area.y + shift.y;
+  if (position.bottom) {
     y += area.height - h - resolve(*position.bottom, area.height - h);
+  } else if (position.top) {
+    y += resolve(*position.top, area.height - h);
   }
-  if (position.left) {
-    x += resolve(*position.left, area.width - w);
-  } else if (position.right) {
+  if (position.right) {
     x += area.width - w - resolve(*position.right, area.width - w);
+  } else if (position.left) {
+    x += resolve(*position.left, area.width - w);
   }
   auto xs = tileStarts(area.x, area.width, w, x, repeat.x, painting.width);
   auto ys = tileStarts(area.y, area.height, h, y, repeat.y, painting.height);
@@ -669,23 +675,62 @@ std::vector<SvgRect> backgroundTiles(
 
 namespace {
 
-// background-origin: padding-box; background-clip: border-box. The first image is on top, so it
-// comes last.
+// background-origin: padding-box; background-clip: border-box.
 std::vector<BackgroundLayer> backgroundLayers(const ViewProps &props, const SvgRect &bounds, const EdgeWidths &widths) {
+  return imageLayers(
+      props.backgroundImage, props.backgroundSize, props.backgroundPosition, props.backgroundRepeat, inset(bounds, widths), bounds);
+}
+
+// One length of a clip path: points, a percentage of `reference`, or `[percent, points]`.
+double clipLength(const folly::dynamic &value, double reference) {
+  if (value.isNumber()) {
+    return value.asDouble();
+  }
+  if (value.isString()) {
+    return std::strtod(value.getString().c_str(), nullptr) / 100 * reference;
+  }
+  if (value.isArray() && value.size() == 2 && value[0].isNumber() && value[1].isNumber()) {
+    return value[0].asDouble() / 100 * reference + value[1].asDouble();
+  }
+  return 0;
+}
+
+// A shape's radius along one axis from its centre `at` in a box `size` long: `closest-side`,
+// `farthest-side` or a length of `reference`.
+double shapeRadius(const folly::dynamic &value, double at, double size, double reference) {
+  if (value.isString() && value.getString() == "closest-side") {
+    return std::min(std::abs(at), std::abs(size - at));
+  }
+  if (value.isString() && value.getString() == "farthest-side") {
+    return std::max(std::abs(at), std::abs(size - at));
+  }
+  return std::max(0.0, clipLength(value, reference));
+}
+
+} // namespace
+
+std::vector<BackgroundLayer> imageLayers(
+    const std::vector<BackgroundImage> &images,
+    const std::vector<BackgroundSize> &sizes,
+    const std::vector<BackgroundPosition> &positions,
+    const std::vector<BackgroundRepeat> &repeats,
+    const SvgRect &area,
+    const SvgRect &bounds,
+    const std::vector<TileShift> &shifts) {
   std::vector<BackgroundLayer> layers;
-  auto area = inset(bounds, widths);
-  for (size_t i = props.backgroundImage.size(); i-- > 0;) {
+  for (size_t i = images.size(); i-- > 0;) {
     auto pick = [i](const auto &list, auto fallback) { return list.empty() ? fallback : list[i % list.size()]; };
     auto tiles = backgroundTiles(
         area,
         bounds,
-        pick(props.backgroundSize, BackgroundSize{BackgroundSizeLengthPercentage{}}),
-        pick(props.backgroundPosition, BackgroundPosition{}),
-        pick(props.backgroundRepeat, BackgroundRepeat{}));
+        pick(sizes, BackgroundSize{BackgroundSizeLengthPercentage{}}),
+        pick(positions, BackgroundPosition{}),
+        pick(repeats, BackgroundRepeat{}),
+        pick(shifts, TileShift{}));
     if (tiles.empty()) {
       continue;
     }
-    const auto &image = props.backgroundImage[i];
+    const auto &image = images[i];
     double w = tiles[0].width, h = tiles[0].height;
     std::optional<SvgGradient> gradient = std::holds_alternative<LinearGradient>(image)
         ? std::optional{linearGradient(std::get<LinearGradient>(image), w, h)}
@@ -698,7 +743,199 @@ std::vector<BackgroundLayer> backgroundLayers(const ViewProps &props, const SvgR
   return layers;
 }
 
+namespace {
+
+// One length of a mask's size or position: points, a percentage, or `[percent, points]` for
+// calc(), as a percentage and the points it adds.
+std::pair<ValueUnit, double> maskLength(const folly::dynamic &value) {
+  if (value.isNumber()) {
+    return {ValueUnit(static_cast<float>(value.asDouble()), UnitType::Point), 0};
+  }
+  if (value.isString()) {
+    return {ValueUnit(std::strtof(value.getString().c_str(), nullptr), UnitType::Percent), 0};
+  }
+  if (value.isArray() && value.size() == 2 && value[0].isNumber() && value[1].isNumber()) {
+    return {ValueUnit(static_cast<float>(value[0].asDouble()), UnitType::Percent), value[1].asDouble()};
+  }
+  return {ValueUnit(0, UnitType::Point), 0};
+}
+
+// One layer's size and position, and the points calc() adds to them.
+std::tuple<BackgroundSize, BackgroundPosition, TileShift> maskPlacing(const folly::dynamic &size, const folly::dynamic &at) {
+  TileShift shift;
+  BackgroundSize outSize = BackgroundSizeLengthPercentage{};
+  if (size.isString()) {
+    outSize = size.getString() == "contain" ? BackgroundSizeKeyword::Contain : BackgroundSizeKeyword::Cover;
+  } else if (size.isObject()) {
+    BackgroundSizeLengthPercentage lengths;
+    auto axis = [&](const char *key, std::variant<std::monostate, ValueUnit> &into, double &points) {
+      const auto *one = size.get_ptr(key);
+      if (one == nullptr || (one->isString() && one->getString() == "auto")) {
+        return;
+      }
+      auto [unit, add] = maskLength(*one);
+      into = unit;
+      points = add;
+    };
+    axis("x", lengths.x, shift.width);
+    axis("y", lengths.y, shift.height);
+    outSize = lengths;
+  }
+  BackgroundPosition position;
+  if (at.isObject()) {
+    // From an end, calc()'s points count the other way. backgroundTiles reads the end before the
+    // start, which keeps React Native's default of 0.
+    auto axis = [&](const char *start, const char *end, std::optional<ValueUnit> &from, std::optional<ValueUnit> &to, double &points) {
+      if (const auto *one = at.get_ptr(end)) {
+        auto [unit, add] = maskLength(*one);
+        to = unit;
+        points = -add;
+      } else if (const auto *one = at.get_ptr(start)) {
+        auto [unit, add] = maskLength(*one);
+        from = unit;
+        points = add;
+      }
+    };
+    axis("left", "right", position.left, position.right, shift.x);
+    axis("top", "bottom", position.top, position.bottom, shift.y);
+  }
+  return {outSize, position, shift};
+}
+
 } // namespace
+
+std::vector<BackgroundLayer> maskLayers(const DesktopProps &props, const SvgRect &area) {
+  // Each layer's own, a list shorter than the images repeating over them.
+  auto pick = [](const folly::dynamic &list, size_t i) {
+    return list.isArray() && !list.empty() ? list[i % list.size()] : folly::dynamic(nullptr);
+  };
+  std::vector<BackgroundSize> sizes;
+  std::vector<BackgroundPosition> positions;
+  std::vector<TileShift> shifts;
+  for (size_t i = 0; i < props.maskImage.size(); ++i) {
+    auto [size, position, shift] = maskPlacing(pick(props.maskSize, i), pick(props.maskPosition, i));
+    sizes.push_back(size);
+    positions.push_back(position);
+    shifts.push_back(shift);
+  }
+  return imageLayers(props.maskImage, sizes, positions, props.maskRepeat, area, area, shifts);
+}
+
+std::optional<ClipShape> clipShape(const folly::dynamic &shape, double width, double height) {
+  if (!shape.isObject()) {
+    return std::nullopt;
+  }
+  auto at = [&]() -> std::pair<double, double> {
+    const auto *centre = shape.get_ptr("at");
+    if (centre == nullptr || !centre->isArray() || centre->size() != 2) {
+      return {width / 2, height / 2};
+    }
+    return {clipLength((*centre)[0], width), clipLength((*centre)[1], height)};
+  };
+  auto ellipse = [](double cx, double cy, double rx, double ry) {
+    CornerRadii::Corner corner{rx, ry};
+    return ClipShape{.path = roundedRect({cx - rx, cy - ry, 2 * rx, 2 * ry}, {corner, corner, corner, corner})};
+  };
+  if (const auto *r = shape.get_ptr("circle")) {
+    auto [cx, cy] = at();
+    // A percentage is of the box's diagonal over the square root of 2; a side is the nearest or
+    // farthest of all four.
+    double reference = std::hypot(width, height) / std::numbers::sqrt2;
+    double radius = r->isString() && (r->getString() == "closest-side" || r->getString() == "farthest-side")
+        ? (r->getString() == "closest-side" ? std::min(shapeRadius(*r, cx, width, 0), shapeRadius(*r, cy, height, 0))
+                                            : std::max(shapeRadius(*r, cx, width, 0), shapeRadius(*r, cy, height, 0)))
+        : shapeRadius(*r, cx, width, reference);
+    return ellipse(cx, cy, radius, radius);
+  }
+  if (const auto *radii = shape.get_ptr("ellipse"); radii != nullptr && radii->isArray() && radii->size() == 2) {
+    auto [cx, cy] = at();
+    return ellipse(cx, cy, shapeRadius((*radii)[0], cx, width, width), shapeRadius((*radii)[1], cy, height, height));
+  }
+  if (const auto *edges = shape.get_ptr("inset"); edges != nullptr && edges->isArray() && edges->size() == 4) {
+    double top = clipLength((*edges)[0], height), right = clipLength((*edges)[1], width);
+    double bottom = clipLength((*edges)[2], height), left = clipLength((*edges)[3], width);
+    SvgRect rect{left, top, std::max(0.0, width - left - right), std::max(0.0, height - top - bottom)};
+    CornerRadii radii;
+    if (const auto *round = shape.get_ptr("round"); round != nullptr && round->isArray() && round->size() == 4) {
+      CornerRadii::Corner *corners[4] = {&radii.topLeft, &radii.topRight, &radii.bottomRight, &radii.bottomLeft};
+      for (size_t i = 0; i < 4; ++i) {
+        const auto &corner = (*round)[i];
+        if (corner.isArray() && corner.size() == 2) {
+          *corners[i] = {std::max(0.0, clipLength(corner[0], width)), std::max(0.0, clipLength(corner[1], height))};
+        }
+      }
+      // Radii that overlap are all scaled down by one factor, as CSS does a border's (css-backgrounds
+      // 5.5), where roundedRect limits each corner on its own: `round 50%` is a circle.
+      double scale = 1;
+      auto fit = [&](double side, double a, double b) {
+        if (a + b > side) {
+          scale = std::min(scale, side / (a + b));
+        }
+      };
+      fit(rect.width, radii.topLeft.x, radii.topRight.x);
+      fit(rect.width, radii.bottomLeft.x, radii.bottomRight.x);
+      fit(rect.height, radii.topLeft.y, radii.bottomLeft.y);
+      fit(rect.height, radii.topRight.y, radii.bottomRight.y);
+      for (auto *corner : corners) {
+        *corner = {corner->x * scale, corner->y * scale};
+      }
+    }
+    return ClipShape{.path = roundedRect(rect, radii)};
+  }
+  if (const auto *points = shape.get_ptr("polygon"); points != nullptr && points->isArray()) {
+    ClipShape out;
+    for (const auto &point : *points) {
+      if (!point.isArray() || point.size() != 2) {
+        continue;
+      }
+      double x = clipLength(point[0], width), y = clipLength(point[1], height);
+      if (out.path.segments.empty()) {
+        out.path.moveTo(x, y);
+      } else {
+        out.path.lineTo(x, y);
+      }
+    }
+    if (!out.path.segments.empty()) {
+      out.path.close();
+    }
+    const auto *evenOdd = shape.get_ptr("evenOdd");
+    out.evenOdd = evenOdd != nullptr && evenOdd->isBool() && evenOdd->getBool();
+    return out;
+  }
+  return std::nullopt;
+}
+
+void drawClipMask(
+    const std::optional<SvgPath> &clip,
+    const std::optional<ClipShape> &shape,
+    const std::vector<BackgroundLayer> &maskLayers,
+    SvgCanvas &canvas) {
+  canvas.save();
+  if (clip) {
+    canvas.clip(*clip, false);
+  }
+  if (maskLayers.empty()) {
+    // A shape alone: all of it shows. With neither, nothing calls this.
+    if (shape) {
+      canvas.fill(shape->path, shape->evenOdd, SvgPaint{});
+    }
+    canvas.restore();
+    return;
+  }
+  if (shape) {
+    canvas.clip(shape->path, shape->evenOdd);
+  }
+  // `mask-composite: add`: each layer drawn over those under it, so their alpha adds up.
+  for (const auto &layer : maskLayers) {
+    for (const auto &tile : layer.tiles) {
+      SvgPaint paint;
+      paint.gradient = layer.gradient;
+      paint.gradient->transform = SvgMatrix::translate(tile.x, tile.y) * layer.gradient.transform;
+      canvas.fill(rectPath(tile), false, paint);
+    }
+  }
+  canvas.restore();
+}
 
 BoxDescription describeBox(const ViewProps &props, const LayoutMetrics &layout) {
   auto metrics = props.resolveBorderMetrics(layout);

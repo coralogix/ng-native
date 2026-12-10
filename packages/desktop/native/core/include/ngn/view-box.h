@@ -71,13 +71,19 @@ std::optional<SvgGradient> radialGradient(const facebook::react::RadialGradient 
 // Where one background image's tiles go, in the view's coordinates: the size background-size
 // gives it in the positioning area (the padding box), placed by background-position and repeated
 // by background-repeat over the painting area (the border box, from (0, 0)). A gradient has no
-// size of its own, so `auto`, `cover` and `contain` are the positioning area's.
+// size of its own, so `auto`, `cover` and `contain` are the positioning area's. `shift` is the
+// points a calc() adds to a percentage size and position (a mask's, `calc(100% - 24px)`).
+struct TileShift {
+  double width{0}, height{0}, x{0}, y{0};
+  bool operator==(const TileShift &) const = default;
+};
 std::vector<SvgRect> backgroundTiles(
     const SvgRect &positioningArea,
     const SvgRect &paintingArea,
     const facebook::react::BackgroundSize &size,
     const facebook::react::BackgroundPosition &position,
-    const facebook::react::BackgroundRepeat &repeat);
+    const facebook::react::BackgroundRepeat &repeat,
+    const TileShift &shift = {});
 
 // A view's box as CSS describes it, for a toolkit that paints each part itself (GSK on Linux):
 // what viewBox below shapes for Core Animation, before any of it is shaped.
@@ -93,6 +99,45 @@ struct BackgroundLayer {
   std::vector<SvgRect> tiles;
   bool operator==(const BackgroundLayer &) const = default;
 };
+
+// Image layers whose tiles are placed in `area` and painted over `bounds`, bottom first (the first
+// listed is on top): a view's background images in its padding box, and its mask's in its border
+// box. A layer with nothing to draw is left out.
+std::vector<BackgroundLayer> imageLayers(
+    const std::vector<facebook::react::BackgroundImage> &images,
+    const std::vector<facebook::react::BackgroundSize> &sizes,
+    const std::vector<facebook::react::BackgroundPosition> &positions,
+    const std::vector<facebook::react::BackgroundRepeat> &repeats,
+    const SvgRect &area,
+    const SvgRect &bounds,
+    const std::vector<TileShift> &shifts = {});
+
+struct DesktopProps;
+
+// A view's mask layers, placed in its border box `area`: `experimental_maskSize` and
+// `experimental_maskPosition` as the engine commits them, a background's forms where a length
+// can also be `[percent, points]` for calc().
+std::vector<BackgroundLayer> maskLayers(const DesktopProps &props, const SvgRect &area);
+
+// A view's `clip-path`, as the engine commits it in `experimental_clipPath` (a circle, an ellipse,
+// an inset or a polygon, each length points, a percentage of the border box, or both): a path in
+// the border box from (0, 0), its lengths settled as CSS settles them.
+struct ClipShape {
+  SvgPath path;
+  bool evenOdd{false};
+  bool operator==(const ClipShape &) const = default;
+};
+// nullopt for no clip: null, or a value that is no shape.
+std::optional<ClipShape> clipShape(const folly::dynamic &shape, double width, double height);
+
+// Draws what a view's clip and mask let show, opaque where it shows: within `clip`, and within
+// `shape` where there is one, either filled or, where the mask has layers, the layers' alpha added
+// up. For a layer mask's contents.
+void drawClipMask(
+    const std::optional<SvgPath> &clip,
+    const std::optional<ClipShape> &shape,
+    const std::vector<BackgroundLayer> &maskLayers,
+    SvgCanvas &canvas);
 
 struct BoxDescription {
   // The border box, from (0, 0).

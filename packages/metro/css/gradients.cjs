@@ -17,6 +17,7 @@ const {
   commaSeparated,
   length,
   meaningful,
+  percentAndPoints,
   round,
 } = require('./values.cjs');
 const { colourExpression } = require('./colour-expression.cjs');
@@ -390,7 +391,8 @@ function radial(value, context) {
 /** How far the gradient reaches: one of CSS's four keywords, or an explicit pair of radii. */
 function extent(value, context) {
   if (value?.type === 'extent') return value.value;
-  if (value?.type === 'length')
+  // A circle's one radius: `circle 9px`.
+  if (value?.type === 'length' || value?.type === 'radius')
     return { x: stop(value.value, context), y: stop(value.value, context) };
   if (value?.type === 'size') {
     return { x: stop(value.x, context), y: stop(value.y, context) };
@@ -415,8 +417,13 @@ function edge(value, start, end, context) {
   switch (value?.type) {
     case 'center':
       return { edge: start, offset: '50%' };
-    case 'length':
+    case 'length': {
+      // calc() from the far end, `calc(100% - 12px)`, is that far from it; native has no sum.
+      // lightningcss folds one from the near end, `calc(0% + 4px)`, to the length.
+      const [percent, points] = percentAndPoints(value.value, context) ?? [];
+      if (percent === 100) return { edge: end, offset: round(-points) };
       return { edge: start, offset: stop(value.value, context) };
+    }
     case 'side':
       return {
         edge: value.side === end ? end : start,

@@ -6645,6 +6645,9 @@ const sameTrack = (one: readonly TrackPoint[] | undefined, other: readonly Track
 /** What a node that hands its background colour over has handed so far: nothing. */
 const UNREPORTED = Symbol('unreported');
 
+/** The style keys whose gradients' colours go through `processColor`: a background's and a mask's. */
+const GRADIENT_PROPS = new Set(['experimental_backgroundImage', 'experimental_maskImage']);
+
 /** The style keys that are a view's background. */
 const PAINT_KEYS = [
   'backgroundColor',
@@ -16517,7 +16520,7 @@ export class Engine implements HostEngine {
       else if (ASSET_PROPS.has(key) && !Array.isArray(value))
         out[key] = this.resolveAssetSource(value);
       else if (NESTED_COLOR_LIST_PROPS.has(key)) out[key] = this.processNestedColors(value);
-      else if (key === 'experimental_backgroundImage') out[key] = this.processGradients(value);
+      else if (GRADIENT_PROPS.has(key)) out[key] = this.processGradients(value);
       else if (key === 'filter') out[key] = this.processFilters(value);
       // A bound style's transform is still the CSS string: see `inline-transform.ts`.
       else if (key === 'transform' && typeof value === 'string') out[key] = transformOf(value);

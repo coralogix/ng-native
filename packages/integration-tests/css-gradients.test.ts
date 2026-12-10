@@ -159,6 +159,15 @@ describe('a radial gradient', () => {
     assert.deepEqual(gradient['position'], { left: '30%', top: '40%' });
   });
 
+  it("takes a circle's radius and an ellipse's two radii as written", () => {
+    const [circle, ellipse] = gradientsOf(
+      'background-image: radial-gradient(circle 9px at 100% 100%, red, blue), radial-gradient(10px 20%, red, blue)',
+    ) as Record<string, unknown>[];
+    assert.equal(circle!['shape'], 'circle');
+    assert.deepEqual(circle!['size'], { x: 9, y: 9 });
+    assert.deepEqual(ellipse!['size'], { x: 10, y: '20%' });
+  });
+
   it('measures from the far edge when the author does', () => {
     const gradient = gradientsOf(
       'background-image: radial-gradient(at right bottom, red, blue)',
