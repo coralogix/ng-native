@@ -17,11 +17,17 @@ dynamic pair(dynamic a, dynamic b) {
   return dynamic::array(std::move(a), std::move(b));
 }
 
+// The scale a mask's image is drawn at: its pixels to a point.
+double scaleOf(CALayer *mask) {
+  CGImageRef image = (__bridge CGImageRef)mask.contents;
+  REQUIRE((image != nullptr));
+  return CGImageGetWidth(image) / mask.bounds.size.width;
+}
+
 // A view 200 by 24 (MountedViews::shadow), its mask's alpha at a point in it, 0 to 255.
 int alphaAt(CALayer *mask, double x, double y) {
   CGImageRef image = (__bridge CGImageRef)mask.contents;
-  REQUIRE((image != nullptr));
-  double scale = CGImageGetWidth(image) / mask.bounds.size.width;
+  double scale = scaleOf(mask);
   uint8_t pixel[4] = {};
   CGColorSpaceRef space = CGColorSpaceCreateWithName(kCGColorSpaceSRGB);
   CGContextRef context = CGBitmapContextCreate(pixel, 1, 1, 8, 4, space, kCGImageAlphaPremultipliedLast);
@@ -39,6 +45,14 @@ const dynamic kCutOut = dynamic::array(dynamic::object("type", "radial-gradient"
     "colorStops",
     dynamic::array(
         dynamic::object("color", 0x00000000)("position", 8), dynamic::object("color", 0xff000000)("position", 8.5))));
+
+// A mask shown up to `from` points along it and hidden from `to`.
+auto hardStop(dynamic image, double from, double to) {
+  image["colorStops"] = dynamic::array(
+      dynamic::object("color", 0xff000000)("position", from), dynamic::object("color", 0x00000000)("position", to));
+  return viewProps(dynamic::object("experimental_maskImage", dynamic::array(image))(
+      "experimental_maskRepeat", dynamic::array(dynamic::object("x", "no-repeat")("y", "no-repeat"))));
+}
 
 } // namespace
 
@@ -104,4 +118,28 @@ TEST_CASE("a view's mask is the alpha of its gradients, cut to its clip path, an
 
   m.update(masked, viewProps(dynamic::object("experimental_maskImage", dynamic::array())));
   CHECK((view.layer.mask == nil));
+}
+
+TEST_CASE("a mask's hard stop is antialiased over the pixel it crosses, where it is") {
+  // The pixel the edge crosses is as opaque as the part of it before the edge, not all or
+  // nothing as Core Graphics draws stops at one place or under a pixel apart.
+  // The edge is 10.25 points along: two stops there, or either side of it a quarter point apart.
+  auto check = [](const auto &props) {
+    MountedViews m;
+    m.add(MountedViews::shadow(2, "View", props));
+    CALayer *mask = m.view(2).layer.mask;
+    REQUIRE((mask != nil));
+    double scale = scaleOf(mask), edge = 10.25 * scale, crossed = std::floor(edge);
+    auto at = [&](double pixel) { return alphaAt(mask, (pixel + 0.5) / scale, 12); };
+    CHECK(at(crossed - 1) == 255);
+    CHECK(std::abs(at(crossed) - 255 * (edge - crossed)) <= 16);
+    CHECK(at(crossed + 1) == 0);
+  };
+  dynamic linear = dynamic::object("type", "linear-gradient")("direction", dynamic::object("type", "angle")("value", 90));
+  dynamic radial = dynamic::object("type", "radial-gradient")("shape", "circle")("size", dynamic::object("x", 100)("y", 100))(
+      "position", dynamic::object("left", 0)("top", "50%"));
+  for (const auto &image : {linear, radial}) {
+    check(hardStop(image, 10.25, 10.25));
+    check(hardStop(image, 10.125, 10.375));
+  }
 }
