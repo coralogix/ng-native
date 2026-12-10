@@ -24,9 +24,9 @@ shared class string is not a mistake on a web page, it is just not an iPhone.
 Variants stack: `android:dark:bg-zinc-950` applies on Android in dark mode, whether the two classes
 sit on one ancestor, as they do on the root, or on two.
 
-`disabled:` matches `[data-disabled]` as well as `:disabled`, because a control's `disabled` input
-is consumed by the behavior composed onto it and never left as a prop `:disabled` could read;
-`data-disabled` is what that behavior publishes instead. A `<text>` publishes it too.
+`disabled:` matches `[data-disabled]` as well as `:disabled`. `data-disabled` is what a control's
+behavior publishes while it is disabled, and a `<text>` publishes it too, though a `<text>` does not
+match `:disabled`, as a `<span>` does not in a browser.
 
 `data-disabled`, `data-focus` and `data-hover` count as set unless their value is `"false"`. An
 attribute binding to a boolean, `[attr.data-disabled]="off()"`, writes the string `"false"` when it

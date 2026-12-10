@@ -62,6 +62,19 @@ describe('PressBehavior.disableWhile', () => {
     assert.equal(button().props['opacity'], 1);
   });
 
+  it('matches :disabled while the condition holds, as a disabled button does', async () => {
+    const { button, host } = await mount();
+    assert.equal(button().props['marginTop'] ?? null, null);
+
+    host.loading.set(true);
+    await settle();
+    assert.equal(button().props['marginTop'], 3);
+
+    host.loading.set(false);
+    await settle();
+    assert.equal(button().props['marginTop'] ?? null, null);
+  });
+
   it('is disabled when either the condition or the disabled input says so', async () => {
     const { button, host } = await mount();
     host.disabled.set(true);
