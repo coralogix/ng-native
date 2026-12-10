@@ -120,7 +120,8 @@ Reports a DOM event that no native view sends, with the event to listen for inst
 | the mouse, drag and clipboard events           | a `[gesture]`, or `(changeText)` for a paste          |
 | `(window:...)`, `(document:...)`, `(body:...)` | `@ng-native/device`, for app-wide events              |
 
-A key filter is the same event: `(keydown.enter)` is reported as `(keydown)`. The rule only reads
+A key filter is the same event: `(keydown.enter)` is reported as `(keydown)`, in a desktop
+project too, since a key filter is the browser's and fires on no OS. The rule only reads
 these names on HTML elements and on the elements from `@ng-native/components`. A component of
 your own can declare an output called `drag` or `drop`, so its events are left alone. A
 `window:`, `document:` or `body:` listener is reported on any element.
@@ -136,18 +137,19 @@ navigates. Use `nativeRouterLink` from `@ng-native/router` on a `<pressable>`.
 sends them too.
 
 `(mouseenter)`, `(mouseleave)`, `(mousemove)`, `(mouseover)`, `(mouseout)`, `(dblclick)`,
-`(contextmenu)` and `(wheel)` fire on macOS and Linux, and on no other OS. The rule reads
-`expo.platforms` from the nearest `app.json`: where it lists no desktop OS, as by default, they are
-reported here, since they never fire. Where it lists a desktop OS, they are left to
-`desktop-only-events`.
+`(contextmenu)`, `(wheel)`, `(keydown)` and `(keyup)` fire on macOS and Linux, and on no other OS.
+The rule reads `expo.platforms` from the nearest `app.json`: where it lists no desktop OS, as by
+default, they are reported here, since they never fire. Where it lists a desktop OS, they are left
+to `desktop-only-events`.
 
 ### desktop-only-events
 
 In a project whose `app.json` lists a desktop OS (`macos` or `linux`) in `expo.platforms` beside
 `ios` or `android`, warns of a binding to an event only a desktop OS sends: `(mouseenter)`,
-`(mouseleave)`, `(mousemove)`, `(mouseover)`, `(mouseout)`, `(dblclick)`, `(contextmenu)` and
-`(wheel)`. The handler runs on a desktop OS and never on iOS or Android, so where it has to work
-there too, it needs the event the `no-dom-events` table names beside it. A project that lists no
+`(mouseleave)`, `(mousemove)`, `(mouseover)`, `(mouseout)`, `(dblclick)`, `(contextmenu)`,
+`(wheel)`, `(keydown)` and `(keyup)`. The handler runs on a desktop OS and never on iOS or
+Android, so where it has to work there too, it needs the event the `no-dom-events` table names
+beside it. A project that lists no
 phone, such as a desktop-only app with `macos` and `linux`, is not warned: the event fires on every
 OS it builds for. `recommended` turns it on as a warning.
 

@@ -70,6 +70,7 @@ export {
 export { MenuBar, MenuGroup, MenuItem, MenuSeparator, treeOrder } from './menu.ts';
 export { CONTEXT_MENU, ContextMenu } from './context-menu.ts';
 export { PRESS_MENU, PressMenu } from './press-menu.ts';
+export { HandledKeys } from './handled-keys.ts';
 export { Shortcut } from './shortcut.ts';
 export {
   DragItem,

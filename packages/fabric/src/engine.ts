@@ -554,6 +554,26 @@ export class SyntheticEvent<T = unknown> implements NativeSyntheticEvent<T> {
   }
 }
 
+/** The key events a desktop host sends, for `(keydown)` and `(keyup)`. */
+const KEY_EVENTS: ReadonlySet<string> = new Set(['topKeyDown', 'topKeyUp']);
+
+/**
+ * A key event's `preventDefault()` does nothing: the host has acted on the key before a handler
+ * runs on the JavaScript thread. `[handledKeys]` names the presses whose default it skips.
+ */
+function preventDefault(): void {}
+
+/**
+ * The event a dispatch hands its listeners. A desktop host's key events, which a template types as
+ * the DOM's `KeyboardEvent`, carry `key`, `code` and the modifier flags on the event as well, as a
+ * handler written for the web reads them.
+ */
+function syntheticEvent(type: string, nativeEvent: unknown, target: unknown): SyntheticEvent {
+  const event = new SyntheticEvent(nativeEvent, target);
+  if (KEY_EVENTS.has(type)) Object.assign(event, nativeEvent, { target, preventDefault });
+  return event;
+}
+
 /**
  * The JS responder system: RN's second touch layer, and the renderer's job rather than the app's.
  *
@@ -623,10 +643,13 @@ const EVENT_OPT_IN_PROPS: Record<string, string> = {
   topPointerMove: 'onPointerMove',
   topPointerOver: 'onPointerOver',
   topPointerOut: 'onPointerOut',
-  // A desktop host's, for `(dblclick)`, `(contextmenu)` and `(wheel)`: see `DOM_EVENT_TYPES`.
+  // A desktop host's, for `(dblclick)`, `(contextmenu)`, `(wheel)`, `(keydown)` and `(keyup)`: see
+  // `DOM_EVENT_TYPES`.
   topDoubleClick: 'onDoubleClick',
   topContextMenu: 'onContextMenu',
   topWheel: 'onWheel',
+  topKeyDown: 'onKeyDown',
+  topKeyUp: 'onKeyUp',
   /*
    * A screen reader's: iOS and the macOS host send a declared action, an accessibility tap, a
    * magic tap and an escape only to a view whose props say something listens, and otherwise fall
@@ -18424,7 +18447,7 @@ export class Engine implements HostEngine {
     // Listeners get RN's documented shape, `{nativeEvent}`. Fabric hands us the payload bare;
     // React wraps it in a synthetic event and every RN API is written against `event.nativeEvent`,
     // so handlers ported from RN would silently read undefined otherwise.
-    const event = new SyntheticEvent(nativeEvent, target);
+    const event = syntheticEvent(topLevelType, nativeEvent, target);
 
     try {
       if (topLevelType === 'topDismiss' && target) this.dismissed(target);

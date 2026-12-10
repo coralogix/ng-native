@@ -95,6 +95,19 @@ TEST_CASE("the cursor and the element event opt-ins are parsed from a View's pro
   CHECK(unset.onDoubleClick);
 }
 
+TEST_CASE("the key event opt-ins and handled keys are parsed, and keep a view of its own") {
+  Parser p;
+  auto chords = folly::dynamic::array(folly::dynamic::object("key", "Enter"));
+  auto desktop = ngn::desktopProps(
+      *p.clone(nullptr, folly::dynamic::object("onKeyDown", true)("onKeyUp", true)("handledKeys", chords)));
+  CHECK(desktop.onKeyDown);
+  CHECK(desktop.onKeyUp);
+  CHECK(desktop.handledKeys == chords);
+  CHECK(ngn::formsStackingContext(ngn::DesktopProps{.onKeyUp = true}));
+  CHECK(ngn::formsStackingContext(ngn::DesktopProps{.handledKeys = chords}));
+  CHECK_FALSE(ngn::formsStackingContext(ngn::DesktopProps{}));
+}
+
 TEST_CASE("a view's tooltip is parsed as written, and goes when unset") {
   Parser p;
   auto props = p.clone(nullptr, folly::dynamic::object("tooltip", "Hide the sidebar"));

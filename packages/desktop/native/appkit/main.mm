@@ -300,6 +300,32 @@ ngn::KeyChord chordOf(NSEvent *event) {
   return {.key = std::string(key.UTF8String), .modifiers = modifiers};
 }
 
+// The app's view that has the keyboard in `window`: the nearest NGNView at or above its first
+// responder, so a text input's for its field editor. Nil while nothing of the app's has it.
+NGNView *focusedView(NSWindow *window) {
+  id responder = window.firstResponder;
+  for (NSView *view = [responder isKindOfClass:NSView.class] ? responder : nil; view != nil; view = view.superview) {
+    if ([view isKindOfClass:NGNView.class]) {
+      return (NGNView *)view;
+    }
+  }
+  return nil;
+}
+
+// A key down or up on the focused view, as `(keydown)` or `(keyup)` (InputDispatcher::key): true
+// for a key the view or one around it handles, which AppKit then never sees. A key down an input
+// method takes while it composes is the input method's, and so is its key up.
+bool sendKey(NSEvent *event) {
+  NGNView *view = focusedView(event.window);
+  id responder = event.window.firstResponder;
+  bool down = event.type == NSEventTypeKeyDown;
+  if (view == nil || !gHost.input || (down && [responder isKindOfClass:NSTextView.class] && [responder hasMarkedText])) {
+    return false;
+  }
+  ngn::KeyInput input{.chord = chordOf(event), .code = ngn::macKeyCode(event.keyCode), .repeat = (bool)event.isARepeat};
+  return gHost.input->key(static_cast<SurfaceId>(view.surfaceId), static_cast<Tag>(view.reactTag), down, input);
+}
+
 bool textInputFocused(NSWindow *window) {
   return [window.firstResponder isKindOfClass:NSText.class];
 }
@@ -1398,6 +1424,10 @@ int main(int argc, const char *argv[]) {
                                             if (gHost.menus->keyDown(chordOf(event), textInputFocused(event.window))) {
                                               return nil;
                                             }
+                                            // Then the focused view's (keydown), and the keys it handles itself.
+                                            if (sendKey(event)) {
+                                              return nil;
+                                            }
                                             constexpr unsigned short kTab = 48;
                                             auto mods = event.modifierFlags &
                                                 (NSEventModifierFlagCommand | NSEventModifierFlagControl);
@@ -1415,6 +1445,10 @@ int main(int argc, const char *argv[]) {
                                               return nil;
                                             }
                                             return event;
+                                          }];
+    [NSEvent addLocalMonitorForEventsMatchingMask:NSEventMaskKeyUp
+                                          handler:^NSEvent *(NSEvent *event) {
+                                            return sendKey(event) ? nil : event;
                                           }];
     // A chevron's history list on a secondary click (a long press is the control's own).
     [NSEvent addLocalMonitorForEventsMatchingMask:NSEventMaskRightMouseDown

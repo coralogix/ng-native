@@ -263,6 +263,115 @@ TEST_CASE("a second click sends a double click to the deepest view when it or an
   CHECK(only(f.input.events, "doubleClick").empty());
 }
 
+TEST_CASE("a key goes to the focused view when it or an ancestor listens") {
+  Fixture f;
+  ngn::KeyInput enter{.chord = {.key = "Enter", .modifiers = ngn::Shift}, .code = "NumpadEnter", .repeat = false};
+  f.input.key(1, 3, true, enter);
+  CHECK(f.input.events.empty());
+
+  setProps(f.tree, 2, desktopView(folly::dynamic::object("onKeyDown", true)));
+  f.input.key(1, 3, true, enter);
+  enter.repeat = true;
+  enter.chord.modifiers = ngn::Command | ngn::Control | ngn::Option;
+  f.input.key(1, 3, true, enter);
+  // Nothing listens for the release.
+  f.input.key(1, 3, false, enter);
+  CHECK(
+      f.input.events ==
+      Events{
+          R"(keyDown 3 {"altKey":false,"code":"NumpadEnter","ctrlKey":false,"key":"Enter","metaKey":false,"repeat":false,"shiftKey":true})",
+          R"(keyDown 3 {"altKey":true,"code":"NumpadEnter","ctrlKey":true,"key":"Enter","metaKey":true,"repeat":true,"shiftKey":false})",
+      });
+
+  f.input.events.clear();
+  setProps(f.tree, 3, desktopView(folly::dynamic::object("onKeyUp", true)));
+  f.input.key(1, 3, true, enter);
+  f.input.key(1, 3, false, enter);
+  CHECK(only(f.input.events, "keyUp").size() == 1);
+  // A view no container holds.
+  f.input.events.clear();
+  f.input.key(1, 99, true, enter);
+  CHECK(f.input.events.empty());
+}
+
+TEST_CASE("a key down is handled when the focused view or an ancestor names that exact chord") {
+  Fixture f;
+  auto chord = [](const char *key, bool shift = false) { return folly::dynamic::object("key", key)("shift", shift); };
+  setProps(f.tree, 2, desktopView(folly::dynamic::object("handledKeys", folly::dynamic::array(chord("Enter"), chord("a", true)))));
+  auto press = [&](Tag tag, std::string key, unsigned modifiers, bool down = true) {
+    return f.input.key(1, tag, down, {.chord = {.key = std::move(key), .modifiers = modifiers}});
+  };
+  CHECK(press(3, "Enter", 0));
+  CHECK(press(2, "Enter", 0));
+  // Exactly its modifiers: Shift+Enter is the view's default's.
+  CHECK_FALSE(press(3, "Enter", ngn::Shift));
+  CHECK_FALSE(press(3, "Escape", 0));
+  // A letter in either case.
+  CHECK(press(3, "A", ngn::Shift));
+  // The release of a handled press is handled too, and an unhandled one's is not.
+  press(3, "Enter", 0);
+  CHECK(press(3, "Enter", 0, false));
+  CHECK_FALSE(press(3, "Escape", 0, false));
+  // Not a view outside the chain.
+  CHECK_FALSE(press(4, "Enter", 0));
+  // No event was asked for.
+  CHECK(f.input.events.empty());
+}
+
+TEST_CASE("a key up goes only after the key down that was sent, and a key held down repeats") {
+  Fixture f;
+  setProps(f.tree, 3, desktopView(folly::dynamic::object("onKeyDown", true)("onKeyUp", true)));
+  ngn::KeyInput k{.chord = {.key = "k"}, .code = "KeyK"};
+  // A release whose press went elsewhere (a shortcut, an input method) is not the view's.
+  f.input.key(1, 3, false, k);
+  CHECK(f.input.events.empty());
+  // A backend that cannot tell a repeat leaves it to the dispatcher: a press of a key held down.
+  f.input.key(1, 3, true, k);
+  f.input.key(1, 3, true, k);
+  f.input.key(1, 3, false, k);
+  f.input.key(1, 3, false, k);
+  CHECK(only(f.input.events, "keyUp").size() == 1);
+  auto downs = only(f.input.events, "keyDown");
+  REQUIRE(downs.size() == 2);
+  CHECK(downs[0].find(R"("repeat":false)") != std::string::npos);
+  CHECK(downs[1].find(R"("repeat":true)") != std::string::npos);
+  // A window that loses the keyboard forgets the keys held in it.
+  f.input.events.clear();
+  f.input.key(1, 3, true, k);
+  f.input.releaseKeys();
+  f.input.key(1, 3, true, k);
+  f.input.key(1, 3, false, k);
+  f.input.key(1, 3, false, k);
+  downs = only(f.input.events, "keyDown");
+  REQUIRE(downs.size() == 2);
+  CHECK(downs[1].find(R"("repeat":false)") != std::string::npos);
+  CHECK(only(f.input.events, "keyUp").size() == 1);
+  // The same physical key, though Shift is let go first and the release names it in lower case.
+  f.input.events.clear();
+  f.input.key(1, 3, true, {.chord = {.key = "A", .modifiers = ngn::Shift}, .code = "KeyA"});
+  f.input.key(1, 3, false, {.chord = {.key = "a"}, .code = "KeyA"});
+  CHECK(only(f.input.events, "keyUp").size() == 1);
+}
+
+TEST_CASE("a physical key is named as KeyboardEvent.code names it, on a Mac and on Linux") {
+  CHECK(ngn::macKeyCode(0) == "KeyA");
+  CHECK(ngn::macKeyCode(18) == "Digit1");
+  CHECK(ngn::macKeyCode(36) == "Enter");
+  CHECK(ngn::macKeyCode(76) == "NumpadEnter");
+  CHECK(ngn::macKeyCode(49) == "Space");
+  CHECK(ngn::macKeyCode(126) == "ArrowUp");
+  CHECK(ngn::macKeyCode(52).empty());
+  CHECK(ngn::evdevKeyCode(30) == "KeyA");
+  CHECK(ngn::evdevKeyCode(2) == "Digit1");
+  CHECK(ngn::evdevKeyCode(11) == "Digit0");
+  CHECK(ngn::evdevKeyCode(28) == "Enter");
+  CHECK(ngn::evdevKeyCode(96) == "NumpadEnter");
+  CHECK(ngn::evdevKeyCode(68) == "F10");
+  CHECK(ngn::evdevKeyCode(183) == "F13");
+  CHECK(ngn::evdevKeyCode(103) == "ArrowUp");
+  CHECK(ngn::evdevKeyCode(0).empty());
+}
+
 TEST_CASE("a double click released over a popover reports where it was released in the surface") {
   Fixture f;
   setProps(f.tree, 2, desktopView(folly::dynamic::object("onDoubleClick", true)));
