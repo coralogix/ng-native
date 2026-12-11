@@ -25,6 +25,22 @@ describe('a tooltip drawn by the app', () => {
   }
 });
 
+describe('a tooltip closing', () => {
+  it('closes when its trigger is hidden while open', async () => {
+    const { instance } = await render(OverlayCases);
+    await open(instance, {
+      name: 'hidden',
+      at: 'center',
+      options: () => ({ side: 'top' }),
+      expect: { side: 'top' },
+    });
+    expect(screen.queryByTestId('tip', { includeHiddenElements: true })).not.toBeNull();
+    instance.hidden.set(true);
+    await until(() => screen.queryByTestId('tip', { includeHiddenElements: true }) === null);
+    expect(screen.queryByTestId('tip', { includeHiddenElements: true })).toBeNull();
+  });
+});
+
 describe('a popover drawn by the app', () => {
   it('opens on a press, below the trigger and centred, and no tooltip opens', async () => {
     const { instance } = await render(OverlayCases);

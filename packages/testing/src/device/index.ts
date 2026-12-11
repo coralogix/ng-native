@@ -9,6 +9,7 @@ import {
   APP_BOOTSTRAP_LISTENER,
   ApplicationRef,
   createEnvironmentInjector,
+  ɵAfterRenderManager as AfterRenderManager,
   ɵEffectScheduler as EffectScheduler,
   ɵINJECTOR_SCOPE as INJECTOR_SCOPE,
   type ComponentRef,
@@ -73,8 +74,10 @@ export async function render<T>(
   const environmentInjector = createEnvironmentInjector(
     [
       { provide: INJECTOR_SCOPE, useValue: 'root' },
-      // The host's ApplicationRef flushes its own scheduler when it runs change detection.
+      // The host's ApplicationRef flushes its own scheduler when it runs change detection, and
+      // runs its own `afterEveryRender` and `afterNextRender` hooks: the render's would never run.
       { provide: EffectScheduler, useFactory: () => parent.get(EffectScheduler) },
+      { provide: AfterRenderManager, useFactory: () => parent.get(AfterRenderManager) },
       ...(options.providers ?? []),
     ],
     parent,

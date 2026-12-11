@@ -250,6 +250,7 @@ const STYLES = `
           [style.top.px]="frame().y"
           [style.width.px]="frame().width"
           [style.height.px]="frame().height"
+          [style.display]="hidden() ? 'none' : 'flex'"
           [tooltipTrigger]="text()"
           [tooltipSide]="options().side"
           [tooltipAlign]="options().align ?? 'center'"
@@ -299,6 +300,8 @@ export class OverlayCases {
   readonly options = signal<Options>({ side: 'top' });
   readonly text = signal('A tooltip');
   readonly label = signal('A');
+  /** Whether the trigger is `display: none`. */
+  readonly hidden = signal(false);
   readonly tip = viewChild.required<TooltipTrigger>('tip');
   readonly popover = viewChild.required(PopoverTrigger);
   private readonly safeArea = inject(SafeArea);
