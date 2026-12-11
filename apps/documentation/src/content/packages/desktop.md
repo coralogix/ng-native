@@ -242,7 +242,21 @@ code, walking the app's dependencies and theirs:
   ```
 
 - **The app's own modules** are each `modules/<name>/macos/`, beside `ios/` and `android/`. The
-  module's `expo-module.config.json` can name its CMake target the same way.
+  module's `expo-module.config.json` can name its CMake target the same way. With no
+  `macos.cmakeTarget` there, every source in the folder is compiled into the host as it is (a
+  `CMakeLists.txt` beside them is ignored), and cannot link another framework. A module that needs
+  one (IOKit, say) names a target and supplies its `CMakeLists.txt`:
+
+  ```json
+  { "macos": { "cmakeTarget": "sensors" } }
+  ```
+
+  ```cmake
+  # modules/sensors/macos/CMakeLists.txt
+  add_library(sensors STATIC sensors.mm)
+  target_link_libraries(sensors PRIVATE "-framework IOKit")
+  ```
+
 - **`deny`** in the plugin options keeps a package out, whatever it ships.
 
 Linux is the same with `linux` for `macos`: a library lists `linux` among its `platforms` with a
@@ -292,3 +306,77 @@ the component's name as it loads:
 
 Events go out through the codegen's `EventEmitter`, cast from `self.eventEmitter`. A component
 with no view registered mounts as a plain view, and the host's own components keep theirs.
+
+### A C++ TurboModule
+
+An app's own TurboModule in C++ subclasses `facebook::react::TurboModule`, lists its methods in
+`methodMap_` as `MethodMetadata{argc, invoker}`, and registers itself with
+`registerCxxModuleToGlobalModuleMap` from a constructor function that runs as the host loads. It
+calls back into JavaScript with `jsInvoker_->invokeAsync`, and JavaScript reads it with React
+Native's `TurboModuleRegistry.get('Clock')`.
+
+```cpp
+#include <ReactCommon/CxxTurboModuleUtils.h>
+#include <ReactCommon/TurboModule.h>
+
+#include <memory>
+#include <thread>
+
+using namespace facebook;
+
+class ClockModule : public react::TurboModule {
+ public:
+  explicit ClockModule(std::shared_ptr<react::CallInvoker> jsInvoker)
+      : TurboModule("Clock", jsInvoker) {
+    methodMap_["tick"] = MethodMetadata{1, tick};
+  }
+
+ private:
+  static jsi::Value tick(jsi::Runtime &rt, react::TurboModule &self, const jsi::Value *args,
+                         size_t count) {
+    if (count < 1 || !args[0].isObject() || !args[0].asObject(rt).isFunction(rt)) {
+      throw jsi::JSError(rt, "tick takes a callback");
+    }
+    auto invoker = static_cast<ClockModule &>(self).jsInvoker_;
+    auto callback = std::make_shared<jsi::Function>(args[0].asObject(rt).asFunction(rt));
+    std::thread([invoker, callback = std::move(callback)]() mutable {
+      // Blocking work here. The callback is moved on, so it is released on the JavaScript thread.
+      invoker->invokeAsync([callback = std::move(callback)](jsi::Runtime &rt) { callback->call(rt, 1); });
+    }).detach();
+    return jsi::Value::undefined();
+  }
+};
+
+__attribute__((constructor)) static void registerClock() {
+  react::registerCxxModuleToGlobalModuleMap(
+      "Clock", [](std::shared_ptr<react::CallInvoker> jsInvoker) {
+        return std::make_shared<ClockModule>(std::move(jsInvoker));
+      });
+}
+```
+
+Two things to know:
+
+- **Methods run on the JavaScript thread.** An AppKit API that needs the main thread (opening a
+  panel, say) goes through `dispatch_async(dispatch_get_main_queue(), ...)`, or `dispatch_sync`
+  when the method answers with its result. Called from another thread, AppKit can fail without an
+  error.
+- **Blocking work gets its own `std::thread`.** A GCD worker that waits on more GCD work can exhaust
+  the pool, and its promises never resolve.
+
+### Your own native view
+
+A native view needs the codegen of its spec, which runs only for a package with a `codegenConfig`,
+not for `modules/<name>/macos/`. So a view of your own is a local package:
+
+1. Make a package (`packages/my-view`) with a `codegenConfig` in its `package.json`, a
+   `MyViewNativeComponent.ts` spec, and an `expo-module.config.json` naming the CMake target
+   (`{ "platforms": ["macos"], "macos": { "cmakeTarget": "my_view" } }`) beside its CMake fragment.
+2. Install it with `npm i ./packages/my-view`.
+3. Draw it with an `NGNView` subclass as above, and wire the element name to the component with
+   `registerViewName('my-view', 'MyView')` from `@ng-native/fabric`.
+
+Keep the code in one place: the same sources under `modules/` and as a package both link, and
+collide. A prebuilt archive the CMake fragment links with `-force_load` (a Swift package's output)
+is not a dependency, so add it to the target's `INTERFACE_LINK_DEPENDS` for the host to relink when
+it changes.
