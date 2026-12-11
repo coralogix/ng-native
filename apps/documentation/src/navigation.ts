@@ -170,6 +170,11 @@ export const PACKAGES: NavSection = {
         { path: 'packages/components/gestures', title: 'Gestures' },
         { path: 'packages/components/interaction-tracking', title: 'Interaction tracking' },
         { path: 'packages/components/modal', title: 'Modal', group: 'Presentation' },
+        {
+          path: 'packages/components/overlays',
+          title: 'Tooltips and popovers',
+          group: 'Presentation',
+        },
         { path: 'packages/components/menus', title: 'Menus and shortcuts', group: 'Presentation' },
         { path: 'packages/components/sidebar', title: 'Sidebar and split view' },
         { path: 'packages/components/visual-effect', title: 'Visual effect' },

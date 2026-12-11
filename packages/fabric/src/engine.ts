@@ -415,6 +415,8 @@ export interface FabricUIManager {
   setIsJSResponder?(node: FabricNode, isResponder: boolean, blockNativeResponder: boolean): void;
   /** A view command: `focus` on a text input, `scrollTo` on a scroll view. */
   dispatchCommand?(node: FabricNode, name: string, args: readonly unknown[]): void;
+  /** An accessibility event on a view: `focus` moves VoiceOver's or TalkBack's cursor to it. */
+  sendAccessibilityEvent?(node: FabricNode, eventType: string): void;
   /**
    * A node's frame in window coordinates, which is the only frame two nodes can be compared in.
    *
@@ -10950,6 +10952,26 @@ export class Engine implements HostEngine {
     return this.scrollDriver !== null;
   }
 
+  /** Where each scroll view is, as its last scroll event said: see `scrollOf`. */
+  private readonly scrollOffsets = new WeakMap<EngineNode, { x: number; y: number }>();
+
+  /** Keep where a scroll view is, for `scrollOf`, and move what a scroll timeline drives. */
+  private trackScroll(target: EngineNode | null, topLevelType: string, nativeEvent: unknown): void {
+    if (topLevelType !== 'topScroll' || !target) return;
+    const at = (nativeEvent as { contentOffset?: { x?: number; y?: number } } | null)
+      ?.contentOffset;
+    this.scrollOffsets.set(target, { x: at?.x ?? 0, y: at?.y ?? 0 });
+    if (this.scrollTimelines.has(target)) this.measuredScroll(target, nativeEvent);
+  }
+
+  /** See `HostEngine.scrollOf`. */
+  scrollOf(node: EngineNode): { scroll: EngineNode; axis: ScrollAxis; offset: number } | null {
+    const scroll = this.scrollSourceOf(node);
+    if (!scroll) return null;
+    const axis = scroll.props['horizontal'] === true ? 'x' : 'y';
+    return { scroll, axis, offset: this.scrollOffsets.get(scroll)?.[axis] ?? 0 };
+  }
+
   /** See `HostEngine.driveByScroll`. The connection waits for a commit of both views. */
   driveByScroll(
     view: EngineNode,
@@ -11482,7 +11504,7 @@ export class Engine implements HostEngine {
   }
 
   /** The page a box is on: the nearest view that holds one, or the root. */
-  private pageOf(node: EngineNode): EngineNode | null {
+  private pageAround(node: EngineNode): EngineNode | null {
     let page = node.parent;
     while (page?.parent && !page.page && !FIXED_BOUNDARIES.has(viewNameOf(page))) {
       page = page.parent;
@@ -11525,7 +11547,7 @@ export class Engine implements HostEngine {
     if (node.fixedTo !== undefined) return this.unpinFixed(node, position);
     // A view that is moved loses its touch: one a finger is on is moved when the finger lifts.
     if (isWithin(this.fingerOn, node)) return void this.fixedUnderFinger.add(node);
-    const page = position === 'fixed' ? this.pageOf(node) : this.placedAbove(node);
+    const page = position === 'fixed' ? this.pageAround(node) : this.placedAbove(node);
     if (!page || !(this.pinsToPage(node, page, position) || fixedToContent(node, position))) {
       return;
     }
@@ -12956,7 +12978,7 @@ export class Engine implements HostEngine {
   private boxesFor(node: EngineNode, position: unknown) {
     if (position !== 'absolute' && position !== 'fixed') return null;
     const block = node.fixedTo ?? this.containingBlock(node);
-    const page = position === 'fixed' ? (this.pageOf(node) ?? block) : block;
+    const page = position === 'fixed' ? (this.pageAround(node) ?? block) : block;
     const [box, by] = [this.boxOf(node), this.paddingBox(block)];
     if (!box || !by) return null;
     const area = this.areaFor(node, block, page, by);
@@ -18034,6 +18056,28 @@ export class Engine implements HostEngine {
     if (handle && this.fabric.dispatchCommand) this.fabric.dispatchCommand(handle, name, args);
   }
 
+  rootNode(): EngineNode | null {
+    return this.disposed ? null : this.root;
+  }
+
+  pageOf(node: EngineNode): EngineNode | null {
+    return this.disposed ? null : this.pageAround(node);
+  }
+
+  displayed(node: EngineNode): boolean {
+    for (let at: EngineNode | null = node; at; at = at.parent) {
+      if (at.nodeKind !== 'element') continue;
+      this.styles.resolve(at, this.styleEpoch);
+      if (readStyle(at, 'display') === 'none') return false;
+    }
+    return true;
+  }
+
+  focusForAccessibility(node: EngineNode): void {
+    const handle = node.committed?.handle;
+    if (handle) this.fabric.sendAccessibilityEvent?.(handle, 'focus');
+  }
+
   /**
    * Where a node is, in window coordinates.
    *
@@ -18428,9 +18472,7 @@ export class Engine implements HostEngine {
 
     try {
       if (topLevelType === 'topDismiss' && target) this.dismissed(target);
-      if (topLevelType === 'topScroll' && target && this.scrollTimelines.has(target)) {
-        this.measuredScroll(target, nativeEvent);
-      }
+      this.trackScroll(target, topLevelType, nativeEvent);
       this.holdSwipe(target, topLevelType, nativeEvent);
       this.trackFinger(target, topLevelType, nativeEvent);
       this.trackFocus(target, topLevelType, nativeEvent);

@@ -204,6 +204,36 @@ export abstract class HostEngine {
   focus(_node: HostNode): void {}
 
   /**
+   * Move a screen reader's cursor to a node, as a popover does to its content when it opens and to
+   * its trigger when it closes: VoiceOver's and TalkBack's focus, not the keyboard's. A host with no
+   * screen reader to tell does nothing.
+   */
+  focusForAccessibility(_node: HostNode): void {}
+
+  /**
+   * The window's root, under every view of it, where something drawn over the whole window (an
+   * overlay's layer) goes as the last child. Null where the host has none, or once its window has
+   * closed.
+   */
+  rootNode(): HostNode | null {
+    return null;
+  }
+
+  /**
+   * The page `node` is on, where an overlay over it is drawn: the modal, the screen of a stack or
+   * the full-window overlay it is in, each presented over the root, or else the window's root.
+   * Null where the host has none, or once its window has closed.
+   */
+  pageOf(_node: HostNode): HostNode | null {
+    return this.rootNode();
+  }
+
+  /** Whether `node` is drawn: neither it nor anything around it is `display: none`. */
+  displayed(_node: HostNode): boolean {
+    return true;
+  }
+
+  /**
    * Scroll whatever the node is in just far enough to show all of it; `visibleBottom` is where in
    * the window the visible area ends, when something such as the keyboard covers its bottom.
    */
@@ -212,6 +242,14 @@ export abstract class HostEngine {
   /** Whether `driveByScroll` moves views on the native side. A host without it moves nothing. */
   get drivesScroll(): boolean {
     return false;
+  }
+
+  /**
+   * The nearest scroll view `node` is in, the axis it scrolls along, and its offset along that
+   * axis as native last said, 0 before it has scrolled. Null where it is in none.
+   */
+  scrollOf(_node: HostNode): { scroll: HostNode; axis: ScrollAxis; offset: number } | null {
+    return null;
   }
 
   /**
