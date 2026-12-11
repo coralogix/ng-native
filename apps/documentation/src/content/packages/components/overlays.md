@@ -149,10 +149,13 @@ It opens and closes by itself, or from the app with `[(popoverOpen)]`. Bound one
 ```
 
 When a scroll view the trigger is in scrolls, the popover follows the trigger. On iOS, Android and
-macOS the nearest scroll view moves it on the native side, in the frame it moves the trigger, and it
-is flipped or shifted as JavaScript hears of the scroll; a scroll view further out moves it from
-JavaScript, a frame later. A popover whose trigger is removed goes at once. A finger that drags
-the page, outside the popover, is a scroll and not a press, so it leaves the popover open.
+macOS the nearest scroll view moves it on the native side, and it is flipped or shifted as
+JavaScript hears of the scroll; a scroll view further out moves it from JavaScript, a frame later.
+On iOS and macOS it is drawn in the frame the trigger moves. On Android, while the scroll moves, it
+is drawn one frame ahead of the trigger (about 3pt on a slow drag), and exactly with it once the
+scroll stops. Measuring the popover mid-scroll gives where it is drawn, as of the last scroll
+event. A popover whose trigger is removed goes at once. A finger that drags the page, outside the
+popover, is a scroll and not a press, so it leaves the popover open.
 `popoverHideWhenDetached` hides it while the trigger is scrolled out of that scroll view.
 
 ### Which popover

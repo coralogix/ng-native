@@ -48,6 +48,17 @@ function drawn(id: string, scroll: number): { x: number; y: number } {
   };
 }
 
+type Tree = { props?: Record<string, unknown>; childList?: Tree[]; children?: Tree[] };
+/** The engine's node with `testID` `id`, for listening on it as an app would. */
+function engineNode(at: Tree, id: string): Tree | null {
+  if (at.props?.['testID'] === id) return at;
+  for (const child of at.childList ?? at.children ?? []) {
+    const found = engineNode(child, id);
+    if (found) return found;
+  }
+  return null;
+}
+
 async function tick(ms: number): Promise<void> {
   time += ms;
   engine.advanceAnimations();
@@ -110,21 +121,36 @@ describe('an overlay at a trigger in a scroll view', () => {
     assert.deepEqual(drawn('card', 300), { x: 80, y: 20 });
   });
 
-  it('commits where native moved it once the scroll pauses, so measuring it agrees', async () => {
+  it('commits where native moved it with each scroll event, so measuring it mid-scroll agrees', async () => {
     await fireEvent.press(node('s'));
     await opened();
+    // The shadow tree, which measuring reads: its top less the transform committed with it.
+    const committed = () =>
+      (pane('card').props['top'] as number) +
+      ((pane('card').props['transform'] ?? []) as Record<string, number>[]).reduce(
+        (sum, entry) => sum + (entry['translateY'] ?? 0),
+        0,
+      );
+    // Mid-scroll, with no pause: each event moves it in the shadow tree as native draws it.
     await scrolled(40, 's', 260);
-    // The shadow tree, which measuring reads, catches up once the scroll pauses, as a sticky
-    // header's does: its top less the transform committed with it.
-    await wait(100);
-    await settle();
-    const view = pane('card');
-    const committed = ((view.props['transform'] ?? []) as Record<string, number>[]).reduce(
-      (sum, entry) => sum + (entry['translateY'] ?? 0),
-      0,
+    assert.equal(committed(), 236, 'after the first scroll event');
+    await scrolled(55, 's', 245);
+    assert.equal(committed(), 221, 'after the next, still moving');
+    assert.deepEqual(drawn('card', 55), { x: 80, y: 221 }, 'where native draws it');
+    // In the scroll event itself, before any render: a listener measuring it has it already.
+    const scroller = engineNode(app.componentRef.location.nativeElement, 'scroller')!;
+    let inEvent: number | null = null;
+    const stop = engine.setEventListener(
+      scroller as never,
+      'topScroll',
+      () => (inEvent = committed()),
     );
-    assert.equal((view.props['top'] as number) + committed, 236);
-    assert.deepEqual(drawn('card', 40), { x: 80, y: 236 }, 'and native draws it there still');
+    await fireEvent.scroll(node('scroller'), { contentOffset: { x: 0, y: 65 } });
+    stop();
+    assert.equal(inEvent, 211, 'committed in the scroll event, for a listener after it');
+    await scrolled(0, 's', 300);
+    assert.equal(committed(), 276, 'back where it opened');
+    assert.equal(pane('card').props['transform'] ?? null, null, 'with no transform left committed');
   });
 
   it('places it from the offset the scroll says, not a measure that may lag it', async () => {

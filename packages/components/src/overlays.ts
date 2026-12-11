@@ -7,6 +7,7 @@ import {
   EnvironmentInjector,
   Injectable,
   Injector,
+  Renderer2,
   RendererFactory2,
   TemplateRef,
   type ComponentRef,
@@ -267,7 +268,6 @@ export function within(node: HostNode | null, ancestor: HostNode | null): boolea
   host: {
     '[style.left.px]': 'placed()?.x ?? 0',
     '[style.top.px]': 'placed()?.y ?? 0',
-    '[style.transform]': 'shadowShift()',
     '[style.opacity]': 'visible() ? 1 : 0',
     '[class.interactive]': "visible() && state() === 'open' && overlay().interactive()",
   },
@@ -276,6 +276,7 @@ export class OverlayPane implements OnInit {
   readonly overlay = input.required<AnchoredOverlay>({ alias: 'overlayPane' });
 
   private readonly engine = inject(HostEngine);
+  private readonly renderer = inject(Renderer2);
   private readonly overlays = inject(Overlays);
   private readonly safeArea = inject(SafeArea);
   private readonly node = inject(ElementRef).nativeElement as HostNode;
@@ -301,11 +302,11 @@ export class OverlayPane implements OnInit {
    */
   private follow: { scroll: HostNode; axis: ScrollAxis; from: number } | null = null;
   /**
-   * How far native has moved it, committed once the scroll pauses so the shadow tree, which
-   * measuring reads, says where it is drawn. Native keeps drawing its own transform over it.
+   * How far native has moved it, committed in the scroll event that moved it, so the shadow tree,
+   * which measuring reads, says where it is drawn mid-scroll too. Native keeps drawing its own
+   * move over it: no commit changes a transform a native graph has set.
    */
-  protected readonly shadowShift = signal<string | null>(null);
-  private shadowTimer: ReturnType<typeof setTimeout> | undefined;
+  private shadowShift: string | null = null;
   /** The frames last measured, and where the followed scroll view was then. */
   private measured: { frames: WindowFrame[]; offset: number } | null = null;
   protected readonly visible = computed(
@@ -343,7 +344,6 @@ export class OverlayPane implements OnInit {
     inject(DestroyRef).onDestroy(() => {
       this.gone = true;
       this.stops.forEach((stop) => stop());
-      clearTimeout(this.shadowTimer);
     });
     afterNextRender(() => this.place());
     // A class or style that hides the anchor is in place once the render that set it has run.
@@ -495,7 +495,7 @@ export class OverlayPane implements OnInit {
     // Native moves it back by how far the scroll view has gone since the drive was made.
     const ahead = this.follow ? offset - this.follow.from : 0;
     const along = this.follow?.axis;
-    if (along) this.shiftShadow(along, ahead);
+    if (along) this.shiftShadow(ahead ? `translate${along.toUpperCase()}(${-ahead}px)` : null);
     this.placed.set({
       ...placed,
       ...floating,
@@ -506,12 +506,13 @@ export class OverlayPane implements OnInit {
     if (first) nextFrame(() => this.entered.set(true));
   }
 
-  /** Commit native's move of `ahead` back along `axis` once no scroll has come for a while. */
-  private shiftShadow(axis: ScrollAxis, ahead: number): void {
-    clearTimeout(this.shadowTimer);
-    const shift = ahead ? `translate${axis.toUpperCase()}(${-ahead}px)` : null;
-    if (shift === untracked(this.shadowShift)) return;
-    this.shadowTimer = setTimeout(() => this.shadowShift.set(shift), SCROLL_SETTLE_MS);
+  /** Commit `shift` now, not at the next render, so a measure straight after the scroll has it. */
+  private shiftShadow(shift: string | null): void {
+    if (shift === this.shadowShift) return;
+    this.shadowShift = shift;
+    if (shift) this.renderer.setStyle(this.node, 'transform', shift);
+    else this.renderer.removeStyle(this.node, 'transform');
+    this.engine.commit();
   }
 
   /** Released once nothing in it animates; `release` keeps one opened again meanwhile. */
@@ -521,9 +522,6 @@ export class OverlayPane implements OnInit {
     this.overlays.release(untracked(this.overlay));
   };
 }
-
-/** As long as the engine waits to commit a sticky header's move: React Native's own wait. */
-const SCROLL_SETTLE_MS = 64;
 
 /** A translate of `from` less the scroll view's offset: back by however far it has scrolled. */
 const following = (from: number): ScrollRange => ({
