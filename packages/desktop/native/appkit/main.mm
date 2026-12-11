@@ -14,6 +14,7 @@
 #import "animation-frames.h"
 #import "input-replay.h"
 #include "ngn/host-views.h"
+#include "ngn/quiet-signal.h"
 #include "ngn/worklet-host.h"
 #import "notifications.h"
 #import "undo.h"
@@ -639,7 +640,8 @@ void showAppSurfaceIfUsed() {
 // it leaves behind. A main thread that does not get to it within kTermWait is not waited for.
 void endOnTerminateSignal() {
   constexpr int64_t kTermWait = 2500 * NSEC_PER_MSEC;
-  signal(SIGTERM, SIG_IGN);
+  // Not SIG_IGN, which every program the app starts would inherit.
+  ngn::catchQuietly(SIGTERM);
   static dispatch_source_t source =
       dispatch_source_create(DISPATCH_SOURCE_TYPE_SIGNAL, SIGTERM, 0, dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0));
   dispatch_source_set_event_handler(source, ^{
