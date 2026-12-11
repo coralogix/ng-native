@@ -10952,6 +10952,26 @@ export class Engine implements HostEngine {
     return this.scrollDriver !== null;
   }
 
+  /** Where each scroll view is, as its last scroll event said: see `scrollOf`. */
+  private readonly scrollOffsets = new WeakMap<EngineNode, { x: number; y: number }>();
+
+  /** Keep where a scroll view is, for `scrollOf`, and move what a scroll timeline drives. */
+  private trackScroll(target: EngineNode | null, topLevelType: string, nativeEvent: unknown): void {
+    if (topLevelType !== 'topScroll' || !target) return;
+    const at = (nativeEvent as { contentOffset?: { x?: number; y?: number } } | null)
+      ?.contentOffset;
+    this.scrollOffsets.set(target, { x: at?.x ?? 0, y: at?.y ?? 0 });
+    if (this.scrollTimelines.has(target)) this.measuredScroll(target, nativeEvent);
+  }
+
+  /** See `HostEngine.scrollOf`. */
+  scrollOf(node: EngineNode): { scroll: EngineNode; axis: ScrollAxis; offset: number } | null {
+    const scroll = this.scrollSourceOf(node);
+    if (!scroll) return null;
+    const axis = scroll.props['horizontal'] === true ? 'x' : 'y';
+    return { scroll, axis, offset: this.scrollOffsets.get(scroll)?.[axis] ?? 0 };
+  }
+
   /** See `HostEngine.driveByScroll`. The connection waits for a commit of both views. */
   driveByScroll(
     view: EngineNode,
@@ -18452,9 +18472,7 @@ export class Engine implements HostEngine {
 
     try {
       if (topLevelType === 'topDismiss' && target) this.dismissed(target);
-      if (topLevelType === 'topScroll' && target && this.scrollTimelines.has(target)) {
-        this.measuredScroll(target, nativeEvent);
-      }
+      this.trackScroll(target, topLevelType, nativeEvent);
       this.holdSwipe(target, topLevelType, nativeEvent);
       this.trackFinger(target, topLevelType, nativeEvent);
       this.trackFocus(target, topLevelType, nativeEvent);

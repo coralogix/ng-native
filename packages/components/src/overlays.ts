@@ -24,7 +24,13 @@ import {
   type WritableSignal,
 } from '@angular/core';
 import { Menus, SafeArea } from '@ng-native/device';
-import { HostEngine, type HostNode, type WindowFrame } from '@ng-native/fabric';
+import {
+  HostEngine,
+  type HostNode,
+  type ScrollAxis,
+  type ScrollRange,
+  type WindowFrame,
+} from '@ng-native/fabric';
 import {
   placeFloating,
   type FloatingAlign,
@@ -84,7 +90,7 @@ export interface AnchoredOverlay {
   dismiss(): void;
   /** Drawn and placed for the first time. */
   shown?(pane: HostNode): void;
-  /** A scroll view the anchor is in scrolled. Without it, the overlay follows the anchor. */
+  /** A scroll view the anchor is in scrolled. The overlay follows the anchor either way. */
   scrolled?(): void;
   /** The pointer came onto the overlay, or left it. */
   hovered?(inside: boolean): void;
@@ -261,6 +267,7 @@ export function within(node: HostNode | null, ancestor: HostNode | null): boolea
   host: {
     '[style.left.px]': 'placed()?.x ?? 0',
     '[style.top.px]': 'placed()?.y ?? 0',
+    '[style.transform]': 'shadowShift()',
     '[style.opacity]': 'visible() ? 1 : 0',
     '[class.interactive]': "visible() && state() === 'open' && overlay().interactive()",
   },
@@ -287,6 +294,20 @@ export class OverlayPane implements OnInit {
   private readonly detached = signal(false);
   /** Scroll views the anchor is in that have scrolled while open, checked for `detached`. */
   private readonly scrolled = new Set<HostNode>();
+  /**
+   * The scroll view native moves this with on every frame it scrolls, before JavaScript hears of
+   * it, and where that scroll view was as the drive was made. `placed` is where it is drawn with
+   * the scroll view there: native moves it back by however far the scroll view has gone since.
+   */
+  private follow: { scroll: HostNode; axis: ScrollAxis; from: number } | null = null;
+  /**
+   * How far native has moved it, committed once the scroll pauses so the shadow tree, which
+   * measuring reads, says where it is drawn. Native keeps drawing its own transform over it.
+   */
+  protected readonly shadowShift = signal<string | null>(null);
+  private shadowTimer: ReturnType<typeof setTimeout> | undefined;
+  /** The frames last measured, and where the followed scroll view was then. */
+  private measured: { frames: WindowFrame[]; offset: number } | null = null;
   protected readonly visible = computed(
     () => this.placed() !== null && !(this.detached() && this.overlay().hideWhenDetached()),
   );
@@ -322,6 +343,7 @@ export class OverlayPane implements OnInit {
     inject(DestroyRef).onDestroy(() => {
       this.gone = true;
       this.stops.forEach((stop) => stop());
+      clearTimeout(this.shadowTimer);
     });
     afterNextRender(() => this.place());
     // A class or style that hides the anchor is in place once the render that set it has run.
@@ -385,12 +407,33 @@ export class OverlayPane implements OnInit {
     });
     listen(this.layer, 'topLayout', () => this.place());
     listen(overlay.anchor, 'topLayout', () => this.place());
+    // The nearest scroll view moves it on the native side, in the frame it moves the anchor.
+    const around = this.engine.drivesScroll ? this.engine.scrollOf(overlay.anchor) : null;
+    const drive =
+      around &&
+      this.engine.driveByScroll(
+        this.node,
+        around.scroll,
+        around.axis,
+        following(around.offset),
+        [],
+        around.offset,
+      );
+    if (around && drive) {
+      this.follow = { scroll: around.scroll, axis: around.axis, from: around.offset };
+      this.scrolled.add(around.scroll);
+      this.stops.push(() => drive.stop());
+    }
     for (let at = overlay.anchor.parent; at; at = at.parent) {
       const scrollView = at;
-      listen(scrollView, 'topScroll', () => {
+      listen(scrollView, 'topScroll', (event) => {
         this.scrolled.add(scrollView);
-        if (overlay.scrolled) overlay.scrolled();
-        else this.place();
+        overlay.scrolled?.();
+        const follow = this.follow;
+        if (scrollView !== follow?.scroll) return this.place();
+        const offset = (event as { nativeEvent?: { contentOffset?: Record<ScrollAxis, number> } })
+          .nativeEvent?.contentOffset?.[follow.axis];
+        this.scrolledTo(offset ?? 0);
       });
       // The screen it is on going: another pushed over it, or another tab chosen. It stays mounted.
       if (overlay.anchorHidden) listen(at, 'topWillDisappear', () => overlay.anchorHidden!());
@@ -407,12 +450,33 @@ export class OverlayPane implements OnInit {
     nodes.forEach((node, at) =>
       this.engine.measure(node, (frame) => {
         frames[at] = frame;
-        if (--waiting === 0) this.settle(overlay, frames);
+        if (--waiting > 0) return;
+        const offset = this.follow ? (this.engine.scrollOf(overlay.anchor)?.offset ?? 0) : 0;
+        this.measured = { frames, offset };
+        this.settle(overlay, frames, offset);
       }),
     );
   }
 
-  private settle(overlay: AnchoredOverlay, [window, anchor, own, ...clips]: WindowFrame[]): void {
+  /**
+   * The followed scroll view scrolled to `offset`: the anchor has moved by as much since it was
+   * measured, which needs no measuring. Native has moved this already; what changes here is only
+   * what native cannot do, a flip or a shift.
+   */
+  private scrolledTo(offset: number): void {
+    const { measured, follow } = this;
+    if (!measured || !follow) return this.place();
+    const [window, anchor, ...rest] = measured.frames;
+    const moved = { ...anchor!, [follow.axis]: anchor![follow.axis] - (offset - measured.offset) };
+    this.settle(untracked(this.overlay), [window!, moved, ...rest], offset);
+  }
+
+  /** Place it at the frames measured, with the followed scroll view at `offset`. */
+  private settle(
+    overlay: AnchoredOverlay,
+    [window, anchor, own, ...clips]: WindowFrame[],
+    offset: number,
+  ): void {
     const insets = untracked(this.safeArea.insets);
     const boundary = {
       x: window.x + insets.left,
@@ -428,9 +492,26 @@ export class OverlayPane implements OnInit {
       boundary,
     });
     const first = untracked(this.placed) === null;
-    this.placed.set({ ...placed, ...floating, x: placed.x - window.x, y: placed.y - window.y });
+    // Native moves it back by how far the scroll view has gone since the drive was made.
+    const ahead = this.follow ? offset - this.follow.from : 0;
+    const along = this.follow?.axis;
+    if (along) this.shiftShadow(along, ahead);
+    this.placed.set({
+      ...placed,
+      ...floating,
+      x: placed.x - window.x + (along === 'x' ? ahead : 0),
+      y: placed.y - window.y + (along === 'y' ? ahead : 0),
+    });
     this.detached.set(clips.some((clip) => !overlaps(anchor, clip)));
     if (first) nextFrame(() => this.entered.set(true));
+  }
+
+  /** Commit native's move of `ahead` back along `axis` once no scroll has come for a while. */
+  private shiftShadow(axis: ScrollAxis, ahead: number): void {
+    clearTimeout(this.shadowTimer);
+    const shift = ahead ? `translate${axis.toUpperCase()}(${-ahead}px)` : null;
+    if (shift === untracked(this.shadowShift)) return;
+    this.shadowTimer = setTimeout(() => this.shadowShift.set(shift), SCROLL_SETTLE_MS);
   }
 
   /** Released once nothing in it animates; `release` keeps one opened again meanwhile. */
@@ -440,6 +521,15 @@ export class OverlayPane implements OnInit {
     this.overlays.release(untracked(this.overlay));
   };
 }
+
+/** As long as the engine waits to commit a sticky header's move: React Native's own wait. */
+const SCROLL_SETTLE_MS = 64;
+
+/** A translate of `from` less the scroll view's offset: back by however far it has scrolled. */
+const following = (from: number): ScrollRange => ({
+  input: [from - 1e7, from + 1e7],
+  output: [1e7, -1e7],
+});
 
 const overlaps = (a: WindowFrame, b: WindowFrame): boolean =>
   a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;

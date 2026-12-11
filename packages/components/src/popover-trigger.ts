@@ -182,7 +182,8 @@ export class PopoverTrigger implements OnChanges {
       ];
       onCleanup(() => stops.forEach((stop) => stop()));
     });
-    inject(DestroyRef).onDestroy(() => this.overlays.close(this.overlay));
+    // At once: its trigger gone, a fade would point at where it was.
+    inject(DestroyRef).onDestroy(() => this.overlays.close(this.overlay, true));
   }
 
   ngOnChanges(changes: SimpleChanges): void {

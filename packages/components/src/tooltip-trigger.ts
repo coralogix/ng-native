@@ -195,7 +195,8 @@ export class TooltipTrigger {
     pane: signal(null),
     dismiss: () => this.tooltips.hide(this),
     scrolled: () => this.tooltips.hide(this),
-    anchorHidden: () => this.tooltips.hide(this),
+    // Gone at once, as Floating UI hides one whose reference is hidden: a fade would point at nothing.
+    anchorHidden: () => this.tooltips.hide(this, true),
     hovered: (inside) => (inside ? this.tooltips.stay(this) : this.tooltips.leave(this)),
   };
 
@@ -233,7 +234,8 @@ export class TooltipTrigger {
     ];
     inject(DestroyRef).onDestroy(() => {
       for (const stop of stops) stop();
-      this.tooltips.hide(this);
+      // At once: its trigger gone, a fade would point at where it was.
+      this.tooltips.hide(this, true);
     });
   }
 

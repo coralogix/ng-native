@@ -67,6 +67,9 @@ describe('a popover drawn by the app', () => {
     const before = popoverOffsets();
     instance.scroller().scrollTo({ y: 100, animated: false });
     await until(() => Math.abs(measure(screen.getByTestId('anchor'))!.y - before.anchor.y) > 50);
+    // Native moves the card as it scrolls; the shadow tree measuring reads has it there once the
+    // scroll pauses, as it has a sticky header.
+    await new Promise((resolve) => setTimeout(resolve, 100));
     await cardPlaced();
     const after = popoverOffsets();
     expect(after.anchor.y).toBeLessThan(before.anchor.y - 50);

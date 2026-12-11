@@ -98,7 +98,9 @@ tooltip then takes no pointer at all. Escape, losing focus, a press on the eleme
 scroll view the element is in close it too, and so do the element being removed or hidden
 (`display: none` on it or a view around it), the screen it is on being covered by another or left
 for another tab, its window losing focus, and the app leaving the foreground. `tooltipDisabled`
-opens none, and closes one that is open.
+opens none, and closes one that is open. A tooltip that a scroll closes follows the element while
+it animates out. One whose element is removed, hidden or covered goes at once, with no animation,
+as Floating UI hides one whose element is hidden: there is nothing left for it to point at.
 
 The text is the element's accessibility hint, which VoiceOver on macOS reads as its help, so the
 tooltip itself is hidden from screen readers, and it never takes focus. `tooltipData` reaches the
@@ -146,7 +148,10 @@ It opens and closes by itself, or from the app with `[(popoverOpen)]`. Bound one
 <pressable [popoverTrigger]="share" [(popoverOpen)]="sharing">...</pressable>
 ```
 
-When a scroll view the trigger is in scrolls, the popover follows the trigger. A finger that drags
+When a scroll view the trigger is in scrolls, the popover follows the trigger. On iOS, Android and
+macOS the nearest scroll view moves it on the native side, in the frame it moves the trigger, and it
+is flipped or shifted as JavaScript hears of the scroll; a scroll view further out moves it from
+JavaScript, a frame later. A popover whose trigger is removed goes at once. A finger that drags
 the page, outside the popover, is a scroll and not a press, so it leaves the popover open.
 `popoverHideWhenDetached` hides it while the trigger is scrolled out of that scroll view.
 
@@ -210,18 +215,32 @@ the style it goes to, so it opens over 150ms and closes over 100ms:
   transform-origin: top;
 }
 @media (prefers-reduced-motion: reduce) {
-  .tip,
-  .tip[data-state='closed'] {
-    transform: scale(1);
-    transition-duration: 0s;
+  .tip[data-state][data-side] {
+    transform: none;
+    transition-property: opacity;
   }
 }
 ```
 
 A bubble with an arrow that is shifted in from the screen's edge has its arrow off its middle,
 so scaling it about `transform-origin` moves the arrow's point off the trigger while it animates.
-Scale it about the point instead: bind `translateX(a) scale(s) translateX(-a)`, with `a` the
-template's `arrow` and `s` 0.9 or 1 for the state (`translateY` on the left and right).
+Scale it about the point instead. Bind the template's `arrow` as a custom property,
+`[style.--arrow]="arrow + 'px'"`, and move over to the point, scale and move back, in the CSS, so
+the Reduce Motion rule above still takes the scale away:
+
+```css
+.tip[data-side='top'],
+.tip[data-side='bottom'] {
+  transform: translateX(var(--arrow)) scale(1) translateX(calc(-1 * var(--arrow)));
+}
+.tip[data-state='closed'][data-side='top'],
+.tip[data-state='closed'][data-side='bottom'] {
+  transform: translateX(var(--arrow)) scale(0.9) translateX(calc(-1 * var(--arrow)));
+}
+```
+
+The same with `translateY` on the left and right. Keep the Reduce Motion rule after these: its
+`.tip[data-state][data-side]` is as specific as they are, so it wins by coming last.
 
 A popover that slides in from its trigger, whichever side it settled on:
 
@@ -255,7 +274,7 @@ A popover that slides in from its trigger, whichever side it settled on:
 @media (prefers-reduced-motion: reduce) {
   .pop,
   .pop[data-state='closed'] {
-    transition-duration: 0s;
+    transition-property: opacity;
   }
 }
 @media (prefers-reduced-motion: no-preference) {
@@ -276,8 +295,8 @@ A popover that slides in from its trigger, whichever side it settled on:
 
 `prefers-reduced-motion` follows the system's Reduce Motion setting on iOS, Android and macOS once
 `watchConditions(app.engine)` runs, as a generated app's `main.ts` has it (see
-[accessibility](/packages/device/accessibility)), so with it on, both appear and go at once, with no
-animation.
+[accessibility](/packages/device/accessibility)), so with it on, both fade in and out where they
+are, with no movement: Reduce Motion takes away motion, not every change.
 
 Keyframes work the same way, on `[data-state='open']` and `[data-state='closed']`. Angular's
 `animate.leave` on an element of the template keeps the overlay drawn too, but Angular cannot call a

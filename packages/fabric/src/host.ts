@@ -245,6 +245,14 @@ export abstract class HostEngine {
   }
 
   /**
+   * The nearest scroll view `node` is in, the axis it scrolls along, and its offset along that
+   * axis as native last said, 0 before it has scrolled. Null where it is in none.
+   */
+  scrollOf(_node: HostNode): { scroll: HostNode; axis: ScrollAxis; offset: number } | null {
+    return null;
+  }
+
+  /**
    * Move `view` by `scroll`'s offset along `axis` on the native side, through `range`, keeping
    * `statics` in its transform. `from` is where the caller knows `scroll` to be, for native to
    * start from until its next scroll event. Null when the host cannot, and the caller moves the
