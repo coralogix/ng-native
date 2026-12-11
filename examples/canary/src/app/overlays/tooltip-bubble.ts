@@ -16,7 +16,7 @@ import { Text, View, type FloatingSide } from '@ng-native/components';
       [attr.data-side]="side()"
       [attr.data-state]="state()"
       [attr.data-motion]="motion()"
-      [style.transform]="motion() ? scaled() : null"
+      [style.--arrow]="arrow() + 'px'"
       [style.max-width.px]="availableWidth()"
     >
       <view
@@ -58,16 +58,37 @@ import { Text, View, type FloatingSide } from '@ng-native/components';
     .tip[data-side='right'] {
       flex-direction: row;
     }
-    /* Fades and scales in as it opens and out as it closes, about the arrow's point: scaled(). */
+    /*
+     * Fades and scales in as it opens and out as it closes. It scales about the arrow's point
+     * rather than the middle of the edge it is on, so the point stays on the trigger's centre line
+     * in every frame, also when the bubble is shifted in from the screen's edge: over to the point,
+     * scaled, and back. The edge is the transform-origin below.
+     */
     .tip[data-motion] {
       transition-property: opacity, transform;
       transition-duration: 150ms;
       transition-timing-function: ease-out;
     }
+    .tip[data-motion][data-side='top'],
+    .tip[data-motion][data-side='bottom'] {
+      transform: translateX(var(--arrow)) scale(1) translateX(calc(-1 * var(--arrow)));
+    }
+    .tip[data-motion][data-side='left'],
+    .tip[data-motion][data-side='right'] {
+      transform: translateY(var(--arrow)) scale(1) translateY(calc(-1 * var(--arrow)));
+    }
     .tip[data-motion][data-state='closed'] {
       opacity: 0;
       transition-duration: 100ms;
       transition-timing-function: ease-in;
+    }
+    .tip[data-motion][data-state='closed'][data-side='top'],
+    .tip[data-motion][data-state='closed'][data-side='bottom'] {
+      transform: translateX(var(--arrow)) scale(0.9) translateX(calc(-1 * var(--arrow)));
+    }
+    .tip[data-motion][data-state='closed'][data-side='left'],
+    .tip[data-motion][data-state='closed'][data-side='right'] {
+      transform: translateY(var(--arrow)) scale(0.9) translateY(calc(-1 * var(--arrow)));
     }
     .tip[data-motion='slow'] {
       transition-duration: 600ms;
@@ -87,11 +108,11 @@ import { Text, View, type FloatingSide } from '@ng-native/components';
     .tip[data-side='right'] {
       transform-origin: left;
     }
-    /* Reduce Motion: in and out at once, with no fade and no scale. */
+    /* Reduce Motion: it fades in and out where it is, with no scale. */
     @media (prefers-reduced-motion: reduce) {
-      .tip[data-motion],
-      .tip[data-motion][data-state='closed'] {
-        transition-duration: 0s;
+      .tip[data-motion][data-state][data-side] {
+        transition-property: opacity;
+        transform: none;
       }
     }
     .pill {
@@ -153,16 +174,6 @@ export class TooltipBubble {
   readonly motion = input<'normal' | 'slow' | null>(null);
 
   protected readonly across = computed(() => this.side() === 'top' || this.side() === 'bottom');
-  /**
-   * Scaled about the arrow's point rather than the middle of the edge it is on, so the point stays
-   * on the trigger's centre line in every frame, also when the bubble is shifted in from the
-   * screen's edge: over to the point, scaled, and back. The edge is the `transform-origin` above.
-   */
-  protected readonly scaled = computed(() => {
-    const axis = this.across() ? 'X' : 'Y';
-    const scale = this.state() === 'closed' ? 0.9 : 1;
-    return `translate${axis}(${this.arrow()}px) scale(${scale}) translate${axis}(${-this.arrow()}px)`;
-  });
   protected readonly size = computed(() => this.arrowSize());
   /** The turned square whose diagonal is the box's long side. */
   protected readonly square = computed(() => this.arrowSize() / Math.SQRT2);
