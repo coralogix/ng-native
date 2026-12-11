@@ -1,5 +1,6 @@
-import { Component, signal } from '@angular/core';
-import { OverlayOutlet } from '../../components/src/overlay-outlet.ts';
+import { Component, inject, signal } from '@angular/core';
+import { OverlayTooltip, Overlays } from '../../components/src/overlays.ts';
+import { Modal } from '../../components/src/modal.ts';
 import { PopoverTrigger } from '../../components/src/popover-trigger.ts';
 import { Pressable } from '../../components/src/pressable.ts';
 import { ScrollView } from '../../components/src/scroll-view.ts';
@@ -12,7 +13,8 @@ import type { FloatingAlign, FloatingSide } from '../../components/src/place-flo
 @Component({
   selector: 'x-overlays',
   imports: [
-    OverlayOutlet,
+    Modal,
+    OverlayTooltip,
     PopoverTrigger,
     Pressable,
     ScrollView,
@@ -58,6 +60,22 @@ import type { FloatingAlign, FloatingSide } from '../../components/src/place-flo
       (popoverOpenChange)="asked.push($event)"
     ></pressable>
     <view nativeID="elsewhere" testID="elsewhere"></view>
+    <view testID="around" [style.display]="aroundHidden() ? 'none' : 'flex'">
+      <pressable
+        nativeID="h"
+        testID="h"
+        tooltipTrigger="Hidden soon"
+        [style.display]="hidden() ? 'none' : 'flex'"
+      ></pressable>
+    </view>
+    @if (present()) {
+      <pressable nativeID="r" testID="r" tooltipTrigger="Removed soon"></pressable>
+    }
+    @if (dialog()) {
+      <modal testID="dialog">
+        <pressable nativeID="m" testID="m" tooltipTrigger="In the dialog"></pressable>
+      </modal>
+    }
     <ng-template #menu let-close let-side="side">
       <view nativeID="popover" testID="popover">
         @if (field()) {
@@ -67,28 +85,34 @@ import type { FloatingAlign, FloatingSide } from '../../components/src/place-flo
         <text testID="popover-side">{{ side }}</text>
       </view>
     </ng-template>
-    <overlay-outlet nativeID="outlet" [openDelay]="40" [skipDelay]="150" [closeDelay]="30">
-      <ng-template
-        let-text
-        let-data="data"
-        let-side="side"
-        let-align="align"
-        let-arrow="arrow"
-        let-availableWidth="availableWidth"
-      >
-        <view nativeID="bubble" testID="bubble">
-          <text testID="words">{{ text }}</text>
-          <text testID="data">{{ data?.keys }}</text>
-          <text testID="side">{{ side }}</text>
-          <text testID="align">{{ align }}</text>
-          <text testID="arrow">{{ arrow }}</text>
-          <text testID="available">{{ availableWidth }}</text>
-        </view>
-      </ng-template>
-    </overlay-outlet>
+    <ng-template
+      overlayTooltip
+      let-text
+      let-data="data"
+      let-side="side"
+      let-align="align"
+      let-arrow="arrow"
+      let-availableWidth="availableWidth"
+    >
+      <view nativeID="bubble" testID="bubble">
+        <text testID="words">{{ text }}</text>
+        <text testID="data">{{ data?.keys }}</text>
+        <text testID="side">{{ side }}</text>
+        <text testID="align">{{ align }}</text>
+        <text testID="arrow">{{ arrow }}</text>
+        <text testID="available">{{ availableWidth }}</text>
+      </view>
+    </ng-template>
   `,
 })
 export class OverlaysFixture {
+  constructor() {
+    const overlays = inject(Overlays);
+    overlays.openDelay = 40;
+    overlays.skipDelay = 150;
+    overlays.closeDelay = 30;
+  }
+
   readonly words = signal('Close');
   readonly disabled = signal(false);
   readonly openDelay = signal<number | undefined>(undefined);
@@ -100,4 +124,8 @@ export class OverlaysFixture {
   readonly field = signal(false);
   readonly controlled = signal(false);
   readonly asked: boolean[] = [];
+  readonly hidden = signal(false);
+  readonly aroundHidden = signal(false);
+  readonly present = signal(true);
+  readonly dialog = signal(false);
 }

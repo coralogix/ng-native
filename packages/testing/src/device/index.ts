@@ -80,6 +80,14 @@ export async function render<T>(
     parent,
   );
   injectors.push(environmentInjector);
+  // A view attached to the render's own ApplicationRef (the layer `Overlays` draws in, a CDK
+  // portal's) is checked with the host's, which is the one that ticks.
+  const own = environmentInjector.get(ApplicationRef);
+  const host = harness().app.applicationRef;
+  if (own !== host) {
+    own.attachView = (view) => host.attachView(view);
+    own.detachView = (view) => host.detachView(view);
+  }
   const componentRef = harness().slot().createComponent(component, { environmentInjector });
   for (const [name, value] of Object.entries(options.inputs ?? {})) {
     componentRef.setInput(name, value);

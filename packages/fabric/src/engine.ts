@@ -11484,7 +11484,7 @@ export class Engine implements HostEngine {
   }
 
   /** The page a box is on: the nearest view that holds one, or the root. */
-  private pageOf(node: EngineNode): EngineNode | null {
+  private pageAround(node: EngineNode): EngineNode | null {
     let page = node.parent;
     while (page?.parent && !page.page && !FIXED_BOUNDARIES.has(viewNameOf(page))) {
       page = page.parent;
@@ -11527,7 +11527,7 @@ export class Engine implements HostEngine {
     if (node.fixedTo !== undefined) return this.unpinFixed(node, position);
     // A view that is moved loses its touch: one a finger is on is moved when the finger lifts.
     if (isWithin(this.fingerOn, node)) return void this.fixedUnderFinger.add(node);
-    const page = position === 'fixed' ? this.pageOf(node) : this.placedAbove(node);
+    const page = position === 'fixed' ? this.pageAround(node) : this.placedAbove(node);
     if (!page || !(this.pinsToPage(node, page, position) || fixedToContent(node, position))) {
       return;
     }
@@ -12958,7 +12958,7 @@ export class Engine implements HostEngine {
   private boxesFor(node: EngineNode, position: unknown) {
     if (position !== 'absolute' && position !== 'fixed') return null;
     const block = node.fixedTo ?? this.containingBlock(node);
-    const page = position === 'fixed' ? (this.pageOf(node) ?? block) : block;
+    const page = position === 'fixed' ? (this.pageAround(node) ?? block) : block;
     const [box, by] = [this.boxOf(node), this.paddingBox(block)];
     if (!box || !by) return null;
     const area = this.areaFor(node, block, page, by);
@@ -18034,6 +18034,23 @@ export class Engine implements HostEngine {
   dispatchCommand(node: EngineNode, name: string, args: readonly unknown[] = []): void {
     const handle = node.committed?.handle;
     if (handle && this.fabric.dispatchCommand) this.fabric.dispatchCommand(handle, name, args);
+  }
+
+  rootNode(): EngineNode | null {
+    return this.disposed ? null : this.root;
+  }
+
+  pageOf(node: EngineNode): EngineNode | null {
+    return this.disposed ? null : this.pageAround(node);
+  }
+
+  displayed(node: EngineNode): boolean {
+    for (let at: EngineNode | null = node; at; at = at.parent) {
+      if (at.nodeKind !== 'element') continue;
+      this.styles.resolve(at, this.styleEpoch);
+      if (readStyle(at, 'display') === 'none') return false;
+    }
+    return true;
   }
 
   focusForAccessibility(node: EngineNode): void {

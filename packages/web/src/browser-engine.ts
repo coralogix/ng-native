@@ -213,7 +213,15 @@ export class BrowserEngine extends HostEngine {
     el.setAttribute('ngSkipHydration', '');
     this.roots.add(node);
     this.owned.add(node);
+    this.lastRoot = node;
     return node;
+  }
+
+  /** The mount point wrapped last: the app's, on a page with one. */
+  private lastRoot: BrowserNode | null = null;
+
+  override rootNode(): BrowserNode | null {
+    return this.lastRoot;
   }
 
   /**

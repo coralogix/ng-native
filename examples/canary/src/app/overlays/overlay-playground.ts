@@ -11,7 +11,7 @@ import {
 } from '@ng-native/components';
 import { NativeHeader } from '@ng-native/router';
 
-/** Each option the triggers and the outlet take, and the values a tap cycles through. */
+/** Each option the triggers and `Overlays` take, and the values a tap cycles through. */
 const CONTROLS = {
   side: ['top', 'right', 'bottom', 'left'],
   align: ['center', 'start', 'end'],
@@ -27,7 +27,7 @@ const CONTROLS = {
   flipAlignment: [true, false],
   position: ['center', 'top edge', 'bottom edge', 'left edge', 'right edge', 'top-left corner'],
   text: ['short', 'long'],
-  tooltipOpenDelay: ['outlet', 0, 1000],
+  tooltipOpenDelay: ['default', 0, 1000],
   tooltipDisabled: [false, true],
   tooltipDisableHoverableContent: [false, true],
   tooltipData: ['shortcut', 'none'],
@@ -45,7 +45,7 @@ const GROUPS: { title: string; keys: Key[] }[] = [
   { title: 'Placement, both triggers', keys: KEYS.slice(0, 12) },
   { title: 'Where the trigger is', keys: ['position', 'text'] },
   { title: 'Tooltip', keys: KEYS.slice(14, 18) },
-  { title: 'Outlet timing', keys: ['openDelay', 'skipDelay', 'closeDelay'] },
+  { title: 'Tooltip timing', keys: ['openDelay', 'skipDelay', 'closeDelay'] },
   { title: 'Popover', keys: ['popoverHideWhenDetached'] },
 ];
 
@@ -59,7 +59,7 @@ const SPOTS: Record<Values['position'], Record<string, string>> = {
 };
 
 /**
- * Every option of `tooltipTrigger`, `popoverTrigger` and `<overlay-outlet>` on one screen, each a
+ * Every option of `tooltipTrigger`, `popoverTrigger` and `Overlays` on one screen, each a
  * chip a tap cycles. A finger opens no tooltip, so on a phone "Show tooltip" opens it from code; with
  * a mouse, hover the trigger. Change an option while one is open to watch it placed again.
  */
@@ -83,7 +83,7 @@ const SPOTS: Record<Values['position'], Record<string, string>> = {
           [tooltipTrigger]="text()"
           [tooltipData]="data()"
           [tooltipDisabled]="v().tooltipDisabled"
-          [tooltipOpenDelay]="v().tooltipOpenDelay === 'outlet' ? undefined : v().tooltipOpenDelay"
+          [tooltipOpenDelay]="v().tooltipOpenDelay === 'default' ? undefined : v().tooltipOpenDelay"
           [tooltipDisableHoverableContent]="v().tooltipDisableHoverableContent"
           [tooltipSide]="v().side"
           [tooltipAlign]="v().align"
@@ -234,7 +234,7 @@ export class OverlayPlayground {
   protected readonly text = computed(() =>
     this.v().text === 'short'
       ? 'A tooltip'
-      : 'A long tooltip that wraps against availableWidth, the room the outlet leaves inside the safe area',
+      : 'A long tooltip that wraps against availableWidth, the room left inside the safe area',
   );
   protected readonly data = computed(() => ({
     keys: this.v().tooltipData === 'shortcut' ? '⌘K' : null,
@@ -269,7 +269,7 @@ export class OverlayPlayground {
     return Object.fromEntries(KEYS.map((key) => [key, CONTROLS[key][0]])) as Values;
   }
 
-  /** The outlet's timing lives on the service the outlet writes to: set here for this screen. */
+  /** The tooltips' timing lives on `Overlays`: set here for this screen. */
   private applyTiming(): void {
     const { openDelay, skipDelay, closeDelay } = this.v();
     Object.assign(this.overlays, { openDelay, skipDelay, closeDelay });

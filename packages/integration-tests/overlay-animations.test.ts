@@ -1,5 +1,5 @@
 /**
- * How `<overlay-outlet>` animates an overlay in and out. Its template is given `state`, `closed`
+ * How `Overlays` animates an overlay in and out. Its template is given `state`, `closed`
  * while it is measured and `open` once it is placed and a frame has been drawn, so a transition or
  * keyframes on it start where the overlay is. Closed, the pane stays drawn until what `closed`
  * started has ended, taking no pointer and hidden from screen readers, and is then removed; one
@@ -57,7 +57,7 @@ before(async () => {
   const mod = await compileFixture('fixtures/overlay-animations.ts');
   app = await render(mod['OverlayAnimationsFixture'] as Type<Fixture>, { now: () => time });
   engine = app.componentRef.injector.get(Engine);
-  app.fabric.frames.set('outlet', { x: 0, y: 0, width: 800, height: 600 });
+  app.fabric.frames.set('overlays', { x: 0, y: 0, width: 800, height: 600 });
   app.fabric.frames.set('View', { x: 0, y: 0, width: 80, height: 24 });
   app.fabric.frames.set('p', { x: 380, y: 200, width: 40, height: 20 });
   app.fabric.frames.set('k', { x: 380, y: 300, width: 40, height: 20 });

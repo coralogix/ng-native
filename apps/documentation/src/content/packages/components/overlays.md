@@ -7,17 +7,23 @@ art: overlays
 # Tooltips and popovers
 
 `tooltipTrigger` and `popoverTrigger` open an overlay at an element, drawn with the app's own
-template and CSS by one `<overlay-outlet>`. Where it goes is `placeFloating`, the placement Floating
-UI and Radix use: a side and an alignment, a gap, a flip to another side when there is no room, a
-shift to stay inside the window, an offset for an arrow, and the room left for the overlay.
+template and CSS over the window the element is in. Where it goes is `placeFloating`, the placement
+Floating UI and Radix use: a side and an alignment, a gap, a flip to another side when there is no
+room, a shift to stay inside the window, an offset for an arrow, and the room left for the overlay.
 
 The other two are the system's own: `tooltip="Close"` on a view is AppKit's tooltip on macOS, and a
 `<modal [anchor]>` is a native popover (see [Which popover](#which-popover)).
 
 ## The smallest useful example
 
-The outlet goes once, last in the app's root, so what it draws is over everything else. Its template
-is the tooltips' look.
+Nothing else goes in the app: as the first overlay opens in a window, `Overlays` puts a layer last
+in that window's root, filling it, so the overlay is drawn over everything else, and keeps it there
+for the window's life. An element in a `<modal>`, a sheet or a screen of a native stack gets its
+overlays in a layer last in that, which is presented over the root, so a tooltip in a dialog is
+drawn over the dialog; that layer goes with it. The layer takes the pointer only where an overlay
+that takes it is drawn.
+A tooltip is a plain dark pill with its text until the window has an `overlayTooltip` template,
+the tooltips' look:
 
 ```angular-html
 <pressable tooltipTrigger="Hide the sidebar" tooltipSide="bottom" [tooltipSideOffset]="6">
@@ -32,17 +38,18 @@ is the tooltips' look.
   </view>
 </ng-template>
 
-<overlay-outlet>
-  <ng-template let-text let-side="side" let-arrow="arrow">
-    <view class="tip" [attr.data-side]="side">
-      <view class="arrow" [style.left.px]="arrow"><view class="point"></view></view>
-      <view class="pill"
-        ><text>{{ text }}</text></view
-      >
-    </view>
-  </ng-template>
-</overlay-outlet>
+<ng-template overlayTooltip let-text let-side="side" let-arrow="arrow">
+  <view class="tip" [attr.data-side]="side">
+    <view class="arrow" [style.left.px]="arrow"><view class="point"></view></view>
+    <view class="pill"
+      ><text>{{ text }}</text></view
+    >
+  </view>
+</ng-template>
 ```
+
+`overlayTooltip` goes anywhere in a window, once, usually in its root component, and its CSS is
+that component's. An app with several windows gives each window's root one.
 
 The arrow is the half of a turned square that its 14 by 7 box shows, so all of it is inside the
 tooltip and `tooltipSideOffset` is the gap between its point and the element. This covers `top` and
@@ -80,16 +87,18 @@ tooltip and `tooltipSideOffset` is the gap between its point and the element. Th
 
 ## A tooltip
 
-A tooltip opens after the outlet's `openDelay` (500ms) of a mouse or trackpad resting on the
-element, or the element's own `tooltipOpenDelay`. It opens at once when the keyboard moves focus to
+A tooltip opens after `openDelay` (500ms) of a mouse or trackpad resting on the element, or the
+element's own `tooltipOpenDelay`. It opens at once when the keyboard moves focus to
 the element, and at once on another element entered within `skipDelay` (300ms) of one closing.
 
 As the pointer leaves, it stays for `closeDelay` (100ms), long enough to move onto it, and stays
 while the pointer is on it, so its text can be read (WCAG 1.4.13).
 `tooltipDisableHoverableContent` closes it as the pointer leaves the element instead, and the
 tooltip then takes no pointer at all. Escape, losing focus, a press on the element and a scroll of a
-scroll view the element is in close it too. `tooltipDisabled` opens none, and closes one that is
-open.
+scroll view the element is in close it too, and so do the element being removed or hidden
+(`display: none` on it or a view around it), the screen it is on being covered by another or left
+for another tab, its window losing focus, and the app leaving the foreground. `tooltipDisabled`
+opens none, and closes one that is open.
 
 The text is the element's accessibility hint, which VoiceOver on macOS reads as its help, so the
 tooltip itself is hidden from screen readers, and it never takes focus. `tooltipData` reaches the
@@ -98,16 +107,25 @@ template as `let-data`, for a tooltip that shows more than text, such as a short
 ```angular-html
 <pressable tooltipTrigger="Save" [tooltipData]="{ keys: '⌘S' }">...</pressable>
 
-<overlay-outlet>
-  <ng-template let-text let-data="data">
-    <view class="pill">
-      <text>{{ text }}</text>
-      @if (data?.keys) {
-        <text class="keys">{{ data.keys }}</text>
-      }
-    </view>
-  </ng-template>
-</overlay-outlet>
+<ng-template overlayTooltip let-text let-data="data">
+  <view class="pill">
+    <text>{{ text }}</text>
+    @if (data?.keys) {
+      <text class="keys">{{ data.keys }}</text>
+    }
+  </view>
+</ng-template>
+```
+
+The three delays are the app's, on the `Overlays` service, set once as the app starts:
+
+```ts
+import { Overlays } from '@ng-native/components';
+
+const overlays = inject(Overlays);
+overlays.openDelay = 700;
+overlays.skipDelay = 300;
+overlays.closeDelay = 100;
 ```
 
 ## A popover
@@ -144,9 +162,9 @@ the options below and drawn inside the window.
 
 Every overlay's template is given `state`, `open` or `closed`, for a transition or keyframes on it,
 and `side` and `align`, so it can come from the side it opened on. Bind them onto the template's
-own element: the app's stylesheet reaches only the app's elements, not the outlet's.
+own element: the app's stylesheet reaches only the app's elements, not the layer's.
 
-- It is `closed` while the outlet measures the overlay, hidden, and `open` once it is placed and a
+- It is `closed` while the overlay is measured, hidden, and `open` once it is placed and a
   frame has been drawn, so an animation starts where the overlay is, from its first frame.
 - Closed, the overlay stays drawn until every transition and keyframes in it that `closed` started
   has ended, and is then taken away. Meanwhile it takes no pointer and screen readers skip it. A
@@ -163,15 +181,13 @@ A tooltip that fades and scales from its element. The transition's time and curv
 the style it goes to, so it opens over 150ms and closes over 100ms:
 
 ```angular-html
-<overlay-outlet>
-  <ng-template let-text let-state="state" let-side="side">
-    <view class="tip" [attr.data-state]="state" [attr.data-side]="side">
-      <view class="pill"
-        ><text>{{ text }}</text></view
-      >
-    </view>
-  </ng-template>
-</overlay-outlet>
+<ng-template overlayTooltip let-text let-state="state" let-side="side">
+  <view class="tip" [attr.data-state]="state" [attr.data-side]="side">
+    <view class="pill"
+      ><text>{{ text }}</text></view
+    >
+  </view>
+</ng-template>
 ```
 
 ```css
@@ -194,11 +210,18 @@ the style it goes to, so it opens over 150ms and closes over 100ms:
   transform-origin: top;
 }
 @media (prefers-reduced-motion: reduce) {
+  .tip,
   .tip[data-state='closed'] {
     transform: scale(1);
+    transition-duration: 0s;
   }
 }
 ```
+
+A bubble with an arrow that is shifted in from the screen's edge has its arrow off its middle,
+so scaling it about `transform-origin` moves the arrow's point off the trigger while it animates.
+Scale it about the point instead: bind `translateX(a) scale(s) translateX(-a)`, with `a` the
+template's `arrow` and `s` 0.9 or 1 for the state (`translateY` on the left and right).
 
 A popover that slides in from its trigger, whichever side it settled on:
 
@@ -229,6 +252,12 @@ A popover that slides in from its trigger, whichever side it settled on:
   transition-duration: 150ms;
   transition-timing-function: ease-in;
 }
+@media (prefers-reduced-motion: reduce) {
+  .pop,
+  .pop[data-state='closed'] {
+    transition-duration: 0s;
+  }
+}
 @media (prefers-reduced-motion: no-preference) {
   .pop[data-state='closed'][data-side='top'] {
     transform: translateY(8px);
@@ -247,7 +276,8 @@ A popover that slides in from its trigger, whichever side it settled on:
 
 `prefers-reduced-motion` follows the system's Reduce Motion setting on iOS, Android and macOS once
 `watchConditions(app.engine)` runs, as a generated app's `main.ts` has it (see
-[accessibility](/packages/device/accessibility)), so with it on, both only fade.
+[accessibility](/packages/device/accessibility)), so with it on, both appear and go at once, with no
+animation.
 
 Keyframes work the same way, on `[data-state='open']` and `[data-state='closed']`. Angular's
 `animate.leave` on an element of the template keeps the overlay drawn too, but Angular cannot call a
@@ -267,9 +297,8 @@ Dynamic Island, the status, navigation and home indicator bars), less `collision
 area is what a [`<safe-area-provider>`](/packages/components/safe-area) at the root reports; without
 one it is the whole window.
 
-The outlet measures the overlay, keeps it hidden until it has, and places it again while it is
-open when its size changes (new text), when the window resizes or rotates, and when the element
-moves.
+The overlay is measured and kept hidden until it has been, and is placed again while it is open
+when its size changes (new text), when the window resizes or rotates, and when the element moves.
 
 The template is given where it settled, for its CSS: `side` and `align` (and `state`, see
 [Animating in and out](#animating-in-and-out)); `arrow`, how far the
@@ -333,14 +362,16 @@ overlay's top-left corner in `boundary`'s coordinates.
 ## In a test
 
 Both open in a Node test as they do in the app. A hover is `fireEvent(node, 'pointerEnter', {
-pointerType: 'mouse' })`, a press `fireEvent.press(node)`, and the outlet places the overlay from
-the frames the test gives its element, the outlet and the overlay's view in `fabric.frames`. The
-tooltip is hidden from screen readers, so a query finds its content with
-`{ includeHiddenElements: true }`.
+pointerType: 'mouse' })`, a press `fireEvent.press(node)`, and the overlay is placed from the frames
+the test gives its element, the window's overlay layer (`nativeID` `overlays`) and the overlay's
+view in `fabric.frames`. The tooltip is hidden from screen readers, so a query finds its content
+with `{ includeHiddenElements: true }`.
 
 ## Reference
 
-<!-- api: OverlayOutlet -->
+<!-- api: Overlays -->
+
+<!-- api: OverlayTooltip -->
 
 <!-- api: TooltipTrigger -->
 

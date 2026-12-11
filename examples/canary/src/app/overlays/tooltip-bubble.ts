@@ -4,7 +4,7 @@ import { Text, View, type FloatingSide } from '@ng-native/components';
 /**
  * The app's tooltip: a pill and an arrow, the half of a turned square that the arrow's box shows.
  * The box is `arrowSize` along the edge and half that deep; `arrow` moves it from the centre.
- * `<overlay-outlet>` in the app root draws it, and the device tests measure it.
+ * The app root's `overlayTooltip` template draws it, and the device tests measure it.
  */
 @Component({
   selector: 'x-tooltip-bubble',
@@ -16,6 +16,7 @@ import { Text, View, type FloatingSide } from '@ng-native/components';
       [attr.data-side]="side()"
       [attr.data-state]="state()"
       [attr.data-motion]="motion()"
+      [style.transform]="motion() ? scaled() : null"
       [style.max-width.px]="availableWidth()"
     >
       <view
@@ -57,16 +58,14 @@ import { Text, View, type FloatingSide } from '@ng-native/components';
     .tip[data-side='right'] {
       flex-direction: row;
     }
-    /* Fades and scales in from the trigger's side as it opens, and out as it closes. */
+    /* Fades and scales in as it opens and out as it closes, about the arrow's point: scaled(). */
     .tip[data-motion] {
       transition-property: opacity, transform;
       transition-duration: 150ms;
       transition-timing-function: ease-out;
-      transform: scale(1);
     }
     .tip[data-motion][data-state='closed'] {
       opacity: 0;
-      transform: scale(0.9);
       transition-duration: 100ms;
       transition-timing-function: ease-in;
     }
@@ -88,9 +87,11 @@ import { Text, View, type FloatingSide } from '@ng-native/components';
     .tip[data-side='right'] {
       transform-origin: left;
     }
+    /* Reduce Motion: in and out at once, with no fade and no scale. */
     @media (prefers-reduced-motion: reduce) {
+      .tip[data-motion],
       .tip[data-motion][data-state='closed'] {
-        transform: scale(1);
+        transition-duration: 0s;
       }
     }
     .pill {
@@ -146,12 +147,22 @@ export class TooltipBubble {
   readonly arrowSize = input(14);
   /** A shortcut shown after the text. */
   readonly keys = input<string | null>(null);
-  /** The outlet's `state`, for `motion`. */
+  /** The overlay's `state`, for `motion`. */
   readonly state = input<'open' | 'closed'>('open');
   /** Fade and scale in and out, at this speed; none by default, for the device tests. */
   readonly motion = input<'normal' | 'slow' | null>(null);
 
   protected readonly across = computed(() => this.side() === 'top' || this.side() === 'bottom');
+  /**
+   * Scaled about the arrow's point rather than the middle of the edge it is on, so the point stays
+   * on the trigger's centre line in every frame, also when the bubble is shifted in from the
+   * screen's edge: over to the point, scaled, and back. The edge is the `transform-origin` above.
+   */
+  protected readonly scaled = computed(() => {
+    const axis = this.across() ? 'X' : 'Y';
+    const scale = this.state() === 'closed' ? 0.9 : 1;
+    return `translate${axis}(${this.arrow()}px) scale(${scale}) translate${axis}(${-this.arrow()}px)`;
+  });
   protected readonly size = computed(() => this.arrowSize());
   /** The turned square whose diagonal is the box's long side. */
   protected readonly square = computed(() => this.arrowSize() / Math.SQRT2);

@@ -5,7 +5,7 @@
  */
 import { Component, computed, inject, signal, viewChild } from '@angular/core';
 import {
-  OverlayOutlet,
+  OverlayTooltip,
   PopoverTrigger,
   Pressable,
   SafeAreaProvider,
@@ -169,7 +169,7 @@ export const CASES: OverlayCase[] = [
     name: 'long-text-wraps',
     at: 'center',
     text:
-      'A long tooltip wraps against the room the outlet gives it, as availableWidth, rather ' +
+      'A long tooltip wraps against the room it is given, as availableWidth, rather ' +
       'than running past the edge of the window',
     // A boundary 280pt wide, whatever the window, so the text has to wrap.
     options: (b) => {
@@ -225,11 +225,11 @@ const STYLES = `
   }
 `;
 
-/** One trigger, put where a case wants it, and the outlet. */
+/** One trigger, put where a case wants it, and the tooltips' template. */
 @Component({
   selector: 'test-overlay-cases',
   imports: [
-    OverlayOutlet,
+    OverlayTooltip,
     PopoverTrigger,
     Pressable,
     SafeAreaProvider,
@@ -269,16 +269,20 @@ const STYLES = `
           <text class="anchor-label">{{ label() }}</text>
         </pressable>
       </view>
-      <overlay-outlet>
-        <ng-template let-text let-side="side" let-arrow="arrow" let-availableWidth="availableWidth">
-          <x-tooltip-bubble
-            [text]="text"
-            [side]="side"
-            [arrow]="arrow"
-            [availableWidth]="availableWidth"
-          />
-        </ng-template>
-      </overlay-outlet>
+      <ng-template
+        overlayTooltip
+        let-text
+        let-side="side"
+        let-arrow="arrow"
+        let-availableWidth="availableWidth"
+      >
+        <x-tooltip-bubble
+          [text]="text"
+          [side]="side"
+          [arrow]="arrow"
+          [availableWidth]="availableWidth"
+        />
+      </ng-template>
       <ng-template #card let-close>
         <view testID="card" class="card">
           <text class="card-text">A popover the app draws</text>
@@ -308,10 +312,10 @@ export async function frames(count = 6): Promise<void> {
   for (let i = 0; i < count; i++) await settle();
 }
 
-/** The stage, which fills the window as the outlet does. */
+/** The stage, which fills the window as the overlays' layer does. */
 export const stageFrame = (): Frame => measure(screen.getByTestId('stage'))!;
 
-/** The window less its safe area: where the outlet keeps overlays. */
+/** The window less its safe area: where overlays are kept. */
 export function boundaryOf(cases: OverlayCases): Frame {
   const window = stageFrame();
   const insets = cases.insets();
@@ -516,7 +520,7 @@ export async function placed(): Promise<void> {
 /** A popover on a trigger in a scroll view, to scroll while it is open. */
 @Component({
   selector: 'test-overlay-scroll',
-  imports: [OverlayOutlet, PopoverTrigger, Pressable, SafeAreaProvider, ScrollView, Text, View],
+  imports: [PopoverTrigger, Pressable, SafeAreaProvider, ScrollView, Text, View],
   styles: [STYLES],
   template: `
     <safe-area-provider>
@@ -536,7 +540,6 @@ export async function placed(): Promise<void> {
           <view style="height: 2000px"></view>
         </scroll-view>
       </view>
-      <overlay-outlet />
       <ng-template #card let-close>
         <view testID="card" class="card"><text class="card-text">Follows its trigger</text></view>
       </ng-template>

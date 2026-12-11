@@ -1,5 +1,5 @@
-import { Component, signal } from '@angular/core';
-import { OverlayOutlet } from '../../components/src/overlay-outlet.ts';
+import { Component, inject, signal } from '@angular/core';
+import { OverlayTooltip, Overlays } from '../../components/src/overlays.ts';
 import { PopoverTrigger } from '../../components/src/popover-trigger.ts';
 import { Pressable } from '../../components/src/pressable.ts';
 import { Text } from '../../components/src/text.ts';
@@ -14,7 +14,7 @@ import type { FloatingSide } from '../../components/src/place-floating.ts';
  */
 @Component({
   selector: 'x-overlay-animations',
-  imports: [OverlayOutlet, PopoverTrigger, Pressable, Text, TooltipTrigger, View],
+  imports: [OverlayTooltip, PopoverTrigger, Pressable, Text, TooltipTrigger, View],
   template: `
     <pressable nativeID="p" testID="p" [popoverTrigger]="fading" [popoverSide]="side()">
       <text>Open</text>
@@ -43,11 +43,9 @@ import type { FloatingSide } from '../../components/src/place-floating.ts';
     <ng-template #leaving>
       <view testID="leaf" class="leaf" animate.leave="going"></view>
     </ng-template>
-    <overlay-outlet nativeID="outlet" [openDelay]="0" [skipDelay]="300" [closeDelay]="0">
-      <ng-template let-text let-state="state">
-        <view class="tip" [attr.data-state]="state" [testID]="'tip-' + text"></view>
-      </ng-template>
-    </overlay-outlet>
+    <ng-template overlayTooltip let-text let-state="state">
+      <view class="tip" [attr.data-state]="state" [testID]="'tip-' + text"></view>
+    </ng-template>
   `,
   styles: `
     .card {
@@ -108,5 +106,12 @@ import type { FloatingSide } from '../../components/src/place-floating.ts';
   `,
 })
 export class OverlayAnimationsFixture {
+  constructor() {
+    const overlays = inject(Overlays);
+    overlays.openDelay = 0;
+    overlays.skipDelay = 300;
+    overlays.closeDelay = 0;
+  }
+
   readonly side = signal<FloatingSide>('bottom');
 }

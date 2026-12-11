@@ -1,14 +1,20 @@
 import {
+  ApplicationRef,
   Component,
   DestroyRef,
   Directive,
   ElementRef,
+  EnvironmentInjector,
   Injectable,
+  Injector,
+  RendererFactory2,
   TemplateRef,
+  type ComponentRef,
   type OnInit,
+  afterEveryRender,
   afterNextRender,
   computed,
-  contentChild,
+  createComponent,
   effect,
   inject,
   input,
@@ -26,6 +32,7 @@ import {
   type PlaceFloatingOptions,
 } from './place-floating.ts';
 import { TemplateSlot } from './template-slot.ts';
+import { Text } from './text.ts';
 import { View } from './view.ts';
 
 /** The placement options a trigger takes: all of `placeFloating`'s but the three frames. */
@@ -53,12 +60,14 @@ export interface OverlayPlacementContext {
 }
 
 /**
- * One overlay drawn at an anchor by `<overlay-outlet>`. A behaviour such as `tooltipTrigger` or
- * `popoverTrigger` makes one and opens it with `Overlays.open`.
+ * One overlay drawn at an anchor, over the window the anchor is in. A behaviour such as
+ * `tooltipTrigger` or `popoverTrigger` makes one and opens it with `Overlays.open`.
  */
 export interface AnchoredOverlay {
   readonly anchor: HostNode;
-  /** Its template, or null for the outlet's own (the tooltip's look). */
+  /** The trigger's injector, whose window the overlay is drawn in. */
+  readonly injector: Injector;
+  /** Its template, or null for the tooltips' look (see `overlayTooltip`). */
   readonly template: Signal<TemplateRef<unknown> | null>;
   /** The template's own values, beside the placement ones. */
   readonly context: Signal<object>;
@@ -79,22 +88,70 @@ export interface AnchoredOverlay {
   scrolled?(): void;
   /** The pointer came onto the overlay, or left it. */
   hovered?(inside: boolean): void;
+  /**
+   * The anchor stopped being seen while open: it or a view around it is `display: none`, or the
+   * screen it is on is going, under a screen pushed over it or for another tab.
+   */
+  anchorHidden?(): void;
 }
 
-/** The overlays open now, and those drawn by `<overlay-outlet>`, in this order, the last on top. */
+/**
+ * The overlays open now and those still drawn, in this order, the last on top, and the tooltips'
+ * timing. Each page's overlays (a window's root, or a modal or screen presented over it) are drawn
+ * by a layer of their own, put last in the page as the first opens there and kept for the page's
+ * life, so they draw over everything on it.
+ */
 @Injectable({ providedIn: 'root' })
 export class Overlays {
   readonly opened = signal<readonly AnchoredOverlay[]>([]);
   /** The open overlays and those closed but still animating out. */
   readonly drawn = signal<readonly AnchoredOverlay[]>([]);
-  /** The outlet's tooltip timing, in ms: see `OverlayOutlet`. */
+  /** How long a pointer rests on a tooltip's trigger before it opens, in ms. */
   openDelay = 500;
+  /** How soon after a tooltip closes the next opens with no delay, in ms. */
   skipDelay = 300;
+  /** How long a tooltip stays after the pointer leaves, so it can move onto the tooltip, in ms. */
   closeDelay = 100;
+  /** Each window's tooltip template, by its engine, from `overlayTooltip`. */
+  readonly tooltips = signal<ReadonlyMap<HostEngine, TemplateRef<unknown>>>(new Map());
   private readonly menus = inject(Menus);
+  private readonly environment = inject(EnvironmentInjector);
+  private readonly app = inject(ApplicationRef);
+  /** Each page's layer, by the page: a window's root, or a modal or screen presented over it. */
+  private readonly layers = new Map<
+    HostNode,
+    { layer: ComponentRef<OverlayLayer>; engine: HostEngine }
+  >();
   private stopEscape: (() => void) | null = null;
 
+  /** Each overlay's window, read as it opens: its trigger may be gone by the time it is released. */
+  private readonly engines = new WeakMap<AnchoredOverlay, HostEngine>();
+  /** The page each overlay is drawn on, read as it opens. */
+  private readonly pages = new WeakMap<AnchoredOverlay, HostNode>();
+
+  constructor() {
+    // The app going (a reload, or a test's render) takes its layers with it.
+    inject(DestroyRef).onDestroy(() => {
+      this.stopEscape?.();
+      for (const { layer } of this.layers.values()) layer.destroy();
+      this.layers.clear();
+    });
+  }
+
+  /** The window an overlay is drawn in. */
+  engineOf(overlay: AnchoredOverlay): HostEngine {
+    let engine = this.engines.get(overlay);
+    if (!engine) this.engines.set(overlay, (engine = overlay.injector.get(HostEngine)));
+    return engine;
+  }
+
+  /** The page an overlay is drawn on: the one its anchor was on as it opened. */
+  pageOf(overlay: AnchoredOverlay): HostNode | undefined {
+    return this.pages.get(overlay);
+  }
+
   open(overlay: AnchoredOverlay): void {
+    this.mount(overlay);
     if (!untracked(this.drawn).includes(overlay)) this.drawn.update((all) => [...all, overlay]);
     if (untracked(this.opened).includes(overlay)) return;
     this.opened.update((all) => [...all, overlay]);
@@ -120,6 +177,52 @@ export class Overlays {
   release(overlay: AnchoredOverlay): void {
     if (untracked(this.opened).includes(overlay)) return;
     this.drawn.update((all) => all.filter((one) => one !== overlay));
+    this.sweep();
+  }
+
+  /**
+   * The layer of the page the anchor is on, made and put last in that page as its first overlay
+   * opens: the window's root, or a modal or a screen presented over it, which the root's layer
+   * would be under. It stays for the page's life, as CDK's overlay container does: a child taken
+   * out of a window's root leaves presses in that window unanswered on macOS.
+   */
+  private mount(overlay: AnchoredOverlay): void {
+    this.sweep();
+    const engine = this.engineOf(overlay);
+    const page = engine.pageOf(overlay.anchor);
+    if (!page)
+      throw new Error('[angular-native] Overlays: this host has no window root to draw in.');
+    this.pages.set(overlay, page);
+    if (this.layers.has(page)) return;
+    const from = overlay.injector;
+    const layer = createComponent(OverlayLayer, {
+      environmentInjector: this.environment,
+      // The window's renderer, engine and safe area, not the app's: what a window's own root has.
+      elementInjector: Injector.create({
+        providers: [
+          { provide: RendererFactory2, useValue: from.get(RendererFactory2) },
+          { provide: HostEngine, useValue: engine },
+          { provide: SafeArea, useValue: from.get(SafeArea) },
+        ],
+      }),
+    });
+    layer.instance.page = page;
+    from
+      .get(RendererFactory2)
+      .createRenderer(null, null)
+      .appendChild(page, layer.location.nativeElement);
+    this.layers.set(page, { layer, engine });
+    this.app.attachView(layer.hostView);
+    layer.changeDetectorRef.markForCheck();
+  }
+
+  /** Let go of the layers of pages that are gone: a modal closed, or the window. */
+  private sweep(): void {
+    for (const [page, { layer, engine }] of this.layers) {
+      if (within(page, engine.rootNode())) continue;
+      this.layers.delete(page);
+      layer.destroy();
+    }
   }
 }
 
@@ -169,8 +272,8 @@ export class OverlayPane implements OnInit {
   private readonly overlays = inject(Overlays);
   private readonly safeArea = inject(SafeArea);
   private readonly node = inject(ElementRef).nativeElement as HostNode;
-  private readonly outlet = inject(OverlayOutlet).node;
-  /** Where it was put, in the outlet's coordinates, and the size it was placed at. */
+  private readonly layer = inject(OverlayLayer).node;
+  /** Where it was put, in the layer's coordinates, and the size it was placed at. */
   protected readonly placed = signal<
     | (Omit<OverlayPlacementContext, 'state'> & {
         x: number;
@@ -221,6 +324,11 @@ export class OverlayPane implements OnInit {
       this.stops.forEach((stop) => stop());
     });
     afterNextRender(() => this.place());
+    // A class or style that hides the anchor is in place once the render that set it has run.
+    afterEveryRender(() => {
+      const overlay = untracked(this.overlay);
+      if (untracked(this.open) && !this.engine.displayed(overlay.anchor)) overlay.anchorHidden?.();
+    });
     // Open: the trigger moves focus in, again when opened while animating out. Closed: drawn until
     // what the closed state started has ended, then taken away.
     effect(() => {
@@ -275,7 +383,7 @@ export class OverlayPane implements OnInit {
       const was = untracked(this.placed);
       if (!size || !was || size.width !== was.width || size.height !== was.height) this.place();
     });
-    listen(this.outlet, 'topLayout', () => this.place());
+    listen(this.layer, 'topLayout', () => this.place());
     listen(overlay.anchor, 'topLayout', () => this.place());
     for (let at = overlay.anchor.parent; at; at = at.parent) {
       const scrollView = at;
@@ -284,14 +392,16 @@ export class OverlayPane implements OnInit {
         if (overlay.scrolled) overlay.scrolled();
         else this.place();
       });
+      // The screen it is on going: another pushed over it, or another tab chosen. It stays mounted.
+      if (overlay.anchorHidden) listen(at, 'topWillDisappear', () => overlay.anchorHidden!());
     }
   }
 
-  /** Measure the outlet, the anchor, this view and the scroll views that moved, then place it. */
+  /** Measure the layer, the anchor, this view and the scroll views that moved, then place it. */
   private place(): void {
     const overlay = untracked(this.overlay);
     const clips = [...this.scrolled];
-    const nodes = [this.outlet, overlay.anchor, this.node, ...clips];
+    const nodes = [this.layer, overlay.anchor, this.node, ...clips];
     const frames: WindowFrame[] = [];
     let waiting = nodes.length;
     nodes.forEach((node, at) =>
@@ -335,26 +445,46 @@ const overlaps = (a: WindowFrame, b: WindowFrame): boolean =>
   a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
 
 /**
- * Where anchored overlays are drawn: once, last in the app's root, filling the window, so they
- * draw over everything. It draws each open tooltip and popover at its trigger, placed with
- * `placeFloating` inside the window less its safe area, hidden until measured, and placed again
- * while open when its size, the window or the anchor changes. Its template is the tooltips' look;
- * a popover brings its own.
+ * The tooltips' look in this window: an `<ng-template>` given the text as `let-text`, and where it
+ * settled. Without one, a tooltip is a dark pill with its text.
  *
- *     <overlay-outlet>
- *       <ng-template let-text let-side="side" let-arrow="arrow">
- *         <view class="tip" [attr.data-side]="side">
- *           <view class="arrow" [style.left.px]="arrow"></view>
- *           <view class="pill"><text>{{ text }}</text></view>
- *         </view>
- *       </ng-template>
- *     </overlay-outlet>
+ *     <ng-template overlayTooltip let-text let-side="side" let-arrow="arrow">
+ *       <view class="tip" [attr.data-side]="side">
+ *         <view class="arrow" [style.left.px]="arrow"></view>
+ *         <view class="pill"><text>{{ text }}</text></view>
+ *       </view>
+ *     </ng-template>
+ */
+@Directive({ selector: 'ng-template[overlayTooltip]' })
+export class OverlayTooltip {
+  constructor() {
+    const overlays = inject(Overlays);
+    const engine = inject(HostEngine);
+    const template = inject(TemplateRef);
+    const set = (to: TemplateRef<unknown> | null) =>
+      overlays.tooltips.update((all) => {
+        const next = new Map(all);
+        if (to) next.set(engine, to);
+        else if (next.get(engine) === template) next.delete(engine);
+        return next;
+      });
+    set(template);
+    inject(DestroyRef).onDestroy(() => set(null));
+  }
+}
+
+/**
+ * Where one page's overlays are drawn: filling the page (the window's root, or a modal or screen
+ * presented over it), last in it, taking the pointer
+ * only where an overlay that takes it is drawn. `Overlays` makes it; an app never does.
  */
 @Component({
-  selector: 'overlay-outlet',
-  imports: [OverlayPane, TemplateSlot, View],
+  selector: 'ngn-overlay-layer',
+  // What a Node test gives the window's frame under, in `fabric.frames`.
+  host: { nativeID: 'overlays' },
+  imports: [OverlayPane, TemplateSlot, Text, View],
   template: `
-    @for (overlay of overlays.drawn(); track overlay) {
+    @for (overlay of drawn(); track overlay) {
       <view
         class="pane"
         #pane="overlayPane"
@@ -363,11 +493,16 @@ const overlaps = (a: WindowFrame, b: WindowFrame): boolean =>
         [aria-hidden]="overlay.role === 'tooltip' || pane.state() === 'closed' ? true : undefined"
       >
         <ng-container
-          [templateSlot]="overlay.template() ?? template()!"
+          [templateSlot]="overlay.template() ?? tooltip() ?? pill"
           [templateSlotContext]="pane.context()"
         />
       </view>
     }
+    <ng-template #pill let-text>
+      <view class="pill"
+        ><text class="pill-text">{{ text }}</text></view
+      >
+    </ng-template>
   `,
   styles: `
     :host {
@@ -384,25 +519,25 @@ const overlaps = (a: WindowFrame, b: WindowFrame): boolean =>
     .pane.interactive {
       pointer-events: auto;
     }
+    .pill {
+      padding: 4px 8px;
+      border-radius: 6px;
+      background-color: #1c1c1e;
+    }
+    .pill-text {
+      color: white;
+      font-size: 12px;
+    }
   `,
 })
-export class OverlayOutlet {
-  /** How long a pointer rests on a tooltip's trigger before it opens, in ms. */
-  readonly openDelay = input(500);
-  /** How soon after a tooltip closes the next opens with no delay, in ms. */
-  readonly skipDelay = input(300);
-  /** How long a tooltip stays after the pointer leaves, so it can move onto the tooltip, in ms. */
-  readonly closeDelay = input(100);
-
+export class OverlayLayer {
   readonly node = inject(ElementRef).nativeElement as HostNode;
-  protected readonly overlays = inject(Overlays);
-  protected readonly template = contentChild(TemplateRef);
-
-  constructor() {
-    effect(() => {
-      this.overlays.openDelay = this.openDelay();
-      this.overlays.skipDelay = this.skipDelay();
-      this.overlays.closeDelay = this.closeDelay();
-    });
-  }
+  /** The page it is drawn on, set as it is made. */
+  page: HostNode | null = null;
+  private readonly overlays = inject(Overlays);
+  private readonly engine = inject(HostEngine);
+  protected readonly drawn = computed(() =>
+    this.overlays.drawn().filter((one) => this.overlays.pageOf(one) === this.page),
+  );
+  protected readonly tooltip = computed(() => this.overlays.tooltips().get(this.engine) ?? null);
 }

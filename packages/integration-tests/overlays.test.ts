@@ -1,7 +1,7 @@
 /**
- * `<overlay-outlet>`, `[tooltipTrigger]` and `[popoverTrigger]`: overlays the app draws with its
+ * `Overlays`, `[tooltipTrigger]` and `[popoverTrigger]`: overlays the app draws with its
  * own templates and CSS at an element, placed by `placeFloating` inside the window less its safe
- * area and placed again while open. A tooltip opens after the outlet's delay on hover (or the
+ * area and placed again while open. A tooltip opens after `Overlays.openDelay` on hover (or the
  * trigger's own), at once on a focus the keyboard moved and on a hover soon after another closed,
  * stays while the pointer moves onto it, and closes on leave, Escape, blur, press and a scroll of a
  * scroll view the trigger is in. A popover toggles on a press, closes on a press outside, Escape
@@ -12,8 +12,10 @@ import { after, afterEach, before, beforeEach, describe, it } from 'node:test';
 import { setTimeout as wait } from 'node:timers/promises';
 import type { Type } from '@angular/core';
 import {
+  AppState,
   Menus,
   SafeArea,
+  type AppStatus,
   type NativeMenuEvent,
   type NativeMenus,
   type NativeShortcut,
@@ -22,6 +24,10 @@ import { cleanup, fireEvent, render, settle, type FakeFabricNode } from '@ng-nat
 import { compileFixture } from './compile.ts';
 
 interface Fixture {
+  hidden: { set(value: boolean): void };
+  aroundHidden: { set(value: boolean): void };
+  present: { set(value: boolean): void };
+  dialog: { set(value: boolean): void };
   words: { set(value: string): void };
   disabled: { set(value: boolean): void };
   openDelay: { set(value: number | undefined): void };
@@ -48,6 +54,15 @@ const menus: NativeMenus = {
   },
 };
 
+let appStatus: (status: AppStatus) => void = () => {};
+const appState = {
+  current: (): AppStatus => 'active',
+  subscribe: (listener: (status: AppStatus) => void) => {
+    appStatus = listener;
+    return () => {};
+  },
+};
+
 // A tooltip is hidden from screen readers, so from the queries too unless they are told.
 const all = { includeHiddenElements: true };
 const node = (id: string): FakeFabricNode => app.getByTestId(id, all);
@@ -66,7 +81,7 @@ const frames = {
   c: { x: 380, y: 400, width: 40, height: 20 },
   s: { x: 100, y: 100, width: 40, height: 20 },
 };
-/** The view the outlet places, around the app's template: 80 by 24. */
+/** The view the layer places, around the app's template: 80 by 24. */
 const pane = { x: 0, y: 0, width: 80, height: 24 };
 
 async function hover(id: string): Promise<void> {
@@ -87,7 +102,7 @@ async function afterDelay(ms = 80): Promise<void> {
   await wait(ms);
   await settle();
 }
-/** The props of the view the outlet positions, around the app's bubble or popover. */
+/** The props of the view the layer positions, around the app's bubble or popover. */
 const placed = (id = 'bubble'): Record<string, unknown> => node(id).parent!.props;
 async function escape(): Promise<void> {
   const key = shortcuts.find((one) => one.chord.key === 'Escape');
@@ -105,6 +120,15 @@ async function touch(id: string, dy = 0): Promise<void> {
   await fireEvent(node(id), 'touchEnd', at(100 + dy));
   await settle();
 }
+/** Whether `child` is `ancestor` or inside it. */
+const within = (child: FakeFabricNode | null, ancestor: FakeFabricNode): boolean =>
+  !!child && (child === ancestor || within(child.parent ?? null, ancestor));
+/** The layers committed now. */
+const layers = (): number =>
+  app.fabric.committedOn(1).reduce((sum, top) => sum + countLayers(top), 0);
+const countLayers = (at: FakeFabricNode): number =>
+  (at.props['nativeID'] === 'overlays' ? 1 : 0) +
+  at.children.reduce((sum, child) => sum + countLayers(child), 0);
 const expanded = (id: string): unknown =>
   (node(id).props['accessibilityState'] as { expanded?: boolean } | undefined)?.expanded;
 /** The accessibility focus events sent, by the `testID` of the node each went to. */
@@ -116,13 +140,19 @@ const screenReaderFocus = (): unknown[] =>
 before(async () => {
   const mod = await compileFixture('fixtures/overlays.ts');
   app = await render(mod['OverlaysFixture'] as Type<Fixture>, {
-    providers: [{ provide: Menus.SOURCE, useValue: menus }],
+    providers: [
+      { provide: Menus.SOURCE, useValue: menus },
+      { provide: AppState.SOURCE, useValue: appState },
+    ],
   });
-  app.fabric.frames.set('outlet', window);
+  app.fabric.frames.set('overlays', window);
   app.fabric.frames.set('scroller', window);
   app.fabric.frames.set('View', pane);
   app.fabric.frames.set('bubble', { x: 0, y: 0, width: 80, height: 24 });
-  for (const [id, frame] of Object.entries(frames)) app.fabric.frames.set(id, frame);
+  for (const [id, frame] of Object.entries(frames)) {
+    app.fabric.frames.set(id, frame);
+  }
+  for (const id of ['h', 'r', 'm']) app.fabric.frames.set(id, frames.a);
 });
 
 beforeEach(async () => {
@@ -132,7 +162,7 @@ beforeEach(async () => {
 });
 
 afterEach(async () => {
-  app.fabric.frames.set('outlet', window);
+  app.fabric.frames.set('overlays', window);
   app.fabric.frames.set('View', pane);
   for (const [id, frame] of Object.entries(frames)) app.fabric.frames.set(id, frame);
   app.instance.disabled.set(false);
@@ -144,6 +174,11 @@ afterEach(async () => {
   app.instance.padding.set(0);
   app.instance.field.set(false);
   app.instance.controlled.set(false);
+  app.instance.hidden.set(false);
+  app.instance.aroundHidden.set(false);
+  app.instance.present.set(true);
+  app.instance.dialog.set(false);
+  appStatus('active');
   await settle();
   if (shown('popover')) await touch('elsewhere');
 });
@@ -180,7 +215,7 @@ describe('a tooltip drawn by the app', () => {
     assert.equal(shown(), null);
   });
 
-  it("waits for the trigger's own delay over the outlet's", async () => {
+  it("waits for the trigger's own delay over the service's", async () => {
     app.instance.openDelay.set(160);
     await settle();
     await hover('b');
@@ -291,8 +326,8 @@ describe('a tooltip drawn by the app', () => {
     app.fabric.frames.set('View', { ...pane, width: 120 });
     await fireEvent(node('bubble').parent!, 'layout', { width: 120, height: 24 });
     assert.equal(placed()['left'], 260);
-    app.fabric.frames.set('outlet', { ...window, width: 330 });
-    await fireEvent(node('outlet'), 'layout', { width: 330, height: 600 });
+    app.fabric.frames.set('overlays', { ...window, width: 330 });
+    await fireEvent(node('overlays'), 'layout', { width: 330, height: 600 });
     assert.equal(placed()['left'], 210, 'kept inside the narrower window');
     app.fabric.frames.set('b', { x: 100, y: 300, width: 40, height: 40 });
     await fireEvent(node('b'), 'layout', { x: 100, y: 300, width: 40, height: 40 });
@@ -410,6 +445,120 @@ describe('a tooltip drawn by the app', () => {
     assert.equal(shown(), null);
     await afterDelay();
     assert.equal(shown(), null);
+  });
+});
+
+describe('a tooltip closing', () => {
+  it('closes when its trigger is hidden while open, and when a view around it is', async () => {
+    await hover('h');
+    await afterDelay();
+    assert.equal(text('words'), 'Hidden soon');
+    app.instance.hidden.set(true);
+    await settle();
+    assert.equal(shown(), null);
+    app.instance.hidden.set(false);
+    await settle();
+    await leave('h');
+    await afterDelay(200);
+    await hover('h');
+    await afterDelay();
+    assert.equal(text('words'), 'Hidden soon');
+    app.instance.aroundHidden.set(true);
+    await settle();
+    assert.equal(shown(), null);
+    app.instance.aroundHidden.set(false);
+    await settle();
+    await leave('h');
+  });
+
+  it('closes when the screen its trigger is on goes, as a screen is pushed over it', async () => {
+    await hover('h');
+    await afterDelay();
+    assert.equal(text('words'), 'Hidden soon');
+    app.fabric.emit(node('around'), 'topWillDisappear', {});
+    await settle();
+    assert.equal(shown(), null);
+    await leave('h');
+  });
+
+  it('closes when its trigger is removed while open, as a route change removes it', async () => {
+    await hover('r');
+    await afterDelay();
+    assert.equal(text('words'), 'Removed soon');
+    app.instance.present.set(false);
+    await settle();
+    await afterDelay();
+    assert.equal(app.queryByTestId('bubble', all), null);
+  });
+
+  it('closes when the app leaves the foreground, even when it is back before anything runs', async () => {
+    await hover('b');
+    await afterDelay();
+    assert.equal(text('words'), 'Close');
+    // Away and back before anything else runs, as Android's paused timers have it.
+    appStatus('background');
+    appStatus('active');
+    await settle();
+    assert.equal(shown(), null);
+    await leave('b');
+    await afterDelay(200);
+    await hover('b');
+    await afterDelay();
+    assert.equal(text('words'), 'Close');
+    await leave('b');
+  });
+
+  it('is not left open by a fast enter, leave, enter and leave, or a quick run across triggers', async () => {
+    await hover('a');
+    await leave('a');
+    await hover('a');
+    await leave('a');
+    await afterDelay(200);
+    assert.equal(shown(), null);
+    await hover('a');
+    await afterDelay();
+    await leave('a');
+    await hover('b');
+    await leave('b');
+    await hover('a');
+    await leave('a');
+    await afterDelay(200);
+    assert.equal(shown(), null);
+    assert.equal(app.queryAllByTestId('bubble', all).length, 0);
+  });
+});
+
+describe('the layer', () => {
+  it('draws a tooltip in a dialog in a layer last in the dialog, over it, and lets it go with the dialog', async () => {
+    app.instance.dialog.set(true);
+    await settle();
+    await hover('m');
+    await afterDelay();
+    assert.equal(text('words'), 'In the dialog');
+    const dialog = app.getByTestId('dialog');
+    const layer = node('bubble').parent!.parent!;
+    assert.equal(layer.props['nativeID'], 'overlays');
+    assert.equal(within(layer, dialog), true, 'the layer is in the dialog');
+    assert.equal(dialog.children.at(-1), layer, 'and last in it, over what it holds');
+    await leave('m');
+    await afterDelay(200);
+    app.instance.dialog.set(false);
+    await settle();
+    await hover('b');
+    await afterDelay();
+    assert.equal(layers(), 1, 'the root layer only: the dialog took its own away');
+    await leave('b');
+  });
+
+  it('is one per page however many overlays open there', async () => {
+    for (const id of ['a', 'b', 'a', 'b']) {
+      await hover(id);
+      await afterDelay();
+      await leave(id);
+    }
+    await pressOpen('p');
+    assert.equal(layers(), 1);
+    await touch('elsewhere');
   });
 });
 

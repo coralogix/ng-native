@@ -211,6 +211,29 @@ export abstract class HostEngine {
   focusForAccessibility(_node: HostNode): void {}
 
   /**
+   * The window's root, under every view of it, where something drawn over the whole window (an
+   * overlay's layer) goes as the last child. Null where the host has none, or once its window has
+   * closed.
+   */
+  rootNode(): HostNode | null {
+    return null;
+  }
+
+  /**
+   * The page `node` is on, where an overlay over it is drawn: the modal, the screen of a stack or
+   * the full-window overlay it is in, each presented over the root, or else the window's root.
+   * Null where the host has none, or once its window has closed.
+   */
+  pageOf(_node: HostNode): HostNode | null {
+    return this.rootNode();
+  }
+
+  /** Whether `node` is drawn: neither it nor anything around it is `display: none`. */
+  displayed(_node: HostNode): boolean {
+    return true;
+  }
+
+  /**
    * Scroll whatever the node is in just far enough to show all of it; `visibleBottom` is where in
    * the window the visible area ends, when something such as the keyboard covers its bottom.
    */

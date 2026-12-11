@@ -2,6 +2,7 @@ import {
   DestroyRef,
   Directive,
   ElementRef,
+  Injector,
   booleanAttribute,
   computed,
   effect,
@@ -23,7 +24,7 @@ import {
   type AnchoredOverlay,
   type OverlayPlacement,
   type OverlayPlacementContext,
-} from './overlay-outlet.ts';
+} from './overlays.ts';
 import type {
   FloatingAlign,
   FloatingPlacement,
@@ -41,8 +42,8 @@ export interface PopoverContext extends OverlayPlacementContext {
 
 /**
  * A popover the app draws, opened by a press on a `<pressable>`: `[popoverTrigger]="filters"`, with
- * the content as an `<ng-template #filters let-close>`, drawn by the app's `<overlay-outlet>`. A
- * press toggles it; a press outside it and the trigger, Escape and `close()` close it. It moves a
+ * the content as an `<ng-template #filters let-close>`, drawn over the window it is in. A press
+ * toggles it; a press outside it and the trigger, Escape and `close()` close it. It moves a
  * screen reader to its content as it opens, and a text field in it gets the keyboard, and gives
  * both back to the trigger as it closes. The trigger says whether it is expanded.
  *
@@ -117,6 +118,7 @@ export class PopoverTrigger implements OnChanges {
 
   private readonly overlay: AnchoredOverlay = {
     anchor: this.node,
+    injector: inject(Injector),
     template: computed(() => this.popoverTrigger() as TemplateRef<unknown>),
     context: computed(() => {
       const close = () => this.close();

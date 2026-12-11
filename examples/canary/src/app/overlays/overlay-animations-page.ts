@@ -16,7 +16,7 @@ const pause = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve,
 
 /**
  * Tooltips that fade and scale in and out, and popovers that slide in from the side they open on,
- * animated by the `state` and `side` the outlet gives their templates. Each case is a button, so a
+ * animated by the `state` and `side` their templates are given. Each case is a button, so a
  * phone with no pointer reaches it too: opening and closing, opening again part way out, moving
  * from one tooltip straight to another, and moving the trigger while open. "Slow" makes every
  * animation four times longer, to watch it.

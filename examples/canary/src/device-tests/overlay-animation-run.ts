@@ -1,34 +1,33 @@
 import { Component, viewChild } from '@angular/core';
-import { OverlayOutlet } from '@ng-native/components';
+import { OverlayTooltip } from '@ng-native/components';
 import { measure, render, screen, type Frame } from '@ng-native/testing/device';
 import { OverlayAnimationsDemo } from '../app/overlays/overlay-animations-page.ts';
 import { TooltipBubble } from '../app/overlays/tooltip-bubble.ts';
 
-/** The canary's animation demo with an outlet of its own, drawing the app's tooltip bubble. */
+/** The canary's animation demo, with the app's tooltip bubble as the tooltips' template. */
 @Component({
   selector: 'test-overlay-animations',
-  imports: [OverlayAnimationsDemo, OverlayOutlet, TooltipBubble],
+  imports: [OverlayAnimationsDemo, OverlayTooltip, TooltipBubble],
   template: `
     <x-overlay-animations-demo />
-    <overlay-outlet>
-      <ng-template
-        let-text
-        let-data="data"
-        let-side="side"
-        let-arrow="arrow"
-        let-availableWidth="availableWidth"
-        let-state="state"
-      >
-        <x-tooltip-bubble
-          [text]="text"
-          [side]="side"
-          [arrow]="arrow"
-          [availableWidth]="availableWidth"
-          [state]="state"
-          [motion]="data?.motion ?? null"
-        />
-      </ng-template>
-    </overlay-outlet>
+    <ng-template
+      overlayTooltip
+      let-text
+      let-data="data"
+      let-side="side"
+      let-arrow="arrow"
+      let-availableWidth="availableWidth"
+      let-state="state"
+    >
+      <x-tooltip-bubble
+        [text]="text"
+        [side]="side"
+        [arrow]="arrow"
+        [availableWidth]="availableWidth"
+        [state]="state"
+        [motion]="data?.motion ?? null"
+      />
+    </ng-template>
   `,
 })
 export class OverlayAnimationRun {

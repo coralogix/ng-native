@@ -89,12 +89,12 @@ export {
   type PlaceFloatingOptions,
 } from './place-floating.ts';
 export {
-  OverlayOutlet,
+  OverlayTooltip,
   Overlays,
   type AnchoredOverlay,
   type OverlayPlacement,
   type OverlayPlacementContext,
-} from './overlay-outlet.ts';
+} from './overlays.ts';
 export { TooltipTrigger, Tooltips, type TooltipContext } from './tooltip-trigger.ts';
 export { PopoverTrigger, type PopoverContext } from './popover-trigger.ts';
 export {
