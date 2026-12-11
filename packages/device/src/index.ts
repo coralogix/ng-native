@@ -167,6 +167,7 @@ export {
   type SerializedMenu,
 } from './menus.ts';
 export { Dock, type NativeDock } from './dock.ts';
+export { GlobalShortcuts, type NativeGlobalShortcuts } from './global-shortcuts.ts';
 export { nativeSplitViews } from './split-views.ts';
 export { KEYBOARD_FOCUS, reportKeyboardFocusable } from './keyboard-focus.ts';
 export {

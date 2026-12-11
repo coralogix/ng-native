@@ -67,6 +67,7 @@
 #import "push.h"
 #import "file-system.h"
 #import "tray-and-dock.h"
+#import "global-shortcuts.h"
 #import "test-launch.h"
 #import "updates.h"
 #import "surface-view.h"
@@ -114,6 +115,7 @@ struct Host {
   std::shared_ptr<ngn::TrayHost> tray;
   std::shared_ptr<ngn::DockHost> dockHost;
   std::shared_ptr<ngn::appkit::AppKitDock> dock;
+  std::shared_ptr<ngn::GlobalShortcutHost> globalShortcuts;
   NGNSurfaceView *appSurface;
   // The app's own surface in a window, for an app that renders there instead of opening windows.
   NSWindow *appWindow;
@@ -1155,6 +1157,8 @@ int main(int argc, const char *argv[]) {
         [](const std::string &icon, const std::string &id) { gHost.tray->menuSelect(icon, id); }));
     gHost.dock = std::make_shared<ngn::appkit::AppKitDock>([](const std::string &id) { gHost.dockHost->menuSelect(id); });
     gHost.dockHost = std::make_shared<ngn::DockHost>(gHost.dock);
+    gHost.globalShortcuts = std::make_shared<ngn::GlobalShortcutHost>(
+        std::make_shared<ngn::appkit::AppKitGlobalShortcuts>([](int id) { gHost.globalShortcuts->press(id); }));
     // The secrets' store: a test launch's own items, removed as it ends, and any a crashed run left.
     std::shared_ptr<ngn::SecretStore> keychain = ngn::appkit::makeKeychain();
     if (settings.test) {
@@ -1195,6 +1199,7 @@ int main(int argc, const char *argv[]) {
          .menus = gHost.menus,
          .tray = gHost.tray,
          .dock = gHost.dockHost,
+         .globalShortcuts = gHost.globalShortcuts,
          .processes = processes,
          .shell = ngn::appkit::makeShellOpener(),
          .secrets = keychain,
