@@ -110,7 +110,7 @@ describe('linuxLauncher crashReport', () => {
     });
     const app = await launcher.start({
       port: 1,
-      metroPort: 8081,
+      metroPort: 1,
       projectRoot: stateDir,
       runId: 'crash-test',
       stateDir,
@@ -144,7 +144,7 @@ describe('linuxLauncher crashReport', () => {
     });
     const app = await launcher.start({
       port: 1,
-      metroPort: 8081,
+      metroPort: 1,
       projectRoot: stateDir,
       runId: 'crash-test',
       stateDir,
@@ -224,7 +224,7 @@ describe('linuxLauncher stop', () => {
     });
     const app = await launcher.start({
       port: 1,
-      metroPort: 8081,
+      metroPort: 1,
       projectRoot: stateDir,
       runId: 'stop-test',
       stateDir,
@@ -293,7 +293,7 @@ describe('linuxLauncher stop', () => {
         mkdirSync(stateDir);
         const app = await launcher.start({
           port: 1,
-          metroPort: 8081,
+          metroPort: 1,
           projectRoot: stateDir,
           runId: `hop-test-${launch}`,
           stateDir,
@@ -346,8 +346,9 @@ describe('linuxLauncher stop', () => {
         mkdirSync(path.join(dir, 'state'));
         const scenario = `
           const { linuxLauncher } = await import(${JSON.stringify(new URL('./linux-launcher.ts', import.meta.url).href)});
-          const launcher = linuxLauncher({ host: ${JSON.stringify(host)}, container: false, fakeSystemUi: false, display: 'inherit', stopGraceMs: 300 });
-          const app = await launcher.start({ port: 1, metroPort: 8081, projectRoot: ${JSON.stringify(dir)}, runId: 'reaper', stateDir: ${JSON.stringify(path.join(dir, 'state'))} });
+          // A bundle of its own, so no Metro warm-up prints beside the result.
+          const launcher = linuxLauncher({ host: ${JSON.stringify(host)}, bundle: 'index.bundle', container: false, fakeSystemUi: false, display: 'inherit', stopGraceMs: 300 });
+          const app = await launcher.start({ port: 1, metroPort: 1, projectRoot: ${JSON.stringify(dir)}, runId: 'reaper', stateDir: ${JSON.stringify(path.join(dir, 'state'))} });
           await new Promise((resolve) => setTimeout(resolve, 500));
           const stopped = app.stop().then(() => 'stopped');
           const hung = new Promise((resolve) => setTimeout(() => resolve('hung'), 5000));
@@ -402,7 +403,7 @@ describe('linuxLauncher crashReport', () => {
       });
       const app = await launcher.start({
         port: 1,
-        metroPort: 8081,
+        metroPort: 1,
         projectRoot: dir,
         runId: 'crash-test',
         stateDir: dir,
@@ -448,7 +449,7 @@ describe('linuxLauncher crashReport', () => {
       });
       const app = await launcher.start({
         port: 1,
-        metroPort: 8081,
+        metroPort: 1,
         projectRoot: dir,
         runId: 'crash-test',
         stateDir: dir,

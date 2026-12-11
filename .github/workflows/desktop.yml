@@ -307,22 +307,12 @@ jobs:
             '
 
       # The notes example's in-app tests on the GTK host, as `vitest --project linux` runs them
-      # anywhere: Metro on the runner serves the dev bundle with the test host, and Vitest, in the
-      # image beside the host on the runner's network, starts the host on a headless Weston of its
-      # own for each launch (linuxLauncher). The first bundle is fetched once here, so the host's
-      # first load is not the cold one.
+      # anywhere: Vitest, in the image beside the host on the runner's network, starts Metro with
+      # the test host, has it build the host's bundle as the host starts, and starts the host on a
+      # headless Weston of its own for each launch (linuxLauncher).
       - name: Run the in-app tests on the GTK host
-        env:
-          EXPO_NO_TELEMETRY: '1'
-          EXPO_PUBLIC_DEVICE_TESTS: '1'
         run: |
           probe="$GITHUB_WORKSPACE/.linux-probe"
-          (cd examples/notes && exec pnpm exec expo start --port 8081 > "$probe/metro.log" 2>&1) &
-          metro=$!
-          trap "kill $metro" EXIT
-          for _ in $(seq 120); do curl -fs -o /dev/null http://127.0.0.1:8081/status && break; sleep 1; done
-          curl -fs -o /dev/null --max-time 600 \
-            'http://127.0.0.1:8081/.expo/.virtual-metro-entry.bundle?platform=linux&dev=true'
           # The runner's passwd and group, so the user has an entry in the image: the launcher's fake
           # system UI runs a session bus, which takes no client the system does not know.
           docker run --rm --init --network host --user "$(id -u):$(id -g)" -e HOME=/tmp -e GTK_A11Y=none \
@@ -339,7 +329,6 @@ jobs:
             .linux-probe/*.png
             .linux-probe/gtk-tests/*.png
             .linux-probe/weston.log
-            .linux-probe/metro.log
           if-no-files-found: ignore
 
       - if: github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
