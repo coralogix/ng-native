@@ -26,6 +26,8 @@
  *   against them and re-send any input that changed while the page was loading.
  * - **Errors** are posted as `{ type: 'error', message }`: a web view's console is in Safari's
  *   inspector, and the app's is where someone is looking.
+ * - **Console output** (`log`, `info`, `warn`, `error`, `debug`) is posted as
+ *   `{ type: 'console', level, args }`, each argument as text, for the app to log in a debug build.
  *
  * This is the same protocol shape as Expo's DOM components, which do this for React.
  */
@@ -51,7 +53,11 @@ interface NativeBridge {
 type Message =
   | { type: 'ready'; outputs: string[] }
   | { type: 'output'; name: string; value: unknown }
-  | { type: 'error'; message: string };
+  | { type: 'error'; message: string }
+  | { type: 'console'; level: ConsoleLevel; args: string[] };
+
+type ConsoleLevel = (typeof CONSOLE_LEVELS)[number];
+const CONSOLE_LEVELS = ['log', 'info', 'warn', 'error', 'debug'] as const;
 
 /**
  * A DOM component, as `export default mountInWebView(...)` gives it. Native code imports this and
@@ -82,6 +88,7 @@ async function mount<T>(
   const bridge = (window as unknown as { ReactNativeWebView?: NativeBridge }).ReactNativeWebView;
   const post = (message: Message) => bridge?.postMessage(JSON.stringify(message));
   const initial = readInjected(bridge);
+  if (bridge) forwardConsole(post);
 
   const appRef = await createApplication({
     providers: [
@@ -135,6 +142,32 @@ function readInjected(bridge: NativeBridge | undefined): { inputs?: Record<strin
 
 function setInputs(ref: ComponentRef<unknown>, inputs: Record<string, unknown>): void {
   for (const [name, value] of Object.entries(inputs)) ref.setInput(name, value);
+}
+
+/** Each console call goes on to the page's console as before, and to the app as text. */
+function forwardConsole(post: (message: Message) => void): void {
+  const page = window.console as unknown as Record<ConsoleLevel, (...args: unknown[]) => void>;
+  for (const level of CONSOLE_LEVELS) {
+    const original = page[level].bind(window.console);
+    page[level] = (...args: unknown[]) => {
+      original(...args);
+      try {
+        post({ type: 'console', level, args: args.map(text) });
+      } catch {
+        // The app's console is a convenience: a failed post must not fail the page's own call.
+      }
+    };
+  }
+}
+
+function text(value: unknown): string {
+  if (typeof value === 'string') return value;
+  if (value instanceof Error) return describe(value);
+  try {
+    return JSON.stringify(value) ?? String(value);
+  } catch {
+    return String(value);
+  }
 }
 
 function describe(error: unknown): string {
