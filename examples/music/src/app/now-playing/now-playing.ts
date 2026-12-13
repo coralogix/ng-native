@@ -10,7 +10,7 @@ import {
 import { ColorScheme } from '@ng-native/device';
 import { NgIcon } from '@ng-native/icons';
 import { NativeNavigation } from '@ng-native/router';
-import { UiHost } from '@ng-native/expo/expo-ui-components';
+import { UiHost, UiSlider } from '@ng-native/expo/expo-ui-components';
 import { Catalogue, formatDuration } from '../catalogue/catalogue.ts';
 import { Playback } from '../player/playback.ts';
 
@@ -20,7 +20,7 @@ import { Playback } from '../player/playback.ts';
  */
 @Component({
   selector: 'app-now-playing',
-  imports: [Image, NgIcon, Pressable, SafeAreaProvider, SafeAreaView, Text, UiHost, View],
+  imports: [Image, NgIcon, Pressable, SafeAreaProvider, SafeAreaView, Text, UiHost, UiSlider, View],
   template: `
     <safe-area-provider [reportInsets]="false" [style]="fill">
       <safe-area-view
@@ -62,7 +62,7 @@ import { Playback } from '../player/playback.ts';
               <ui-slider
                 [value]="progress()"
                 accessibilityLabel="Seek"
-                (valueChanged)="seek($event)"
+                (valueChanged)="seek($event.nativeEvent.value)"
               />
             </ui-host>
             <view class="-mt-2 flex-row justify-between">
@@ -159,8 +159,8 @@ export class NowPlaying {
     return active ? '#e11d48' : this.scheme.current() === 'dark' ? '#71717a' : '#a1a1aa';
   }
 
-  protected seek(event: { value: number }): void {
-    this.playback.seekTo(event.value * this.playback.state().duration);
+  protected seek(fraction: number): void {
+    this.playback.seekTo(fraction * this.playback.state().duration);
   }
 
   protected close(): void {

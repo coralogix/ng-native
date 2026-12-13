@@ -63,7 +63,7 @@ export interface SectionEdgeSeparatorContext<T, S> {
 
 /** `<ng-template sectionHeader let-section>`: RN's `renderSectionHeader`. */
 @Directive({ selector: 'ng-template[sectionHeader]' })
-export class SectionHeader<S = unknown> {
+export class SectionHeader<S> {
   readonly template = inject<TemplateRef<SectionContext<S>>>(TemplateRef);
 
   static ngTemplateContextGuard<S>(
@@ -76,7 +76,7 @@ export class SectionHeader<S = unknown> {
 
 /** `<ng-template sectionFooter let-section>`: RN's `renderSectionFooter`. */
 @Directive({ selector: 'ng-template[sectionFooter]' })
-export class SectionFooter<S = unknown> {
+export class SectionFooter<S> {
   readonly template = inject<TemplateRef<SectionContext<S>>>(TemplateRef);
 
   static ngTemplateContextGuard<S>(
@@ -89,7 +89,7 @@ export class SectionFooter<S = unknown> {
 
 /** `<ng-template sectionItem let-item let-index="index">`: RN's `renderItem`. */
 @Directive({ selector: 'ng-template[sectionItem]' })
-export class SectionItem<T = unknown, S = unknown> {
+export class SectionItem<T, S> {
   readonly template = inject<TemplateRef<SectionItemContext<T, S>>>(TemplateRef);
 
   static ngTemplateContextGuard<T, S>(
@@ -102,7 +102,7 @@ export class SectionItem<T = unknown, S = unknown> {
 
 /** `<ng-template sectionSeparator let-leading>`: RN's `ItemSeparatorComponent`. */
 @Directive({ selector: 'ng-template[sectionSeparator]' })
-export class SectionSeparator<T = unknown, S = unknown> {
+export class SectionSeparator<T, S> {
   readonly template = inject<TemplateRef<SectionSeparatorContext<T, S>>>(TemplateRef);
 
   static ngTemplateContextGuard<T, S>(
@@ -119,7 +119,7 @@ export class SectionSeparator<T = unknown, S = unknown> {
  * last item and footer.
  */
 @Directive({ selector: 'ng-template[sectionEdgeSeparator]' })
-export class SectionEdgeSeparator<T = unknown, S = unknown> {
+export class SectionEdgeSeparator<T, S> {
   readonly template = inject<TemplateRef<SectionEdgeSeparatorContext<T, S>>>(TemplateRef);
 
   static ngTemplateContextGuard<T, S>(
