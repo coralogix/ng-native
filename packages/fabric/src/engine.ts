@@ -3562,6 +3562,11 @@ function tokenAsks(token: TokenValue): number {
   return asked;
 }
 
+/** Whether a token holds what another does: a value the host sent again, as a new record. */
+function sameTokenValue(a: TokenValue | undefined, b: TokenValue): boolean {
+  return a === b || (a !== undefined && JSON.stringify(a) === JSON.stringify(b));
+}
+
 function tokensAsk(tokens: Readonly<Record<string, TokenValue>> | undefined): number {
   let asked = 0;
   for (const name in tokens) asked |= tokenAsks(tokens[name]!);
@@ -8744,14 +8749,39 @@ export class Engine implements HostEngine {
   }
 
   updateTokens(next: Readonly<Record<string, TokenValue>>): void {
-    this.styles.setRootTokens({ ...this.styles.rootTokens, ...next });
+    if (this.takeTokens(next)) this.commit();
+  }
+
+  /**
+   * Tokens known before anything is drawn with them, as the window's safe-area insets are at
+   * startup: taken as `updateTokens` takes them, and carried by the next commit rather than by one
+   * of their own, so a component can seed them while the pass that builds the views is running.
+   */
+  seedTokens(next: Readonly<Record<string, TokenValue>>): void {
+    const wasClean = !this.root.structureDirty && !this.root.subtreeDirty;
+    if (this.takeTokens(next) && wasClean) this.dirtied();
+  }
+
+  /**
+   * Take the tokens in `next` that differ from the ones the engine has, and mark every node to be
+   * styled again with them. False when none differs: each node inherits them, so restyling the
+   * tree for the values it already has costs most of what drawing it first did.
+   */
+  private takeTokens(next: Readonly<Record<string, TokenValue>>): boolean {
+    const current = this.styles.rootTokens;
+    let changed = false;
+    for (const name in next) {
+      if (!sameTokenValue(current[name], next[name]!)) changed = true;
+    }
+    if (!changed) return false;
+    this.styles.setRootTokens({ ...current, ...next });
     this.want(tokensAsk(next));
     this.root.subtreeDirty = true;
     this.layoutStale = true;
     // Before the commit, whose token watchers can update the tokens again: those who follow hear
     // each update in the order it was made, and end at the last.
     this.sharedChanged({ kind: 'tokens', tokens: next });
-    this.commit();
+    return true;
   }
 
   /**

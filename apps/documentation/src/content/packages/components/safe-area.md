@@ -71,7 +71,9 @@ The same insets are also published as CSS custom properties - `--safe-area-inset
 stylesheet shared with the web can keep its `env()`.
 
 A `<safe-area-provider>` publishes them, the macOS and Linux title bar ones too, once it has been
-laid out. With none in the window they are never set, so each `var()` stays at its fallback, and
+laid out. On iOS and Android it sets them before that, from the window's insets as
+react-native-safe-area-context measured them when the app started, so the first frame draws with
+them. With no provider in the window they are never set, so each `var()` stays at its fallback, and
 in development the first one read warns once.
 
 On macOS, `--safe-area-inset-titlebar-leading` is how far the window's close, minimise and zoom

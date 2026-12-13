@@ -32,7 +32,7 @@ import {
 } from '@angular/core';
 import { SafeArea, type Frame, type Insets } from '@ng-native/device';
 import { Engine, claimHost, type HostNode } from '@ng-native/fabric';
-import { registerSafeAreaComponents } from './safe-area.ts';
+import { initialWindowInsets, registerSafeAreaComponents } from './safe-area.ts';
 import { booleanOr } from './transforms.ts';
 
 /**
@@ -41,10 +41,17 @@ import { booleanOr } from './transforms.ts';
  * the content pane beside a sidebar, which they do not reach, and on every OS that has none).
  */
 function insetTokens(area: SafeArea): Record<string, { length: number }> {
-  const insets = area.insets();
+  return tokensOf(area.insets(), area.titlebarLeading(), area.titlebarTrailing());
+}
+
+function tokensOf(
+  insets: Insets,
+  titlebarLeading = 0,
+  titlebarTrailing = 0,
+): Record<string, { length: number }> {
   return {
-    '--safe-area-inset-titlebar-leading': { length: area.titlebarLeading() },
-    '--safe-area-inset-titlebar-trailing': { length: area.titlebarTrailing() },
+    '--safe-area-inset-titlebar-leading': { length: titlebarLeading },
+    '--safe-area-inset-titlebar-trailing': { length: titlebarTrailing },
     '--safe-area-inset-top': { length: insets.top },
     '--safe-area-inset-right': { length: insets.right },
     '--safe-area-inset-bottom': { length: insets.bottom },
@@ -79,6 +86,11 @@ export class SafeAreaProvider {
     const area = inject(SafeArea);
     const engine = inject(Engine, { optional: true });
     const app = inject(ApplicationRef);
+    // The window's insets as the module measured them at startup, in the stylesheet before the
+    // first commit: a padding clearing the notch is drawn in the first frame, and native's first
+    // report, the same numbers, has nothing to restyle. `SafeArea` still waits for that report.
+    const initial = area.known() ? null : initialWindowInsets();
+    if (initial) engine?.seedTokens(tokensOf(initial));
     const stop = inject(Renderer2).listen(
       host,
       'insetsChange',
