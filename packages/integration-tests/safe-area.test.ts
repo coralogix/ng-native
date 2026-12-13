@@ -433,6 +433,24 @@ describe('the safe area the window starts with', () => {
     }
   });
 
+  it('reads the module through nativeModuleProxy too, as a host with no turbo module proxy has it', async () => {
+    const host = globalThis as { nativeModuleProxy?: Record<string, unknown> };
+    const before = host.nativeModuleProxy;
+    host.nativeModuleProxy = {
+      ...before,
+      RNCSafeAreaContext: {
+        getConstants: () => ({ initialWindowMetrics: { insets: NOTCH, frame: PORTRAIT } }),
+      },
+    };
+    try {
+      await render(mod['SafeAreaHost'] as Type<unknown>);
+      assert.equal(screen.getByTestId('floating').props['paddingTop'], 59);
+    } finally {
+      if (before) host.nativeModuleProxy = before;
+      else delete host.nativeModuleProxy;
+    }
+  });
+
   it('draws the fallbacks where the module has no metrics, or is not there', async () => {
     await withMetrics(null);
     assert.equal(screen.getByTestId('floating').props['paddingTop'], 0);
