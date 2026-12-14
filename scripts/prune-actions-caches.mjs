@@ -3,15 +3,19 @@
  * 10 GB limit and GitHub never has to evict a cache that is still used (it evicts the least recently
  * used, which was once the ccache that makes the Linux core build take 96 seconds instead of 880).
  *
- * Two kinds of entry go:
+ * Three kinds of entry go:
  *
  * - An entry saved by a pull request that is no longer open. A pull request's ref is readable only
  *   from that pull request, so once it is closed nothing restores the entry.
+ * - An entry saved on a branch other than main that has been deleted, by a manual run or a push
+ *   there. Only that branch's runs could restore it.
  * - An entry on main that a newer one replaced. These families put a timestamp or a commit SHA at
  *   the end of the key and restore by the prefix, which picks the most recently created entry
  *   (ccache-action's `ccache-...-<timestamp>`, CodeQL's `codeql-trap-...-<sha>`), so each save adds an
  *   entry and every older one is dead weight. The same holds for `desktop-linux-<arch>-<hash>-<run id>`,
- *   which restores by `desktop-linux-<arch>-` whatever the hash. The newest of each family is kept. Keys with no such
+ *   which restores by `desktop-linux-<arch>-` whatever the hash, and a ccache's pin hash, since
+ *   every ccache here restores by its key without it (`prune-actions-caches.test.ts` checks the
+ *   workflows). The newest of each family is kept. Keys with no such
  *   suffix (Gradle's content hashes, fingerprints, the system image) are never touched.
  *
  * Usage:
@@ -32,6 +36,9 @@ import { fileURLToPath } from 'node:url';
 const REPLACED =
   /^(?:ccache-.*-\d{4}-\d\d-\d\dT[\d:.]+Z|codeql-trap-.*-[0-9a-f]{40}|desktop-linux-[^-]+-[0-9a-f]{64}-\d+)$/;
 const SUFFIX = /-(?:\d{4}-\d\d-\d\dT[\d:.]+Z|[0-9a-f]{40}|[0-9a-f]{64}-\d+)$/;
+// A ccache key's pin hash, before its timestamp: `ccache-desktop-host-macOS-ARM64-<hash>-<time>`.
+const CCACHE_PINS = /^(ccache-.*)-[0-9a-f]{64}(-\d{4}-\d\d-\d\dT[\d:.]+Z)$/;
+const BRANCH_REF = /^refs\/heads\/(.+)$/;
 
 const PULL_REF = /^refs\/pull\/(\d+)\//;
 
@@ -40,9 +47,11 @@ const PULL_REF = /^refs\/pull\/(\d+)\//;
  *
  * @param {{ id: number, key: string, ref: string, created_at: string, size_in_bytes: number }[]} caches
  * @param {Iterable<number>} openPulls the numbers of the open pull requests
+ * @param {Iterable<string>} [branches] the branches that exist; without them no branch's entries go
  */
-export function staleCaches(caches, openPulls) {
+export function staleCaches(caches, openPulls, branches) {
   const open = new Set(openPulls);
+  const existing = branches ? new Set(branches) : null;
   const stale = new Map();
   /** @type {Map<string, (typeof caches)[number]>} */
   const newest = new Map();
@@ -52,8 +61,13 @@ export function staleCaches(caches, openPulls) {
       if (!open.has(Number(pull[1]))) stale.set(cache.id, cache);
       continue;
     }
+    const branch = BRANCH_REF.exec(cache.ref)?.[1];
+    if (branch !== undefined && branch !== 'main') {
+      if (existing && !existing.has(branch)) stale.set(cache.id, cache);
+      continue;
+    }
     if (cache.ref !== 'refs/heads/main' || !REPLACED.test(cache.key)) continue;
-    const family = cache.key.replace(SUFFIX, '');
+    const family = cache.key.replace(CCACHE_PINS, '$1$2').replace(SUFFIX, '');
     const kept = newest.get(family);
     if (!kept) {
       newest.set(family, cache);
@@ -97,7 +111,10 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     'total_count',
   );
   const pulls = listAll(`repos/${repo}/pulls?state=open&per_page=100`).map((pull) => pull.number);
-  const stale = staleCaches(caches, pulls);
+  const branches = listAll(`repos/${repo}/branches?per_page=100`).map((branch) => branch.name);
+  if (!branches.includes('main'))
+    throw new Error('The branch list has no main: refusing to prune.');
+  const stale = staleCaches(caches, pulls, branches);
   let bytes = 0;
   for (const cache of stale) {
     bytes += cache.size_in_bytes;
