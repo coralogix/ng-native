@@ -115,7 +115,7 @@ export interface VirtualListSeparatorContext<T> {
  * FlatList's `ItemSeparatorComponent`.
  */
 @Directive({ selector: 'ng-template[virtualListSeparator]' })
-export class VirtualListSeparator<T = unknown> {
+export class VirtualListSeparator<T> {
   readonly template = inject<TemplateRef<VirtualListSeparatorContext<T>>>(TemplateRef);
 
   static ngTemplateContextGuard<T>(
