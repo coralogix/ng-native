@@ -2,7 +2,7 @@
 // release bundle of its own, exported from this folder with the notes example's Metro config, that
 // is not part of the notes app. It opens four more windows (and closes them), mounts a list of
 // 2,000 views, scrolls it while one view changes a frame, drags a divider by changing a width
-// each frame, and plays a CSS animation on a grid of views, telling the
+// again and again, and plays a CSS animation on a grid of views, telling the
 // bench's local server when each step begins and ends so it can read what the host logged in
 // between (the commits and frames, NGN_LOG_COMMITS) and the process's memory. A step that did not
 // do what it measures (the list did not reach its height, the window did not open) says so, and
@@ -141,6 +141,7 @@ class BenchRoot {
       }
       return true;
     });
+    await tell(`widths/${FRAMES}`);
     await this.step('resize', async () => {
       for (let frame = 0; frame < FRAMES; frame += 1) {
         this.divider.set(200 + frame);

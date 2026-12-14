@@ -40,6 +40,7 @@ const bench = (await import(new URL('../../scripts/bench-linux.mjs', import.meta
     steps: Record<string, { from?: number; to?: number; failed?: boolean }>;
     pss: { before: number | null; after: number | null };
     windows?: number;
+    widths?: number;
   }): Record<string, number | null>;
   measureWorkload(
     host: string,
@@ -236,7 +237,7 @@ describe('the Linux budget', () => {
       mountMs: 15,
       scrollFrameMs: 10,
       resizeCommitMs: 8,
-      resizeCommitsPerFrame: 1,
+      resizeCommitsPerChange: 1,
       animationCommitsPerFrame: 0.1,
       extraWindowMb: 20,
     });
@@ -314,12 +315,14 @@ describe('the workload metrics', () => {
       steps,
       pss,
       windows: 4,
+      // Three widths and three commits: a commit each, however many frames GTK painted.
+      widths: 3,
     });
     assert.deepEqual(metrics, {
       mountMs: 12,
       scrollFrameMs: 6,
       resizeCommitMs: 7.5,
-      resizeCommitsPerFrame: 0.75,
+      resizeCommitsPerChange: 1,
       animationCommitsPerFrame: 0.25,
       extraWindowMb: 4.625,
     });
@@ -367,17 +370,24 @@ describe('the workload metrics', () => {
       mountMs: null,
       scrollFrameMs: null,
       resizeCommitMs: null,
-      resizeCommitsPerFrame: null,
+      resizeCommitsPerChange: null,
       animationCommitsPerFrame: null,
       extraWindowMb: null,
     });
-    // Commits with no frame between them are not a ratio.
-    const noFrames = bench.workloadMetrics({
-      events: [event('commit', 5, 350)],
-      steps,
-      pss,
-    });
-    assert.equal(noFrames['resizeCommitsPerFrame'], null);
+    // Commits without the number of widths set are not a ratio, and nor is a resize that committed
+    // nothing: a width that reached no commit measured nothing.
+    const resize = (events: ReturnType<typeof event>[], widths?: number) =>
+      bench.workloadMetrics({ events, steps, pss, ...(widths === undefined ? {} : { widths }) })[
+        'resizeCommitsPerChange'
+      ];
+    assert.equal(resize([event('commit', 5, 350)]), null);
+    assert.equal(resize([event('commit', 5, 350)], 0), null);
+    assert.equal(resize([event('frame', 1, 350)], 2), null);
+    // Frames in the step change nothing: two widths and one commit are half a commit each.
+    assert.equal(
+      resize([event('commit', 5, 350), event('frame', 1, 360), event('frame', 1, 370)], 2),
+      0.5,
+    );
   });
 });
 
@@ -508,6 +518,7 @@ const workloadHost = (steps: string[], options: { crashBeforeDone?: boolean } = 
     '(async () => {',
     "  await tell('start');",
     "  await tell('count/2');",
+    "  await tell('widths/4');",
     `  for (const entry of ${JSON.stringify(steps)}) {`,
     '    const [name, ...lines] = entry.split("|");',
     '    const failed = name.startsWith("!");',
@@ -555,7 +566,7 @@ describe('measuring the workload', { skip: process.platform !== 'linux' }, () =>
     assert.equal(metrics['mountMs'], 11.5);
     assert.equal(metrics['scrollFrameMs'], 4);
     assert.equal(metrics['resizeCommitMs'], 6);
-    assert.equal(metrics['resizeCommitsPerFrame'], 1);
+    assert.equal(metrics['resizeCommitsPerChange'], 0.5, 'two commits over the four widths set');
     assert.equal(metrics['animationCommitsPerFrame'], 0.25);
     // The stand-in does not grow, but its memory was sampled at both ends of the window step.
     assert.ok(metrics['extraWindowMb'] !== null && Math.abs(metrics['extraWindowMb']!) < 5);
