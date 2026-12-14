@@ -279,7 +279,8 @@ export class Contacts {
 
   /**
    * The system's form for a new contact, filled in with `record` if one is given, for the user to
-   * finish and save. Needs no permission. True if the user saved it.
+   * finish and save. Needs no permission. True if the user saved it; on Android, Google Contacts
+   * reports a saved form as cancelled too, so false does not mean nothing was added.
    */
   async presentCreateForm(
     record: CreateContactRecord = {},

@@ -273,6 +273,10 @@ groups or containers here: `groups()` and `containers()` resolve to empty lists,
 and `defaultContainer()` to `null`. `presentAccessPicker()` resolves to an empty list, and
 `accessButtonAvailable()` is false.
 
+`presentCreateForm()` can resolve to `false` on Android even when the user saved the contact: Google
+Contacts reports its form as cancelled either way. To know whether a contact was added, query for
+it, or read `watch()`.
+
 ## Without the module
 
 On iOS and Android, a missing `expo-contacts` throws a
