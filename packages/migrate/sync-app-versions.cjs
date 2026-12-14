@@ -8,10 +8,50 @@
  *
  * A range keeps its `^` or `~`. Anything that is not a version, such as `workspace:*` or `file:`,
  * stays, and so do peer ranges, which say what a library accepts rather than what it installs.
+ *
+ * In a `package.json` that lists an `@ng-native/*` package, an exact `react` or `react-native` on an
+ * older patch of the minor a new app is given moves to the patch a new app gets (`native-app.cjs`),
+ * so `npx expo install --check` agrees with the Expo SDK the app resolves. It does so only when the
+ * same `package.json` has an `expo` range that overlaps a new app's: an older Expo release expects
+ * the React Native the app already has.
+ * Another minor is another Expo SDK, which `npx expo install --fix` moves, and a newer patch is
+ * never moved back.
  */
+const path = require('node:path');
 const semver = require('semver');
 const { files } = require('./host.cjs');
+const { dependencies: newApp } = require('./native-app.cjs');
 const { version } = require('./package.json');
+
+/** The exact versions a new app is given that a patch release can move, such as `react-native`. */
+const PINNED = Object.entries(newApp).filter(
+  ([name, range]) => !name.startsWith('@ng-native/') && semver.valid(range) !== null,
+);
+
+/**
+ * `dependencies` with each pinned package on an older patch of its new-app minor moved to the
+ * new-app version, and the names it moved.
+ *
+ * @param {Record<string, string> | undefined} dependencies
+ * @returns {string[]}
+ */
+function movePinned(dependencies) {
+  if (!dependencies) return [];
+  const names = [];
+  for (const [name, pin] of PINNED) {
+    const current = dependencies[name];
+    if (
+      semver.valid(current) &&
+      semver.major(current) === semver.major(pin) &&
+      semver.minor(current) === semver.minor(pin) &&
+      semver.lt(current, pin)
+    ) {
+      dependencies[name] = pin;
+      names.push(name);
+    }
+  }
+  return names;
+}
 
 /** @param {Record<string, string> | undefined} dependencies */
 function moved(dependencies) {
@@ -24,6 +64,37 @@ function moved(dependencies) {
       const moves = name.startsWith('@ng-native/') && semver.valid(exact) !== null;
       return [name, moves ? prefix + version : range];
     }),
+  );
+}
+
+const FIELDS = ['dependencies', 'devDependencies'];
+
+/**
+ * Moves the pinned packages in an Angular Native project's `manifest` (one that lists an
+ * `@ng-native/*` package), and returns the note to rebuild its `ios/` folder when `react-native`
+ * moved in an app that has one.
+ *
+ * @param {import('./host.cjs').Host} host
+ * @param {string} file the manifest's path
+ * @param {Record<string, any>} manifest
+ * @returns {string | null}
+ */
+function movePinnedIn(host, file, manifest) {
+  const ngNative = FIELDS.some((field) =>
+    Object.keys(manifest[field] ?? {}).some((name) => name.startsWith('@ng-native/')),
+  );
+  const expo = FIELDS.map((field) => manifest[field]?.expo).find(Boolean);
+  if (!ngNative || !semver.validRange(expo) || !semver.intersects(expo, newApp['expo'])) {
+    return null;
+  }
+  const pinned = FIELDS.flatMap((field) => movePinned(manifest[field]));
+  const dir = path.posix.dirname(file);
+  const ios = dir === '.' ? 'ios/Podfile' : `${dir}/ios/Podfile`;
+  if (!pinned.includes('react-native') || host.read(ios) === null) return null;
+  const where = dir === '.' ? '' : ` in ${dir}`;
+  return (
+    `Run npx expo prebuild -p ios --clean${where}, so its ios/ folder is made again for ` +
+    `react-native ${newApp['react-native']}.`
   );
 }
 
@@ -64,14 +135,18 @@ function packageManager(host) {
  */
 function syncAppVersions(host) {
   let changed = false;
+  /** @type {string[]} */
+  const rebuilds = [];
   for (const file of files(host)) {
     if (file !== 'package.json' && !file.endsWith('/package.json')) continue;
     const manifest = parsed(host.read(file) ?? '');
     if (!manifest) continue;
     const before = JSON.stringify(manifest);
-    for (const field of ['dependencies', 'devDependencies']) {
+    const rebuild = movePinnedIn(host, file, manifest);
+    for (const field of FIELDS) {
       if (manifest[field]) manifest[field] = moved(manifest[field]);
     }
+    if (rebuild) rebuilds.push(rebuild);
     if (JSON.stringify(manifest) === before) continue;
     host.write(file, formatted(manifest, host.read(file) ?? ''));
     changed = true;
@@ -79,6 +154,7 @@ function syncAppVersions(host) {
   if (!changed) return [];
   return [
     `Run ${packageManager(host)} install to install the @ng-native versions the projects now list.`,
+    ...rebuilds,
   ];
 }
 
