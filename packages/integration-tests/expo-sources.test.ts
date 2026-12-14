@@ -31,6 +31,7 @@ import { MediaLibrary } from '@ng-native/expo/media-library';
 import { ImageEditor } from '@ng-native/expo/image-editor';
 import { ScreenCapture } from '@ng-native/expo/screen-capture';
 import { BackgroundTask } from '@ng-native/expo/background-task';
+import { Contacts } from '@ng-native/expo/contacts';
 import { Crypto } from '@ng-native/expo/crypto';
 import { DocumentPicker } from '@ng-native/expo/document-picker';
 import { Tracking } from '@ng-native/expo/tracking';
@@ -677,6 +678,41 @@ describe('the calendar source', () => {
     assert.equal(
       withModules({}, () => defaultSource(Calendar.SOURCE)),
       null,
+    );
+  });
+});
+
+describe('the contacts source', () => {
+  it('is expo-contacts itself, whose functions and classes the service calls by their own names', () => {
+    const expoContacts = { getPermissionsAsync: async () => ({ granted: true }) };
+    assert.equal(
+      withModules({ 'expo-contacts': expoContacts }, () => defaultSource(Contacts.SOURCE)),
+      expoContacts,
+    );
+  });
+
+  it('is inert with no expo-contacts installed', () => {
+    assert.equal(
+      withModules({}, () => defaultSource(Contacts.SOURCE)),
+      null,
+    );
+  });
+
+  it('has the access button where the module reports it, on iOS alone', () => {
+    const core = (isAvailable: boolean) => ({
+      requireOptionalNativeModule: (name: string) =>
+        name === 'ExpoContactAccessButton' ? { isAvailable } : null,
+    });
+    const on = (OS: string, isAvailable: boolean) =>
+      withModules({ 'react-native': { Platform: { OS } }, expo: core(isAvailable) }, () =>
+        defaultSource(Contacts.ACCESS_BUTTON),
+      );
+    assert.equal(on('ios', true), true);
+    assert.equal(on('ios', false), false, 'before iOS 18');
+    assert.equal(on('android', true), false);
+    assert.equal(
+      withModules({}, () => defaultSource(Contacts.ACCESS_BUTTON)),
+      false,
     );
   });
 });

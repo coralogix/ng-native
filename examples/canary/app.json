@@ -24,6 +24,10 @@
       ["@ng-native/metro", { "ios": { "multipleWindows": true } }],
       "@ng-native/desktop",
       "expo-calendar",
+      [
+        "expo-contacts",
+        { "contactsPermission": "The canary reads your contacts and adds one of its own." }
+      ],
       "expo-localization",
       "expo-secure-store",
       [

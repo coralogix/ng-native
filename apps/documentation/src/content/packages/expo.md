@@ -68,6 +68,8 @@ is organized into one entry point per module.
   taps as signals.
 - [Calendar](/packages/expo/calendar) - the calendars on the device, and the events and reminders
   in them.
+- [Contacts](/packages/expo/contacts) - the address book, a contact the app keeps up to date, and
+  the system's contact screens.
 - [Store review](/packages/expo/store-review) - the platform's own "rate this app" prompt.
 
 ### Storage and files

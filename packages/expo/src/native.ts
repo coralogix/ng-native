@@ -185,6 +185,7 @@ const NATIVE_MODULES: Readonly<Record<string, string>> = {
   'expo-brightness': 'ExpoBrightness',
   'expo-calendar': 'CalendarNext',
   'expo-clipboard': 'ExpoClipboard',
+  'expo-contacts': 'ExpoContactsNext',
   'expo-crypto': 'ExpoCrypto',
   'expo-device': 'ExpoDevice',
   'expo-document-picker': 'ExpoDocumentPicker',

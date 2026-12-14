@@ -709,6 +709,14 @@ export const OS_SUPPORT: readonly OsSupportRow[] = [
     ]),
     'ipados',
   ),
+  expoRow('Contacts', 'expo-contacts', [
+    'absent',
+    'absent',
+    'yes, groups and containers too',
+    'yes, groups and containers too',
+    'yes',
+    'absent',
+  ]),
   expoRow('Foldable', 'ExpoHinge', [
     'absent',
     'absent',

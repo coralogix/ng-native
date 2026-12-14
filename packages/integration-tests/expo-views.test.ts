@@ -17,7 +17,13 @@ const all = (nodes: readonly FakeFabricNode[]): FakeFabricNode[] =>
 
 async function render() {
   const mod = await compileFixture('fixtures/expo-views.ts');
-  registerExpoViews('expo-glass', 'expo-glass-container', 'expo-symbol', 'apple-sign-in-button');
+  registerExpoViews(
+    'expo-glass',
+    'expo-glass-container',
+    'expo-symbol',
+    'apple-sign-in-button',
+    'contact-access-button',
+  );
   const fabric = createFakeFabric();
   const app = mount(1, mod['ExpoViewsFixture'] as Type<unknown>, fabric);
   await new Promise((resolve) => setTimeout(resolve, 0));
@@ -36,6 +42,7 @@ describe('the typed native views', () => {
     assert.equal(byId('container').viewName, 'ViewManagerAdapter_ExpoGlassEffect_GlassContainer');
     assert.equal(byId('heart').viewName, 'ViewManagerAdapter_SymbolModule');
     assert.equal(byId('apple').viewName, 'ViewManagerAdapter_ExpoAppleAuthentication');
+    assert.equal(byId('contacts').viewName, 'ViewManagerAdapter_ExpoContactAccessButton');
   });
 
   it('passes the glass effect s props through, and leaves unset ones to native', async () => {
@@ -91,6 +98,26 @@ describe('the typed native views', () => {
     fabric.emit(apple, 'topButtonPress', {});
     app.applicationRef.tick();
     assert.equal((app.componentRef.instance as { presses(): number }).presses(), 1);
+  });
+});
+
+describe('the contact access button', () => {
+  let unmount: (() => void) | undefined;
+  afterEach(() => unmount?.());
+
+  it('passes its query, caption, lists and colours through as the props native reads', async () => {
+    const { app, byId } = await render();
+    unmount = () => app.applicationRef.destroy();
+    const button = byId('contacts').props;
+    assert.equal(button['query'], 'Ada');
+    assert.equal(button['caption'], 'phone');
+    assert.deepEqual(button['ignoredEmails'], ['ada@example.com']);
+    assert.deepEqual(button['ignoredPhoneNumbers'], ['+15550100']);
+    assert.equal(button['tintColor'], '#0a84ff');
+    assert.equal(button['textColor'], 'white');
+    const plain = byId('plain-contacts').props;
+    assert.equal(plain['query'], undefined, 'an unset input is left to native');
+    assert.equal(plain['caption'], undefined);
   });
 });
 

@@ -32,6 +32,7 @@ import { Browser } from '@ng-native/expo/browser';
 import { Calendar } from '@ng-native/expo/calendar';
 import { Camera } from '@ng-native/expo/camera';
 import { Clipboard } from '@ng-native/expo/clipboard';
+import { Contacts } from '@ng-native/expo/contacts';
 import { Crypto } from '@ng-native/expo/crypto';
 import { database } from '@ng-native/expo/database';
 import { DocumentPicker } from '@ng-native/expo/document-picker';
@@ -123,6 +124,7 @@ const SERVICES: readonly [string, () => unknown, string, (readonly Platform[])?]
   ['Browser', factoryOf(Browser.SOURCE), 'expo-web-browser'],
   ['Camera', factoryOf(Camera.SOURCE), 'expo-camera'],
   ['Clipboard', factoryOf(Clipboard.SOURCE), 'expo-clipboard'],
+  ['Contacts', factoryOf(Contacts.SOURCE), 'expo-contacts'],
   ['Crypto', factoryOf(Crypto.SOURCE), 'expo-crypto'],
   ['database', () => database('app.db').ready(), 'expo-sqlite', ['ios', 'android', 'web']],
   ['DocumentPicker', factoryOf(DocumentPicker.SOURCE), 'expo-document-picker'],
@@ -240,6 +242,7 @@ describe('a service whose module is missing', () => {
       Browser,
       Camera.SOURCE,
       Clipboard,
+      Contacts,
       Crypto,
       DocumentPicker,
       FileSystem,

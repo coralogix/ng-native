@@ -107,6 +107,7 @@ describe('the entry points Metro has to resolve', () => {
       'brightness',
       'calendar',
       'clipboard',
+      'contacts',
       'crypto',
       'database',
       'document-picker',
