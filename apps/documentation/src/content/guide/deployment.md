@@ -126,3 +126,17 @@ The Metro preset replaces `ngDevMode` with `false` in minified bundles, includin
 preview builds. The minifier removes Angular's dev-mode assertions, error strings and
 `setClassMetadata` calls as dead code. See [Metro](/packages/metro) for other build-time processing.
 Development builds remain unminified, larger and slower.
+
+## Leave unused modules out of a release build
+
+Importing one component from `@ng-native/components` loads every component the package exports
+when the app starts, as importing one export from any package does in Metro. Expo's tree shaking
+leaves the modules an app never uses out of the bundle, so they cost nothing at startup. Expo
+marks it unstable, and it is off unless a build turns it on with two environment variables:
+
+```sh
+EXPO_UNSTABLE_TREE_SHAKING=1 EXPO_UNSTABLE_METRO_OPTIMIZE_GRAPH=1 npx expo run:ios --configuration Release
+```
+
+With EAS Build, set both in the build profile's `env` in `eas.json`. It applies to every package
+in the bundle, so try the release build on a device before shipping one made with it.
