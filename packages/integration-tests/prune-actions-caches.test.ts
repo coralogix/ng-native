@@ -70,7 +70,7 @@ describe('the entries of main that a newer one replaced', () => {
     assert.deepEqual(keys(staleCaches([fresh, linux, old], [])), [old.key]);
   });
 
-  it('are not a ccache of other pins: that is a family of its own', () => {
+  it('are not a ccache whose key has no 64-character pin hash: each such key is a family of its own', () => {
     const one = cache('ccache-ios-aaa-2026-12-03T10:23:15.405Z', '2026-12-03T10:23:15Z');
     const two = cache('ccache-ios-bbb-2026-12-03T10:29:24.154Z', '2026-12-03T10:29:24Z');
     assert.deepEqual(staleCaches([one, two], []), []);
