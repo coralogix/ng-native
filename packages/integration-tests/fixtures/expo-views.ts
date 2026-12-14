@@ -1,12 +1,16 @@
 import { Component, signal } from '@angular/core';
 import { AppleSignInButton } from '../../expo/src/apple-sign-in-button.ts';
+import { ContactAccessButton } from '../../expo/src/contact-access-button.ts';
 import { ExpoGlass, ExpoGlassContainer } from '../../expo/src/glass.ts';
 import { ExpoSymbol } from '../../expo/src/symbol.ts';
 
-/** Liquid Glass, SF Symbols and the Sign in with Apple button, as an app's templates use them. */
+/**
+ * Liquid Glass, SF Symbols, the Sign in with Apple button and the contact access button, as an
+ * app's templates use them.
+ */
 @Component({
   selector: 'x-expo-views',
-  imports: [AppleSignInButton, ExpoGlass, ExpoGlassContainer, ExpoSymbol],
+  imports: [AppleSignInButton, ContactAccessButton, ExpoGlass, ExpoGlassContainer, ExpoSymbol],
   template: `
     <expo-glass-container nativeID="container" spacing="12">
       <expo-glass nativeID="glass" glassEffectStyle="clear" tintColor="#ff000033" isInteractive />
@@ -31,6 +35,16 @@ import { ExpoSymbol } from '../../expo/src/symbol.ts';
       cornerRadius="8"
       (buttonPress)="presses.set(presses() + 1)"
     />
+    <contact-access-button
+      nativeID="contacts"
+      query="Ada"
+      caption="phone"
+      [ignoredEmails]="['ada@example.com']"
+      [ignoredPhoneNumbers]="['+15550100']"
+      tintColor="#0a84ff"
+      textColor="white"
+    />
+    <contact-access-button nativeID="plain-contacts" />
   `,
 })
 export class ExpoViewsFixture {

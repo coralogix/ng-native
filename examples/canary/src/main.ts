@@ -24,8 +24,15 @@ registerPlatformComponents(Platform.OS);
 // expo-image's Fabric view, under an element name of our choosing. Its React component is
 // skipped entirely; the props the component would have computed are written in the template.
 registerExpoView('expo-image', 'ExpoImage');
-// Liquid Glass, SF Symbols and the Sign in with Apple button, for their typed components.
-registerExpoViews('expo-glass', 'expo-glass-container', 'expo-symbol', 'apple-sign-in-button');
+// Liquid Glass, SF Symbols, the Sign in with Apple and contact access buttons, for their typed
+// components.
+registerExpoViews(
+  'expo-glass',
+  'expo-glass-container',
+  'expo-symbol',
+  'apple-sign-in-button',
+  'contact-access-button',
+);
 // The SwiftUI and Compose controls, by name. Names and defaults rather than a component per
 // view: an Angular wrapper for each would be a second place for every prop to be wrong.
 registerExpoUiViews(Platform.OS as 'ios' | 'android');

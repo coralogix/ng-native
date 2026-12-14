@@ -44,6 +44,7 @@ constructed. See [Using a module](https://ng-native.com/packages/expo/using-a-mo
 - Device state - `Battery`, `Brightness`, `Network`, `Orientation`, `Locale`, the sensors, `Fonts`,
   `AppInfo`, `KeepAwake`.
 - Feedback - `Haptics`, `Clipboard`, `Notifications`, `StoreReview`.
+- People and calendars - `Contacts`, `Calendar`.
 - Storage and files - `Storage`, `SecureStorage`, `FileSystem`, `database()`, `assets()`.
 - Media and camera - `ImagePicker`, `DocumentPicker`, `ImageEditor`, `MediaLibrary`, the `Camera`
   directive, `videoPlayer()`/`audioPlayer()`.

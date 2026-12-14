@@ -34,6 +34,7 @@
     "./calendar": "./src/calendar.ts",
     "./camera": "./src/camera.ts",
     "./clipboard": "./src/clipboard.ts",
+    "./contacts": "./src/contacts.ts",
     "./crypto": "./src/crypto.ts",
     "./database": "./src/database.ts",
     "./date-time-picker": "./src/date-time-picker.ts",
@@ -142,6 +143,10 @@
       "./clipboard": {
         "types": "./dist/clipboard.d.ts",
         "default": "./dist/clipboard.js"
+      },
+      "./contacts": {
+        "types": "./dist/contacts.d.ts",
+        "default": "./dist/contacts.js"
       },
       "./crypto": {
         "types": "./dist/crypto.d.ts",
@@ -345,6 +350,7 @@
     "expo-calendar": "^57.0.0 || ^58.0.0",
     "expo-camera": "^57.0.0 || ^58.0.0",
     "expo-clipboard": "^57.0.0 || ^58.0.0",
+    "expo-contacts": "^57.0.0 || ^58.0.0",
     "expo-crypto": "^57.0.0 || ^58.0.0",
     "expo-device": "^57.0.0 || ^58.0.0",
     "expo-document-picker": "^57.0.0 || ^58.0.0",
@@ -395,6 +401,7 @@
     "expo-brightness": "^58.0.2",
     "expo-calendar": "^58.0.6",
     "expo-camera": "^58.0.11",
+    "expo-contacts": "^58.0.12",
     "expo-crypto": "^58.0.7",
     "expo-device": "^58.0.5",
     "expo-document-picker": "^58.0.4",
@@ -460,6 +467,9 @@
       "optional": true
     },
     "expo-clipboard": {
+      "optional": true
+    },
+    "expo-contacts": {
       "optional": true
     },
     "expo-crypto": {
