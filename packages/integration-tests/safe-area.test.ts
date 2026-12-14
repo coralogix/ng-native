@@ -433,6 +433,42 @@ describe('the safe area the window starts with', () => {
     }
   });
 
+  it('takes nothing from the window for a provider that reports nothing, as nothing would correct it', async () => {
+    const host = globalThis as { __turboModuleProxy?: (name: string) => unknown };
+    const before = host.__turboModuleProxy;
+    host.__turboModuleProxy = (name) =>
+      name === 'RNCSafeAreaContext'
+        ? { getConstants: () => ({ initialWindowMetrics: { insets: NOTCH, frame: PORTRAIT } }) }
+        : before?.(name);
+    try {
+      await render(mod['SafeAreaQuietHost'] as Type<unknown>);
+      assert.equal(screen.getByTestId('floating').props['paddingTop'], 7);
+    } finally {
+      if (before) host.__turboModuleProxy = before;
+      else delete host.__turboModuleProxy;
+    }
+  });
+
+  it('takes the window insets back out as the provider that put them there goes before reporting', async () => {
+    const host = globalThis as { __turboModuleProxy?: (name: string) => unknown };
+    const before = host.__turboModuleProxy;
+    host.__turboModuleProxy = (name) =>
+      name === 'RNCSafeAreaContext'
+        ? { getConstants: () => ({ initialWindowMetrics: { insets: NOTCH, frame: PORTRAIT } }) }
+        : before?.(name);
+    try {
+      type Toggle = { first: { set(value: boolean): void } };
+      const app = await render(mod['SafeAreaToggleHost'] as Type<Toggle>);
+      assert.equal(screen.getByTestId('floating').props['marginBottom'], 34);
+      app.instance.first.set(false);
+      await app.detectChanges();
+      assert.equal(screen.getByTestId('floating').props['marginBottom'], 0);
+    } finally {
+      if (before) host.__turboModuleProxy = before;
+      else delete host.__turboModuleProxy;
+    }
+  });
+
   it('reads the module through nativeModuleProxy too, as a host with no turbo module proxy has it', async () => {
     const host = globalThis as { nativeModuleProxy?: Record<string, unknown> };
     const before = host.nativeModuleProxy;

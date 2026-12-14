@@ -35,8 +35,9 @@ export function registerSafeAreaComponents(): void {
 }
 
 /**
- * The window's insets as react-native-safe-area-context measured them when it loaded, before any
- * view was laid out: what its `initialWindowMetrics` holds. Null where the module is not there,
+ * The window's insets at the moment of the call, before any view was laid out, as
+ * react-native-safe-area-context's `initialWindowMetrics` reads them: its `getConstants()` reads
+ * the window again on each call. Null where the module is not there,
  * as on the web host and the desktop hosts, or has none. Read through the two globals React
  * Native's own `TurboModuleRegistry` reads, so nothing of React Native is imported.
  */

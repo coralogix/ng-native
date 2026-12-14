@@ -60,3 +60,18 @@ export class SafeAreaToggleHost {
   readonly first = signal(true);
   readonly second = signal(false);
 }
+
+@Component({
+  selector: 'x-safe-area-quiet',
+  imports: [SafeAreaProvider, View],
+  template: `
+    <safe-area-provider nativeID="quiet" [reportInsets]="false" />
+    <view nativeID="floating"></view>
+  `,
+  styles: `
+    #floating {
+      padding-top: var(--safe-area-inset-top, 7px);
+    }
+  `,
+})
+export class SafeAreaQuietHost {}

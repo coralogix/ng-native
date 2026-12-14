@@ -418,6 +418,14 @@ describe('tokens the host supplies', () => {
     assert.equal(paddingTop(), 59);
   });
 
+  it('that hold a different deferred value are taken, however alike they print', () => {
+    const { engine, fabric } = padded();
+    engine.updateTokens({ '--line': { lineHeight: { __defer: (() => 20) as never } } });
+    const commits = fabric.calls.completeRoot;
+    engine.updateTokens({ '--line': { lineHeight: { __defer: (() => 24) as never } } });
+    assert.equal(fabric.calls.completeRoot, commits + 1);
+  });
+
   it('seeded again with what the engine has, ask for nothing', () => {
     const { engine, dirtied } = padded();
     engine.commit();

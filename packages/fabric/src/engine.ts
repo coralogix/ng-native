@@ -3562,9 +3562,20 @@ function tokenAsks(token: TokenValue): number {
   return asked;
 }
 
-/** Whether a token holds what another does: a value the host sent again, as a new record. */
-function sameTokenValue(a: TokenValue | undefined, b: TokenValue): boolean {
-  return a === b || (a !== undefined && JSON.stringify(a) === JSON.stringify(b));
+/**
+ * Whether a token holds what another does: a value the host sent again, as a new record. Field by
+ * field, so a compiled token's `{ __defer: compute }` matches only the same function.
+ */
+function sameTokenValue(a: unknown, b: unknown): boolean {
+  if (a === b) return true;
+  if (typeof a !== 'object' || typeof b !== 'object' || a === null || b === null) return false;
+  const keys = Object.keys(a);
+  if (keys.length !== Object.keys(b).length) return false;
+  return keys.every(
+    (key) =>
+      Object.hasOwn(b, key) &&
+      sameTokenValue((a as Record<string, unknown>)[key], (b as Record<string, unknown>)[key]),
+  );
 }
 
 function tokensAsk(tokens: Readonly<Record<string, TokenValue>> | undefined): number {
@@ -8753,13 +8764,12 @@ export class Engine implements HostEngine {
   }
 
   /**
-   * Tokens known before anything is drawn with them, as the window's safe-area insets are at
-   * startup: taken as `updateTokens` takes them, and carried by the next commit rather than by one
+   * Tokens known before anything is drawn with them, as the window's safe-area insets are before
+   * layout: taken as `updateTokens` takes them, and carried by the next commit rather than by one
    * of their own, so a component can seed them while the pass that builds the views is running.
    */
   seedTokens(next: Readonly<Record<string, TokenValue>>): void {
-    const wasClean = !this.root.structureDirty && !this.root.subtreeDirty;
-    if (this.takeTokens(next) && wasClean) this.dirtied();
+    if (this.takeTokens(next)) this.dirtied();
   }
 
   /**
