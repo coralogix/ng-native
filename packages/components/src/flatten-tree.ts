@@ -1,7 +1,14 @@
 /** One visible node of a tree, flattened for `<virtual-list>`'s `items`. */
 export interface TreeRow<T> {
   readonly item: T;
+  /** The node's key, as `keyOf` gives it: what `expanded` holds. */
   readonly key: string;
+  /**
+   * The row's own key, for `keyExtractor`: the node's key, but where a node repeats inside itself,
+   * one made from the keys of the folders it is in, so the repeat and the folder it repeats are
+   * two rows with two keys.
+   */
+  readonly rowKey: string;
   /** 0 for a root. `aria-level` is one more. */
   readonly depth: number;
   /** The row's place among its siblings, from 1, for `aria-posinset`. */
@@ -32,7 +39,7 @@ export interface FlattenTreeOptions<T> {
  * is in `expanded`, depth first. A collapsed node's subtree is left out, so the list holds only
  * the rows that can be seen. A node that is its own descendant is a leaf where it repeats.
  *
- * The rows are new objects each time, so bind `keyExtractor` to `row.key` for a row to keep its
+ * The rows are new objects each time, so bind `keyExtractor` to `row.rowKey` for a row to keep its
  * measured height and its slot across an expand or a collapse.
  */
 export function flattenTree<T>(
@@ -65,6 +72,8 @@ export function flattenTree<T>(
     rows.push({
       item,
       key,
+      // JSON keeps apart two paths that a separator could join into one string.
+      rowKey: repeated ? JSON.stringify([...path, key]) : key,
       depth: level.depth,
       posInSet: index + 1,
       setSize: level.siblings.length,

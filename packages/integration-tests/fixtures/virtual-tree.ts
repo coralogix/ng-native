@@ -68,7 +68,7 @@ export class VirtualTree {
   );
   readonly row = ROW;
   readonly fill = { flex: 1 };
-  readonly keyOf = (row: Row) => row.key;
+  readonly keyOf = (row: Row) => row.rowKey;
   readonly levelOf = (row: Row) => (row.expanded ? row.depth : null);
   readonly endOf = (row: Row) => row.depth;
 }

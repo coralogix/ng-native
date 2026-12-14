@@ -104,11 +104,11 @@ describe('flattenTree', () => {
     loop.children.push(loop, { id: 'leaf' });
     const rows = flatten(['loop'], [loop]);
     assert.deepEqual(
-      rows.map((row) => [row.key, row.depth, row.expandable, row.expanded]),
+      rows.map((row) => [row.key, row.rowKey, row.depth, row.expandable, row.expanded]),
       [
-        ['loop', 0, true, true],
-        ['loop', 1, false, false],
-        ['leaf', 1, false, false],
+        ['loop', 'loop', 0, true, true],
+        ['loop', '["loop","loop"]', 1, false, false],
+        ['leaf', 'leaf', 1, false, false],
       ],
     );
   });

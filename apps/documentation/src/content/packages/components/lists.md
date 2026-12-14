@@ -641,7 +641,7 @@ protected readonly rows = computed(() =>
     expanded: this.expanded(),
   }),
 );
-protected readonly keyOf = (row: Row) => row.key;
+protected readonly keyOf = (row: Row) => row.rowKey;
 protected readonly levelOf = (row: Row) => (row.expanded ? row.depth : null);
 protected readonly endOf = (row: Row) => row.depth;
 
@@ -659,7 +659,8 @@ protected toggle(row: Row): void {
 folder with nothing in it, which can still be opened. A node that is its own descendant is a leaf
 where it repeats, so a press there closes nothing. The rows are new objects each time the tree
 or `expanded` changes, so `keyExtractor` is what carries a row's measured height and slot across
-an expand or a collapse: key each row by its `key`.
+an expand or a collapse: key each row by its `rowKey`. That is the node's `key`, except where a
+node repeats inside itself, so the repeat and the folder it repeats keep apart.
 
 An open folder pins at its depth with `[virtualListStickyLevel]`, its open subfolders under it,
 while their contents scroll. `[virtualListStickyEnd]` puts every row at its depth, so the first
