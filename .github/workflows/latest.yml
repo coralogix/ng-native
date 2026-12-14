@@ -77,7 +77,8 @@ jobs:
       # One open issue per scenario, found by its title: a new one the first week it fails, and a
       # comment on that one every week after until someone closes it.
       - name: Report the failure
-        if: failure() && github.event_name == 'schedule' && github.repository == 'coralogix/ng-native'
+        # A scenario that runs out of time is cancelled rather than failed, and reports too.
+        if: (failure() || cancelled()) && github.event_name == 'schedule' && github.repository == 'coralogix/ng-native'
         uses: ./.github/actions/report-scheduled-failure
         with:
           title: 'Latest versions: ${{ matrix.scenario }} fails'

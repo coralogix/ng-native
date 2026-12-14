@@ -35,7 +35,11 @@ jobs:
   # is on this job alone. See .github/actions/report-scheduled-failure.
   report-failure:
     needs: [prune]
-    if: failure() && github.event_name == 'schedule' && github.repository == 'coralogix/ng-native'
+    # A job that runs out of time ends cancelled rather than failed, so `failure()` alone never
+    # reported a nightly that hung. `!cancelled()` still leaves out a run cancelled by hand.
+    if: >-
+      !cancelled() && github.event_name == 'schedule' && github.repository == 'coralogix/ng-native' &&
+      (contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled'))
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:

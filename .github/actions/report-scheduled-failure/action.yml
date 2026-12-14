@@ -1,6 +1,7 @@
 name: Report a scheduled failure
 # The caller checks out the repository first, grants `issues: write`, and decides when this runs:
-# normally `failure() && github.event_name == 'schedule' && github.repository == 'coralogix/ng-native'`.
+# a scheduled run in this repository whose job failed or ran out of time, which ends it cancelled, so
+# a condition of `failure()` alone misses a hung job.
 description: Opens an issue for a failed scheduled run, or comments on the one already open for the same title.
 inputs:
   title:

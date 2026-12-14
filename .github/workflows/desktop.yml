@@ -161,7 +161,9 @@ jobs:
         run: echo "key=desktop-linux-${{ matrix.arch }}-${{ hashFiles('packages/desktop/native/scripts/fetch.sh', 'packages/desktop/native/scripts/build-hermes.sh', 'packages/desktop/native/scripts/build-icu.sh', 'packages/desktop/native/docker/Dockerfile', 'pnpm-lock.yaml') }}" >> "$GITHUB_OUTPUT"
 
       - name: Build the AlmaLinux 9 image
-        run: docker build -t ngn-el9 packages/desktop/native/docker
+        # Each attempt has 15 minutes, and a second follows one that fails or stalls.
+        timeout-minutes: 35
+        run: packages/desktop/native/scripts/build-image.sh -t ngn-el9 packages/desktop/native/docker
 
       # Restored on every run and saved only by the nightly schedule (or a manual run on main), under
       # a new key each time, as ccache-action does on the other jobs (it installs ccache on the
@@ -635,7 +637,11 @@ jobs:
         prebuilt-host-linux,
         prebuilt-host,
       ]
-    if: failure() && github.event_name == 'schedule' && github.repository == 'coralogix/ng-native'
+    # A job that runs out of time ends cancelled rather than failed, so `failure()` alone never
+    # reported a nightly that hung. `!cancelled()` still leaves out a run cancelled by hand.
+    if: >-
+      !cancelled() && github.event_name == 'schedule' && github.repository == 'coralogix/ng-native' &&
+      (contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled'))
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
