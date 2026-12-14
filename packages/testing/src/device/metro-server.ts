@@ -62,10 +62,12 @@ async function startMetro(
   const started = Date.now();
   const port = await freePort();
   const cli = createRequire(`${projectRoot}/package.json`).resolve('expo/bin/cli');
-  // Its own process group, so stopping it stops the workers Metro starts too.
+  // Its own process group, so stopping it stops the workers Metro starts too. Windows has no
+  // groups, and detaching there lets Metro outlive this process, so it is not detached there, as in
+  // `command.ts`.
   const child = spawn(process.execPath, [cli, 'start', '--port', String(port)], {
     cwd: projectRoot,
-    detached: true,
+    detached: process.platform !== 'win32',
     stdio: ['ignore', 'pipe', 'pipe'],
     env: {
       ...process.env,
@@ -181,6 +183,13 @@ async function running(port: number, within = 2000): Promise<boolean> {
 }
 
 function killGroup(child: ChildProcess, signal: NodeJS.Signals): void {
+  if (process.platform === 'win32') {
+    // No process groups on Windows. Ending Metro ends its workers too: Node starts each in a job
+    // that closes with Metro. Once Metro has ended, `kill` does nothing, so no other process
+    // that has since taken its pid is signalled.
+    child.kill(signal);
+    return;
+  }
   try {
     if (child.pid) process.kill(-child.pid, signal);
   } catch {
