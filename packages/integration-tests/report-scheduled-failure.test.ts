@@ -175,7 +175,12 @@ describe('the condition each scheduled workflow reports under', () => {
   // building an image filed nothing, because `failure()` was false for it.
   for (const { file, condition } of sites) {
     it(`${file}: reports a job that timed out as well as one that failed`, () => {
-      assert.match(condition, /cancelled/, condition);
+      // Not just `cancelled`, which the `!cancelled()` guard alone would match.
+      assert.match(
+        condition,
+        /contains\(needs\.\*\.result, 'cancelled'\)|\|\| cancelled\(\)/,
+        condition,
+      );
       assert.match(condition, /failure/, condition);
       assert.match(condition, /github\.event_name == 'schedule'/, condition);
     });
