@@ -95,30 +95,42 @@ describe('the Metro a device run starts', () => {
 
   it('stops the workers Metro started along with it', async () => {
     const { root, done } = project();
-    const workerPort = path.join(root, 'worker.port');
+    const workerFile = path.join(root, 'worker');
+    let worker: { port: string; pid: number } | undefined;
     try {
-      // Metro's workers share its output, as jest-worker's do.
+      // A worker with pipes of its own, as jest-worker forks them, so one that outlives Metro
+      // does not hold Metro's output open and the stop still settles.
       writeFileSync(
         path.join(root, 'node_modules/expo/bin/cli.js'),
         `const { spawn } = require('child_process');
          spawn(process.execPath, ['-e', ${JSON.stringify(
            `const s = require('http').createServer((q, r) => r.end('worker'));
-            s.listen(0, '127.0.0.1', () => require('fs').writeFileSync(${JSON.stringify(workerPort)}, String(s.address().port)));`,
-         )}], { stdio: 'inherit' });
+            s.listen(0, '127.0.0.1', () => require('fs').writeFileSync(${JSON.stringify(workerFile)}, s.address().port + ' ' + process.pid));`,
+         )}], { stdio: 'pipe' });
          const port = Number(process.argv[process.argv.indexOf('--port') + 1]);
          require('http').createServer((req, res) => res.end('packager-status:running')).listen(port, '127.0.0.1');`,
       );
       await metroFor(root);
-      let worker = '';
       for (let waited = 0; waited < 5000 && !worker; waited += 10) {
         await new Promise((resolve) => setTimeout(resolve, 10));
-        worker = existsSync(workerPort) ? readFileSync(workerPort, 'utf8') : '';
+        const [port, pid] = existsSync(workerFile)
+          ? readFileSync(workerFile, 'utf8').split(' ')
+          : [];
+        if (port && pid) worker = { port, pid: Number(pid) };
       }
-      assert.match(await (await fetch(`http://127.0.0.1:${worker}/`)).text(), /worker/);
+      assert.ok(worker, 'the worker started within five seconds');
+      const url = `http://127.0.0.1:${worker.port}/`;
+      assert.match(await (await fetch(url)).text(), /worker/);
       await stopMetro();
-      await assert.rejects(fetch(`http://127.0.0.1:${worker}/`));
+      await assert.rejects(fetch(url));
     } finally {
       await stopMetro();
+      try {
+        // Only reached by a worker the stop missed.
+        if (worker) process.kill(worker.pid);
+      } catch {
+        // Stopped with Metro.
+      }
       done();
     }
   });
