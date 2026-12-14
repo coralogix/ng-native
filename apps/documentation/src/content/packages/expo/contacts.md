@@ -133,13 +133,15 @@ async function saveCard(numbers: readonly string[]): Promise<void> {
 2. otherwise creates a new one.
 
 Replacing clears what `record` leaves out, so the contact matches what the app last saved. On iOS
-the note and the birthday are the exception: replacing leaves them as they were. Since it replaces
+it never writes the note, the birthday or the non-Gregorian birthday of a contact it replaces: they
+stay as they were, even when `record` has them. Since it replaces
 everything, pass only an id `save()` answered: never the id of a contact the user picked. It never
 looks a contact up by its name, so it cannot overwrite one of the user's own that happens to share
 it.
 
-Keep the id `save()` answers and pass it next time. Saves run one at a time, so a second call waits
-for the first; pass the id the first answered, not the one from before it. A contact the user
+Keep the id `save()` answers and pass it next time. Saves run one at a time, and a save started
+while another with the same id, or none, is still running keeps the contact that one answers, so a
+double tap never creates two. A contact the user
 deleted is created again on the next `save()`, and so is one Android gave a new id when it merged or
 synced it, so call it when the user asks for the card, or when what it holds changes, rather than on
 every launch.

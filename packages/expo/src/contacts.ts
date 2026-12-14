@@ -189,6 +189,11 @@ export class Contacts {
   private readonly changes = this.changed.asReadonly();
   private watching = false;
   private saving: Promise<unknown> = Promise.resolve();
+  /** The save still running or queued last, so a save started beside it keeps the same contact. */
+  private lastSave: {
+    readonly id: string | null;
+    readonly answer: Promise<Contact | null>;
+  } | null = null;
 
   /** Reading and writing the address book. On iOS 18 and later it is granted for limited access too. */
   readonly permission: Permission = Permission.of(
@@ -265,16 +270,28 @@ export class Contacts {
   /**
    * Keeps one contact the app owns, such as a card with its support numbers: the contact `id`
    * names, replaced with `record`, or else a new one. Replacing clears what `record` leaves out,
-   * except on iOS the note and the birthday, so pass only the id of a contact the app created.
+   * so pass only the id of a contact the app created. On iOS it never writes the note, the
+   * birthday or the non-Gregorian birthday of a contact it replaces: they stay as they were.
    * Asks for access first; null if it is refused.
    *
    * Keep the id it answers with, and pass it next time: a contact the user deleted is created
-   * again. Saves run one at a time, so two calls with the same id never create two contacts.
+   * again. Saves run one at a time, and one started with the same id, or none, while another is
+   * still running keeps the contact that one answers, so a double tap never creates two.
    */
-  save(record: CreateContactRecord, saved: SavedContact = {}): Promise<Contact | null> {
-    const next = this.saving.then(() => this.saveNow(record, saved));
-    this.saving = next.catch(() => undefined);
-    return next;
+  save(record: CreateContactRecord, { id = null }: SavedContact = {}): Promise<Contact | null> {
+    const previous = this.lastSave?.id === id ? this.lastSave.answer : null;
+    const answer = this.saving.then(async () => {
+      try {
+        const kept = previous && (await previous.catch(() => null));
+        return await this.saveNow(record, { id: kept?.id ?? id });
+      } finally {
+        // Before the caller hears back, so a save it starts next is not taken for one beside it.
+        if (this.lastSave === last) this.lastSave = null;
+      }
+    });
+    const last = (this.lastSave = { id, answer });
+    this.saving = answer.catch(() => undefined);
+    return answer;
   }
 
   /**

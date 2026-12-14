@@ -284,6 +284,28 @@ describe('contacts', () => {
       );
     });
 
+    for (const id of [undefined, 'deleted']) {
+      it(`keeps one contact for two saves started together with the id ${id}`, async () => {
+        const native = platform({ ids: ['created'] });
+        const contacts = serviceOn(native);
+        const saves = await Promise.all([contacts.save(card, { id }), contacts.save(card, { id })]);
+        assert.deepEqual(
+          saves.map((saved) => saved?.id),
+          ['created', 'created'],
+        );
+        assert.deepEqual(native.called('Contact.create'), [['Contact.create', card]]);
+        assert.deepEqual(native.called('update'), [['update', 'created', card]]);
+      });
+    }
+
+    it('creates again for a save started after the last one answered, with no id', async () => {
+      const native = platform({ ids: ['created'] });
+      const contacts = serviceOn(native);
+      await contacts.save(card);
+      await contacts.save(card);
+      assert.equal(native.called('Contact.create').length, 2);
+    });
+
     it('runs the next save after one that fails', async () => {
       const native = platform({ ids: ['card'] });
       const failing = Object.assign(new Error('disk'), { code: 'ERR_UNKNOWN' });
