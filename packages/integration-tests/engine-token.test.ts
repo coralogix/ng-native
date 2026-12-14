@@ -349,3 +349,90 @@ describe('tokens another surface follows', () => {
     }
   });
 });
+
+describe('tokens the host supplies', () => {
+  /** A view padded by `--inset`, as a screen clears the status bar from its stylesheet. */
+  function padded() {
+    const fabric = createFakeFabric();
+    let dirtied = 0;
+    const engine = new Engine(fabric, 1, {
+      globalStyles: compileCss('.padded { padding-top: var(--inset, 1px) }', 'app.css') as never,
+      conditions: { width: 400, height: 800, colorScheme: 'light' },
+    });
+    engine.setOnDirty(() => dirtied++);
+    const node = engine.createElement('view');
+    engine.setClasses(node, 'padded');
+    engine.appendChild(engine.root, node);
+    const paddingTop = () => fabric.committed[0]?.props['paddingTop'];
+    return { engine, fabric, paddingTop, dirtied: () => dirtied };
+  }
+
+  it('commit nothing, and tell no follower, when they are what the engine already has', () => {
+    const { engine, fabric } = padded();
+    engine.updateTokens({ '--inset': { length: 47 }, '--edge': { length: 0 } });
+    const commits = fabric.calls.completeRoot;
+    const heard: unknown[] = [];
+    const stop = engine.watchShared((change) => heard.push(change));
+    try {
+      // What a provider sends again for a layout that moved nothing, as on every rotation back.
+      engine.updateTokens({ '--inset': { length: 47 }, '--edge': { length: 0 } });
+      assert.equal(fabric.calls.completeRoot, commits, 'no commit for nothing changed');
+      assert.deepEqual(heard, []);
+    } finally {
+      stop();
+    }
+  });
+
+  it('still commit one that changed beside ones that did not', () => {
+    const { engine, fabric, paddingTop } = padded();
+    engine.updateTokens({ '--inset': { length: 47 }, '--edge': { length: 0 } });
+    assert.equal(paddingTop(), 47);
+    const commits = fabric.calls.completeRoot;
+    engine.updateTokens({ '--inset': { length: 20 }, '--edge': { length: 0 } });
+    assert.equal(fabric.calls.completeRoot, commits + 1);
+    assert.equal(paddingTop(), 20);
+  });
+
+  it('seeded before the first commit, are in it, and make no commit of their own', () => {
+    const { engine, fabric, paddingTop } = padded();
+    engine.seedTokens({ '--inset': { length: 59 } });
+    assert.equal(fabric.calls.completeRoot, 0, 'a component seeds them while its pass builds');
+    engine.commit();
+    assert.equal(paddingTop(), 59);
+    // What native then reports is what was seeded: nothing to restyle, nothing to send.
+    const commits = fabric.calls.completeRoot;
+    engine.updateTokens({ '--inset': { length: 59 } });
+    assert.equal(fabric.calls.completeRoot, commits);
+  });
+
+  it('seeded after a commit, ask for the next one and are drawn by it', () => {
+    const { engine, fabric, paddingTop, dirtied } = padded();
+    engine.commit();
+    assert.equal(paddingTop(), 1, 'the fallback, with no inset yet');
+    const commits = fabric.calls.completeRoot;
+    const asked = dirtied();
+    engine.seedTokens({ '--inset': { length: 59 } });
+    assert.equal(fabric.calls.completeRoot, commits, 'not committed on the spot');
+    assert.equal(dirtied(), asked + 1, 'but a commit is asked for');
+    engine.commit();
+    assert.equal(paddingTop(), 59);
+  });
+
+  it('that hold a different deferred value are taken, however alike they print', () => {
+    const { engine, fabric } = padded();
+    engine.updateTokens({ '--line': { lineHeight: { __defer: (() => 20) as never } } });
+    const commits = fabric.calls.completeRoot;
+    engine.updateTokens({ '--line': { lineHeight: { __defer: (() => 24) as never } } });
+    assert.equal(fabric.calls.completeRoot, commits + 1);
+  });
+
+  it('seeded again with what the engine has, ask for nothing', () => {
+    const { engine, dirtied } = padded();
+    engine.commit();
+    engine.seedTokens({ '--inset': { length: 59 } });
+    engine.commit();
+    const asked = dirtied();
+    engine.seedTokens({ '--inset': { length: 59 } });
+    assert.equal(dirtied(), asked);
+  });
+});

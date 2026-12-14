@@ -8,6 +8,7 @@
  *
  * No decorators here: tests import this at runtime.
  */
+import type { Insets } from '@ng-native/device';
 import { registerViewName } from '@ng-native/fabric';
 
 /** The edges of the screen, as both components name them. */
@@ -31,4 +32,22 @@ export function registerSafeAreaComponents(): void {
   registered = true;
   registerViewName('safe-area-view', 'RNCSafeAreaView');
   registerViewName('safe-area-provider', 'RNCSafeAreaProvider', { flex: 1 });
+}
+
+/**
+ * The window's insets at the moment of the call, before any view was laid out, as
+ * react-native-safe-area-context's `initialWindowMetrics` reads them: its `getConstants()` reads
+ * the window again on each call. Null where the module is not there,
+ * as on the web host and the desktop hosts, or has none. Read through the two globals React
+ * Native's own `TurboModuleRegistry` reads, so nothing of React Native is imported.
+ */
+export function initialWindowInsets(): Insets | null {
+  const host = globalThis as {
+    __turboModuleProxy?: (name: string) => unknown;
+    nativeModuleProxy?: Record<string, unknown>;
+  };
+  const name = 'RNCSafeAreaContext';
+  const module = (host.__turboModuleProxy?.(name) ?? host.nativeModuleProxy?.[name]) as
+    { getConstants?(): { initialWindowMetrics?: { insets?: Insets } | null } } | null | undefined;
+  return module?.getConstants?.().initialWindowMetrics?.insets ?? null;
 }
