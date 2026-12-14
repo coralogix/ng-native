@@ -184,6 +184,42 @@ describe('the prebuilt manifest', () => {
     );
   });
 
+  it("ships only this release's hosts, so an app on another React Native builds from source", () => {
+    const entries = Object.fromEntries(
+      RELEASE_HOSTS.map((slot) => [
+        entryName(slot),
+        {
+          ...HOST,
+          reactNative: slot.reactNative,
+          flavour: slot.flavour,
+          ...(slot.os === 'linux' && { os: slot.os, arch: slot.arch }),
+        },
+      ]),
+    );
+    // The last release's manifest, which the release workflow starts from: its host for a React
+    // Native version this release builds none for was built from that release's native sources.
+    const earlier = {
+      ...HOST,
+      reactNative: '0.80.1',
+      url: 'https://example.com/0.33.0-host.tar.gz',
+    };
+    const manifest = withReleaseHosts({ version: 1, hosts: [earlier, DEBUG] }, (name) =>
+      JSON.stringify(entries[name]),
+    );
+    assert.deepEqual(manifest.hosts, Object.values(entries));
+    assert.deepEqual(
+      choosePrebuilt(manifest, {
+        reactNative: '0.80.1',
+        flavour: 'release',
+        linked: 0,
+        libraries: {},
+        deny: [],
+        env: {},
+      }),
+      { reason: 'no prebuilt release host for React Native 0.80.1' },
+    );
+  });
+
   it('reads a manifest, and anything else as none', () => {
     assert.deepEqual(readManifest(JSON.stringify(MANIFEST)), MANIFEST);
     for (const text of ['', '{', '{"version":2,"hosts":[]}', '{"version":1}']) {
