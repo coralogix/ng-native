@@ -401,7 +401,7 @@
     "expo-brightness": "^58.0.2",
     "expo-calendar": "^58.0.6",
     "expo-camera": "^58.0.11",
-    "expo-contacts": "^58.0.12",
+    "expo-contacts": "58.0.9",
     "expo-crypto": "^58.0.7",
     "expo-device": "^58.0.5",
     "expo-document-picker": "^58.0.4",
