@@ -3,6 +3,7 @@
  * it after that.
  */
 import assert from 'node:assert/strict';
+import { readFileSync, readdirSync } from 'node:fs';
 import { describe, it } from 'node:test';
 
 type Gh = (args: string[]) => string;
@@ -125,4 +126,58 @@ describe('a request that fails', () => {
     assert.throws(() => reportFailure({ title: '', run: RUN, gh }), /title/);
     assert.throws(() => reportFailure({ title: TITLE, run: '', gh }), /run/);
   });
+});
+
+const workflows = new URL('../../.github/workflows/', import.meta.url);
+
+/** The condition that decides whether the step at `uses` reports: its own `if:`, or its job's. */
+function reportCondition(lines: string[], uses: number): string {
+  const indent = (line: string) => line.length - line.trimStart().length;
+  /** An `if:` value, with the lines of a folded or literal block after it. */
+  const value = (at: number) => {
+    const parts = [lines[at]!.replace(/^\s*(?:- )?if:\s*/, '')];
+    for (
+      let next = at + 1;
+      next < lines.length && indent(lines[next]!) > indent(lines[at]!);
+      next++
+    ) {
+      parts.push(lines[next]!.trim());
+    }
+    return parts.join(' ');
+  };
+  let step = uses;
+  while (!/^\s*- /.test(lines[step]!)) step--;
+  for (let at = step; at < uses; at++) if (/^\s*(?:- )?if:/.test(lines[at]!)) return value(at);
+  let job = step;
+  while (!/^ {2}[A-Za-z0-9_-]+:\s*$/.test(lines[job]!)) job--;
+  for (let at = job + 1; at < step; at++) if (/^ {4}if:/.test(lines[at]!)) return value(at);
+  return '';
+}
+
+describe('the condition each scheduled workflow reports under', () => {
+  const sites = readdirSync(workflows)
+    .filter((file) => file.endsWith('.yml'))
+    .flatMap((file) => {
+      const lines = readFileSync(new URL(file, workflows), 'utf8').split('\n');
+      return lines.flatMap((line, at) =>
+        /uses: \.\/\.github\/actions\/report-scheduled-failure\s*$/.test(line)
+          ? [{ file, condition: reportCondition(lines, at) }]
+          : [],
+      );
+    });
+
+  it('is found for every workflow that reports', () => {
+    assert.ok(sites.length >= 6, `found ${sites.length}`);
+    for (const { file, condition } of sites) assert.notEqual(condition, '', file);
+  });
+
+  // A job that runs out of time ends cancelled, not failed. A nightly that hung for its whole hour
+  // building an image filed nothing, because `failure()` was false for it.
+  for (const { file, condition } of sites) {
+    it(`${file}: reports a job that timed out as well as one that failed`, () => {
+      assert.match(condition, /cancelled/, condition);
+      assert.match(condition, /failure/, condition);
+      assert.match(condition, /github\.event_name == 'schedule'/, condition);
+    });
+  }
 });

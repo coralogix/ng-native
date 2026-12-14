@@ -65,7 +65,9 @@ jobs:
         run: echo "key=desktop-linux-${{ matrix.arch }}-${{ hashFiles('packages/desktop/native/scripts/fetch.sh', 'packages/desktop/native/scripts/build-hermes.sh', 'packages/desktop/native/scripts/build-icu.sh', 'packages/desktop/native/docker/Dockerfile', 'pnpm-lock.yaml') }}" >> "$GITHUB_OUTPUT"
 
       - name: Build the AlmaLinux 9 image
-        run: docker build -t ngn-el9 packages/desktop/native/docker
+        # Each attempt has 15 minutes, and a second follows one that fails or stalls.
+        timeout-minutes: 35
+        run: packages/desktop/native/scripts/build-image.sh -t ngn-el9 packages/desktop/native/docker
 
       - uses: actions/cache/restore@v6
         with:
@@ -144,7 +146,10 @@ jobs:
       - uses: ./.github/actions/setup
 
       - name: Build the Fedora image
-        run: docker build -f packages/desktop/native/docker/Dockerfile.fedora -t ngn-fedora packages/desktop/native/docker
+        timeout-minutes: 35
+        run: >-
+          packages/desktop/native/scripts/build-image.sh -f packages/desktop/native/docker/Dockerfile.fedora
+          -t ngn-fedora packages/desktop/native/docker
 
       - uses: actions/cache@v6
         with:
@@ -246,7 +251,11 @@ jobs:
   # is on this job alone. See .github/actions/report-scheduled-failure.
   report-failure:
     needs: [build, tests-fedora, launch]
-    if: failure() && github.event_name == 'schedule' && github.repository == 'coralogix/ng-native'
+    # A job that runs out of time ends cancelled rather than failed, so `failure()` alone never
+    # reported a nightly that hung. `!cancelled()` still leaves out a run cancelled by hand.
+    if: >-
+      !cancelled() && github.event_name == 'schedule' && github.repository == 'coralogix/ng-native' &&
+      (contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled'))
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
