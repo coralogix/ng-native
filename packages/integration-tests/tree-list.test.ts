@@ -102,6 +102,48 @@ describe('<tree-list>', () => {
     );
   });
 
+  it('closes nothing on a press where a folder repeats inside itself', async () => {
+    const { instance, fabric, at } = await boot((page) => {
+      const loop: { path: string; children: FileNode[] } = { path: 'loop', children: [] };
+      loop.children.push(loop, { path: 'loop/file' });
+      page.roots.set([loop]);
+      page.open.set(new Set(['loop']));
+    });
+    const repeat = all(fabric.committed).find(
+      (node) => node.props['nativeID'] === 'loop' && node.props['top'] === ROW,
+    )!;
+    assert.equal(
+      (repeat.props['accessibilityState'] as { expanded?: boolean } | undefined)?.expanded,
+      undefined,
+      'the repeat is a leaf, not a closed folder',
+    );
+    await fireEvent.press(repeat);
+    assert.deepEqual([...instance.open()], ['loop'], 'the folder it repeats stays open');
+    assert.equal(at('loop/file'), 2 * ROW, 'and so do its contents');
+  });
+
+  it('keeps the view of a pinned folder that repeats inside itself as it scrolls', async () => {
+    const { fabric, scroll } = await boot((page) => {
+      const loop: { path: string; children: FileNode[] } = { path: 'loop', children: [] };
+      const files = Array.from({ length: 30 }, (_, i) => ({ path: `loop/file${i}.ts` }));
+      loop.children.push(loop, ...files);
+      page.roots.set([loop]);
+      page.open.set(new Set(['loop']));
+      page.stickyLevels.set(1);
+    });
+    const pinned = (y: number) =>
+      all(fabric.committed).find(
+        (node) => node.props['nativeID'] === 'loop' && node.props['top'] === y,
+      );
+    const tag = pinned(0)!.reactTag;
+    await scroll(200);
+    assert.equal(pinned(200)?.reactTag, tag, 'the pinned folder keeps its view');
+    await scroll(400);
+    assert.equal(pinned(400)?.reactTag, tag, 'the pinned folder keeps its view');
+    await scroll(600);
+    assert.equal(pinned(600)?.reactTag, tag, 'and keeps it further down');
+  });
+
   it('follows the app opening a folder', async () => {
     const { instance, at } = await boot();
     instance.open.set(new Set(['docs']));

@@ -144,7 +144,7 @@ export class TreeList<T> {
     }),
   );
 
-  protected readonly keyOfRow = (row: TreeRow<T>) => row.key;
+  protected readonly keyOfRow = (row: TreeRow<T>) => row.rowKey;
   // A folder is a sticky row open or closed, so opening or closing it keeps its view: a row that
   // starts or stops being sticky takes a new one, and focus would be left on the old. A closed
   // folder holds nowhere, as the row after it is at its depth or further out and pushes it off.
