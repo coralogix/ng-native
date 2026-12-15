@@ -20,6 +20,7 @@ import { html as planSource } from '../examples/plans.ts?excerpt';
 import { html as settingsSource } from '../examples/settings.ts?excerpt';
 import { Seo } from '../seo.ts';
 import { GITHUB_REPO, SITE_NAME } from '../site.ts';
+import { LandingBenchmarks } from './benchmarks.ts';
 import { LandingCode } from './code-sheet.ts';
 import { EXPO_APIS, LANDMARKS, LINKS } from './content.ts';
 import { LandingPhone } from './phone.ts';
@@ -40,6 +41,7 @@ export const LANDING_DESCRIPTION =
 @Component({
   selector: 'doc-home',
   imports: [
+    LandingBenchmarks,
     LandingCode,
     LandingPhone,
     LandingExpoGlyph,
@@ -119,6 +121,8 @@ export const LANDING_DESCRIPTION =
             </ol>
           </div>
         </section>
+
+        <landing-benchmarks />
 
         <!-- ================================================ Platforms: windows and a phone on one desk -->
         <section
