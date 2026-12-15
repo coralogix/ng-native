@@ -297,6 +297,11 @@ export class Home {
       title: 'Device calendar',
       blurb: 'month and day views, over the device calendars',
     },
+    {
+      path: '/contacts',
+      title: 'Contacts',
+      blurb: 'the address book, a card kept up to date, and the system pickers',
+    },
     { path: '/maps', title: 'Maps', blurb: 'expo-maps, with markers and a camera move' },
     {
       path: '/language-model',

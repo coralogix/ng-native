@@ -62,10 +62,12 @@ async function startMetro(
   const started = Date.now();
   const port = await freePort();
   const cli = createRequire(`${projectRoot}/package.json`).resolve('expo/bin/cli');
-  // Its own process group, so stopping it stops the workers Metro starts too.
+  // Its own process group, so stopping it stops the workers Metro starts too. On Windows, where a
+  // group cannot be signalled this way, detaching only lets Metro outlive this process, so it is
+  // not detached there, as in `command.ts`.
   const child = spawn(process.execPath, [cli, 'start', '--port', String(port)], {
     cwd: projectRoot,
-    detached: true,
+    detached: process.platform !== 'win32',
     stdio: ['ignore', 'pipe', 'pipe'],
     env: {
       ...process.env,
@@ -108,7 +110,7 @@ async function startMetro(
 }
 
 /**
- * Bundle the app on `port` as a phone or the macOS host asks for it, for a launcher to wait on while
+ * Bundle the app on `port` as a phone or a desktop host asks for it, for a launcher to wait on while
  * the device boots and the app installs, or the host starts. Metro starts with no cache on CI and
  * takes minutes there to bundle the app from cold; done here, the app's own request is answered
  * from the bundle Metro keeps. Settles however the fetch ends, with whether Metro sent the bundle:
@@ -116,16 +118,15 @@ async function startMetro(
  */
 export async function warmBundle(
   port: number,
-  platform: 'ios' | 'android' | 'macos',
+  platform: BundlePlatform,
   signal?: AbortSignal,
 ): Promise<boolean> {
   const started = Date.now();
   let warmed = false;
   try {
-    const response = await fetch(
-      `http://127.0.0.1:${port}/.expo/.virtual-metro-entry.bundle?${bundleQuery(platform)}`,
-      { signal: AbortSignal.any([AbortSignal.timeout(WARM_MS), ...(signal ? [signal] : [])]) },
-    );
+    const response = await fetch(devServerBundleUrl(port, platform), {
+      signal: AbortSignal.any([AbortSignal.timeout(WARM_MS), ...(signal ? [signal] : [])]),
+    });
     await response.arrayBuffer();
     warmed = response.ok;
   } catch {
@@ -146,15 +147,20 @@ export async function warmBundle(
   return true;
 }
 
+type BundlePlatform = 'ios' | 'android' | 'macos' | 'linux';
+
 /**
- * The query the app's own request for its bundle has, so Metro builds the same graph and keeps it:
- * React Native's on a phone, and the desktop CLI's (`devServerBundleUrl` in `@ng-native/desktop`)
- * on a Mac. A query that differs, even in `lazy`, is a graph of its own.
+ * The URL the app's own request for its bundle has, so Metro builds the same graph and keeps it:
+ * React Native's on a phone, the desktop CLI's (`devServerBundleUrl` in `@ng-native/desktop`) on a
+ * Mac, and the one the Linux launcher hands the GTK host. A query that differs, even in `lazy`, is
+ * a graph of its own.
  */
-function bundleQuery(platform: 'ios' | 'android' | 'macos'): string {
-  return platform === 'macos'
-    ? 'platform=macos&dev=true'
-    : `platform=${platform}&dev=true&lazy=true&minify=false&modulesOnly=false&runModule=true`;
+export function devServerBundleUrl(port: number, platform: BundlePlatform): string {
+  const query =
+    platform === 'macos' || platform === 'linux'
+      ? `platform=${platform}&dev=true`
+      : `platform=${platform}&dev=true&lazy=true&minify=false&modulesOnly=false&runModule=true`;
+  return `http://127.0.0.1:${port}/.expo/.virtual-metro-entry.bundle?${query}`;
 }
 
 /** How long a warm-up may take before the app is launched anyway. */
@@ -177,6 +183,13 @@ async function running(port: number, within = 2000): Promise<boolean> {
 }
 
 function killGroup(child: ChildProcess, signal: NodeJS.Signals): void {
+  if (process.platform === 'win32') {
+    // Windows has no POSIX process groups to signal with a negative pid. Ending Metro ends its
+    // workers too: Node starts each in a job that closes with Metro. Once Metro has ended, `kill` does nothing, so no other process
+    // that has since taken its pid is signalled.
+    child.kill(signal);
+    return;
+  }
   try {
     if (child.pid) process.kill(-child.pid, signal);
   } catch {

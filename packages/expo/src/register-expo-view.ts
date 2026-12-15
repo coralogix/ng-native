@@ -97,7 +97,8 @@ const named = (moduleName: string, view: string | null | undefined): string =>
  * The views worth knowing the names of, so an app does not have to look each one up.
  *
  * Names and defaults. Each view here also has a typed component or directive in this package
- * (`ExpoImage`, `ExpoBlur`, `ExpoVideo`, `Camera`, `AppleSignInButton`, `ExpoSymbol`, `ExpoGL`,
+ * (`ExpoImage`, `ExpoBlur`, `ExpoVideo`, `Camera`, `AppleSignInButton`, `ContactAccessButton`,
+ * `ExpoSymbol`, `ExpoGL`,
  * `ExpoGlass`, `ExpoGlassContainer`, `ExpoMeshGradient`, `ExpoLivePhoto`, and `MapView` for both
  * maps), whose inputs are the module's props: a template is checked against them, and a boolean
  * written as a bare attribute commits as true. Without it the element still commits, and takes
@@ -141,6 +142,11 @@ export const EXPO_VIEWS: Readonly<Record<string, [string, ExpoViewOptions?]>> = 
    * Android, where the module has no view, and where React Native would end the app for one.
    */
   'apple-sign-in-button': ['ExpoAppleAuthentication', { viewName: { android: null } }],
+  /**
+   * `expo-contacts`: Apple's contact access button, for an app with limited access, on iOS 18 and
+   * later, and empty before it. A plain view on Android, where the module has no view.
+   */
+  'contact-access-button': ['ExpoContactAccessButton', { viewName: { android: null } }],
   /**
    * `expo-symbols`: SF Symbols, and the reason `icons` is not needed for them. A plain view on
    * Android, where the module has no view.

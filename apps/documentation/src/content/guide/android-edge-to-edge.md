@@ -53,8 +53,8 @@ The insets come from native views, measured inside the window, so on Android the
 status bar's height and the bottom inset is the navigation bar's. The
 [`SafeArea`](/packages/device/safe-area) service, the `--safe-area-inset-*` custom properties and
 `env(safe-area-inset-*)` in a stylesheet all read the same numbers once the root
-`<safe-area-provider>` has laid out, one frame after the app mounts. See
-[Safe area](/packages/components/safe-area).
+`<safe-area-provider>` has laid out, one frame after the app mounts. The custom properties hold the
+window's insets from the first frame. See [Safe area](/packages/components/safe-area).
 
 ## The keyboard
 

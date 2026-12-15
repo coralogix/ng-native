@@ -70,6 +70,7 @@ have to look each one up:
 | `expo-video`                           | `ExpoVideo` (`VideoView`)               | `SurfaceVideoView` on Android. Bind `player` to the player's `id`.     |
 | `expo-camera`                          | `ExpoCamera`                            | The module's default view. See [Camera](/packages/expo/camera).        |
 | `apple-sign-in-button`                 | `ExpoAppleAuthentication`               | See [Sign in with Apple](/packages/expo/apple-sign-in). iOS only.      |
+| `contact-access-button`                | `ExpoContactAccessButton`               | See [Contacts](/packages/expo/contacts#limited-access). iOS 18 and up. |
 | `expo-symbol`                          | `SymbolModule`                          | SF Symbols, iOS and macOS.                                             |
 | `expo-gl`                              | `ExpoGL`                                | Its context is reached through an event rather than a prop.            |
 | `expo-glass`                           | `ExpoGlassEffect` (`GlassView`)         | The iOS 26 material, and macOS's. See below.                           |
@@ -108,7 +109,8 @@ element that commits as nothing (`UnimplementedNativeView`); on Android React Na
 when the element is first committed. That is why elements are named one at a time rather than all
 at once - finding out at startup which modules are actually present is not something JavaScript can
 do without importing them all. The known views whose module has none on Android, `<expo-glass>`,
-`<expo-glass-container>`, `<expo-symbol>`, `<apple-sign-in-button>` and `<expo-live-photo>`, are
+`<expo-glass-container>`, `<expo-symbol>`, `<apple-sign-in-button>`, `<contact-access-button>` and
+`<expo-live-photo>`, are
 plain views on Android. A view you register yourself that has no Android side needs
 `viewName: { android: null }` to be one.
 
@@ -117,24 +119,26 @@ plain views on Android. A view you register yourself that has no Android side ne
 A registered element takes whatever props it is given. Every view in `EXPO_VIEWS` also has a
 component or directive over the same element that gives it typed inputs, so a template is checked
 against the props native reads, and does in Angular what the module's React component does first.
-Import it and keep registering the element. `Camera` is on `@ng-native/expo/camera` and `MapView` on
-`@ng-native/expo/map-view`; the rest are on the bare `@ng-native/expo` import:
+Import it and keep registering the element. `Camera` is on `@ng-native/expo/camera`, `MapView` on
+`@ng-native/expo/map-view` and `ContactAccessButton` on `@ng-native/expo/contacts`; the rest are on
+the bare `@ng-native/expo` import:
 
-| Component            | Element                                | What it adds                                                                                                                                                                                                         |
-| -------------------- | -------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `ExpoImage`          | `expo-image`                           | `source` and `contentFit` typed.                                                                                                                                                                                     |
-| `ExpoBlur`           | `expo-blur`                            | `tint`, `intensity`, and Android's `blurMethod`, `blurReductionFactor` and `blurTarget`.                                                                                                                             |
-| `ExpoBlurTarget`     | `expo-blur-target`                     | Its content, which a blur's `blurTarget` samples on Android.                                                                                                                                                         |
-| `ExpoVideo`          | `expo-video`                           | `expo-video`'s view props. `player` takes a `videoPlayer()` or its id. Full screen and picture in picture functions on iOS and Android (`stopPictureInPicture()` on iOS only). See [Players](/packages/expo/player). |
-| `Camera`             | `expo-camera`                          | `expo-camera`'s view props, `flash` and `autofocus` committed as the `flashMode` and `autoFocus` native reads, and the view's functions. See [Camera](/packages/expo/camera#view-props).                             |
-| `ExpoGL`             | `expo-gl`                              | `msaaSamples`, `enableExperimentalWorkletSupport`, and `surfaceCreate` typed.                                                                                                                                        |
-| `ExpoGlass`          | `expo-glass`                           | `glassEffectStyle` (`regular`, `clear`, `none`), `tintColor`, `isInteractive`, `colorScheme`.                                                                                                                        |
-| `ExpoGlassContainer` | `expo-glass-container`                 | `spacing`.                                                                                                                                                                                                           |
-| `ExpoMeshGradient`   | `expo-mesh-gradient`                   | `columns`, `rows`, `points`, `colors`, `smoothsColors`, and iOS's `mask` and `ignoresSafeArea`.                                                                                                                      |
-| `ExpoLivePhoto`      | `expo-live-photo`                      | `source`, `isMuted`, `contentFit`, `useDefaultGestureRecognizer`, the load and playback events, and `startPlayback(style?)` and `stopPlayback()`. iOS only.                                                          |
-| `ExpoSymbol`         | `expo-symbol`                          | `name`, `type` (`monochrome` unless set), `weight`, `scale`, `colors`, a `size` as a point size, 24 unless set.                                                                                                      |
-| `MapView`            | `expo-maps-apple` / `expo-maps-google` | The same component as `<expo-map>`. See [Maps](/packages/expo/maps).                                                                                                                                                 |
-| `AppleSignInButton`  | `apple-sign-in-button`                 | `buttonType` and `buttonStyle` by name. See [Sign in with Apple](/packages/expo/apple-sign-in).                                                                                                                      |
+| Component             | Element                                | What it adds                                                                                                                                                                                                         |
+| --------------------- | -------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ExpoImage`           | `expo-image`                           | `source` and `contentFit` typed.                                                                                                                                                                                     |
+| `ExpoBlur`            | `expo-blur`                            | `tint`, `intensity`, and Android's `blurMethod`, `blurReductionFactor` and `blurTarget`.                                                                                                                             |
+| `ExpoBlurTarget`      | `expo-blur-target`                     | Its content, which a blur's `blurTarget` samples on Android.                                                                                                                                                         |
+| `ExpoVideo`           | `expo-video`                           | `expo-video`'s view props. `player` takes a `videoPlayer()` or its id. Full screen and picture in picture functions on iOS and Android (`stopPictureInPicture()` on iOS only). See [Players](/packages/expo/player). |
+| `Camera`              | `expo-camera`                          | `expo-camera`'s view props, `flash` and `autofocus` committed as the `flashMode` and `autoFocus` native reads, and the view's functions. See [Camera](/packages/expo/camera#view-props).                             |
+| `ExpoGL`              | `expo-gl`                              | `msaaSamples`, `enableExperimentalWorkletSupport`, and `surfaceCreate` typed.                                                                                                                                        |
+| `ExpoGlass`           | `expo-glass`                           | `glassEffectStyle` (`regular`, `clear`, `none`), `tintColor`, `isInteractive`, `colorScheme`.                                                                                                                        |
+| `ExpoGlassContainer`  | `expo-glass-container`                 | `spacing`.                                                                                                                                                                                                           |
+| `ExpoMeshGradient`    | `expo-mesh-gradient`                   | `columns`, `rows`, `points`, `colors`, `smoothsColors`, and iOS's `mask` and `ignoresSafeArea`.                                                                                                                      |
+| `ExpoLivePhoto`       | `expo-live-photo`                      | `source`, `isMuted`, `contentFit`, `useDefaultGestureRecognizer`, the load and playback events, and `startPlayback(style?)` and `stopPlayback()`. iOS only.                                                          |
+| `ExpoSymbol`          | `expo-symbol`                          | `name`, `type` (`monochrome` unless set), `weight`, `scale`, `colors`, a `size` as a point size, 24 unless set.                                                                                                      |
+| `MapView`             | `expo-maps-apple` / `expo-maps-google` | The same component as `<expo-map>`. See [Maps](/packages/expo/maps).                                                                                                                                                 |
+| `AppleSignInButton`   | `apple-sign-in-button`                 | `buttonType` and `buttonStyle` by name. See [Sign in with Apple](/packages/expo/apple-sign-in).                                                                                                                      |
+| `ContactAccessButton` | `contact-access-button`                | `query`, `caption`, `ignoredEmails`, `ignoredPhoneNumbers`, `tintColor`, `textColor`. See [Contacts](/packages/expo/contacts#limited-access).                                                                        |
 
 A boolean prop works bound, `[mute]="muted()"`, or written bare, `<expo-camera mute />`, when the
 component is imported: the bare attribute is true, as in HTML, and `null` or `undefined` leaves the

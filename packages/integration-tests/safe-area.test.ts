@@ -344,3 +344,154 @@ describe('a safe-area provider going away', () => {
     assert.equal(app.fabric.calls.completeRoot, commits, 'no restyle of a tree on its way out');
   });
 });
+
+describe('the safe area the window starts with', () => {
+  const NOTCH = { top: 59, right: 0, bottom: 34, left: 0 };
+  const PORTRAIT = { x: 0, y: 0, width: 402, height: 874 };
+  let mod: Record<string, unknown>;
+
+  before(async () => {
+    mod = await compileFixture('fixtures/safe-area.ts');
+  });
+
+  afterEach(() => cleanup());
+
+  /**
+   * Renders the fixture with react-native-safe-area-context's module answering `metrics`, as its
+   * `initialWindowMetrics` reads them, through the global React Native's own registry reads.
+   */
+  async function withMetrics(metrics: unknown) {
+    const host = globalThis as { __turboModuleProxy?: (name: string) => unknown };
+    const before = host.__turboModuleProxy;
+    host.__turboModuleProxy = (name) =>
+      name === 'RNCSafeAreaContext'
+        ? { getConstants: () => ({ initialWindowMetrics: metrics }) }
+        : before?.(name);
+    try {
+      return await render(mod['SafeAreaHost'] as Type<unknown>);
+    } finally {
+      if (before) host.__turboModuleProxy = before;
+      else delete host.__turboModuleProxy;
+    }
+  }
+
+  it('is in the first frame, so a stylesheet clearing the notch never draws without it', async () => {
+    await withMetrics({ insets: NOTCH, frame: PORTRAIT });
+    assert.equal(screen.getByTestId('floating').props['paddingTop'], 59);
+    assert.equal(screen.getByTestId('floating').props['marginBottom'], 34);
+  });
+
+  it('leaves the provider to say what it measured: nothing is known until a view is laid out', async () => {
+    const app = await withMetrics({ insets: NOTCH, frame: PORTRAIT });
+    const area = app.componentRef.injector.get(SafeArea);
+    assert.equal(area.known(), false);
+    assert.deepEqual(area.insets(), { top: 0, right: 0, bottom: 0, left: 0 });
+  });
+
+  it('makes native’s first report of the same insets cost no commit', async () => {
+    const app = await withMetrics({ insets: NOTCH, frame: PORTRAIT });
+    const commits = app.fabric.calls.completeRoot;
+    await fireEvent(screen.getByTestId('provider'), 'insetsChange', {
+      insets: NOTCH,
+      frame: PORTRAIT,
+    });
+    assert.equal(app.fabric.calls.completeRoot, commits);
+    assert.equal(app.componentRef.injector.get(SafeArea).known(), true);
+  });
+
+  it('gives way to what native measures when that differs', async () => {
+    await withMetrics({ insets: NOTCH, frame: PORTRAIT });
+    await fireEvent(screen.getByTestId('provider'), 'insetsChange', {
+      insets: { top: 0, right: 59, bottom: 21, left: 59 },
+      frame: { x: 0, y: 0, width: 874, height: 402 },
+    });
+    assert.equal(screen.getByTestId('floating').props['paddingTop'], 0);
+    assert.equal(screen.getByTestId('floating').props['marginBottom'], 21);
+  });
+
+  it('never puts the launch insets back over measured ones, from a provider made later', async () => {
+    const host = globalThis as { __turboModuleProxy?: (name: string) => unknown };
+    const before = host.__turboModuleProxy;
+    host.__turboModuleProxy = (name) =>
+      name === 'RNCSafeAreaContext'
+        ? { getConstants: () => ({ initialWindowMetrics: { insets: NOTCH, frame: PORTRAIT } }) }
+        : before?.(name);
+    try {
+      type Toggle = { second: { set(value: boolean): void } };
+      const app = await render(mod['SafeAreaToggleHost'] as Type<Toggle>);
+      // Turned on its side since launch: the bottom inset is the shorter home indicator now.
+      await fireEvent(screen.getByTestId('first'), 'insetsChange', {
+        insets: { top: 0, right: 59, bottom: 21, left: 59 },
+        frame: { x: 0, y: 0, width: 874, height: 402 },
+      });
+      app.instance.second.set(true);
+      await app.detectChanges();
+      assert.equal(screen.getByTestId('floating').props['marginBottom'], 21);
+    } finally {
+      if (before) host.__turboModuleProxy = before;
+      else delete host.__turboModuleProxy;
+    }
+  });
+
+  it('takes nothing from the window for a provider that reports nothing, as nothing would correct it', async () => {
+    const host = globalThis as { __turboModuleProxy?: (name: string) => unknown };
+    const before = host.__turboModuleProxy;
+    host.__turboModuleProxy = (name) =>
+      name === 'RNCSafeAreaContext'
+        ? { getConstants: () => ({ initialWindowMetrics: { insets: NOTCH, frame: PORTRAIT } }) }
+        : before?.(name);
+    try {
+      await render(mod['SafeAreaQuietHost'] as Type<unknown>);
+      assert.equal(screen.getByTestId('floating').props['paddingTop'], 7);
+    } finally {
+      if (before) host.__turboModuleProxy = before;
+      else delete host.__turboModuleProxy;
+    }
+  });
+
+  it('takes the window insets back out as the provider that put them there goes before reporting', async () => {
+    const host = globalThis as { __turboModuleProxy?: (name: string) => unknown };
+    const before = host.__turboModuleProxy;
+    host.__turboModuleProxy = (name) =>
+      name === 'RNCSafeAreaContext'
+        ? { getConstants: () => ({ initialWindowMetrics: { insets: NOTCH, frame: PORTRAIT } }) }
+        : before?.(name);
+    try {
+      type Toggle = { first: { set(value: boolean): void } };
+      const app = await render(mod['SafeAreaToggleHost'] as Type<Toggle>);
+      assert.equal(screen.getByTestId('floating').props['marginBottom'], 34);
+      app.instance.first.set(false);
+      await app.detectChanges();
+      assert.equal(screen.getByTestId('floating').props['marginBottom'], 0);
+    } finally {
+      if (before) host.__turboModuleProxy = before;
+      else delete host.__turboModuleProxy;
+    }
+  });
+
+  it('reads the module through nativeModuleProxy too, as a host with no turbo module proxy has it', async () => {
+    const host = globalThis as { nativeModuleProxy?: Record<string, unknown> };
+    const before = host.nativeModuleProxy;
+    host.nativeModuleProxy = {
+      ...before,
+      RNCSafeAreaContext: {
+        getConstants: () => ({ initialWindowMetrics: { insets: NOTCH, frame: PORTRAIT } }),
+      },
+    };
+    try {
+      await render(mod['SafeAreaHost'] as Type<unknown>);
+      assert.equal(screen.getByTestId('floating').props['paddingTop'], 59);
+    } finally {
+      if (before) host.nativeModuleProxy = before;
+      else delete host.nativeModuleProxy;
+    }
+  });
+
+  it('draws the fallbacks where the module has no metrics, or is not there', async () => {
+    await withMetrics(null);
+    assert.equal(screen.getByTestId('floating').props['paddingTop'], 0);
+    cleanup();
+    await render(mod['SafeAreaHost'] as Type<unknown>);
+    assert.equal(screen.getByTestId('floating').props['paddingTop'], 0);
+  });
+});

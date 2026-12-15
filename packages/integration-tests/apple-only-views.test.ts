@@ -1,6 +1,6 @@
 /**
  * The known views a library has on iOS (and the desktop host) and none of on Android: Liquid Glass,
- * SF Symbols, the Sign in with Apple button, live photos, the segmented control and the date picker. On Android
+ * SF Symbols, the Sign in with Apple button, the contact access button, live photos, the segmented control and the date picker. On Android
  * React Native ends the app on the main thread for a view it has no manager for, so each commits
  * as a plain view there, as each library's own component does without a native view (#2125).
  */
@@ -32,12 +32,13 @@ async function views(os: TestOs): Promise<Record<string, string>> {
     'expo-glass-container',
     'expo-symbol',
     'apple-sign-in-button',
+    'contact-access-button',
     'expo-live-photo',
   );
   await render(expoViews, { os });
   await settle();
   const seen: Record<string, string> = {};
-  for (const id of ['container', 'glass', 'heart', 'apple']) {
+  for (const id of ['container', 'glass', 'heart', 'apple', 'contacts']) {
     seen[id] = screen.getByTestId(id).viewName;
   }
   cleanup();
@@ -64,6 +65,7 @@ describe('a view its library has only on Apple platforms', () => {
       glass: 'View',
       heart: 'View',
       apple: 'View',
+      contacts: 'View',
       segments: 'View',
       date: 'View',
       live: 'View',
@@ -82,6 +84,7 @@ describe('a view its library has only on Apple platforms', () => {
       glass: 'ViewManagerAdapter_ExpoGlassEffect_GlassView',
       heart: 'ViewManagerAdapter_SymbolModule',
       apple: 'ViewManagerAdapter_ExpoAppleAuthentication',
+      contacts: 'ViewManagerAdapter_ExpoContactAccessButton',
       segments: 'RNCSegmentedControl',
       date: 'RNDateTimePicker',
       live: 'ViewManagerAdapter_ExpoLivePhoto_LivePhotoView',

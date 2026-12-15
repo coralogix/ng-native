@@ -29,10 +29,11 @@ import {
   Renderer2,
   inject,
   input,
+  type OnInit,
 } from '@angular/core';
 import { SafeArea, type Frame, type Insets } from '@ng-native/device';
 import { Engine, claimHost, type HostNode } from '@ng-native/fabric';
-import { registerSafeAreaComponents } from './safe-area.ts';
+import { initialWindowInsets, registerSafeAreaComponents } from './safe-area.ts';
 import { booleanOr } from './transforms.ts';
 
 /**
@@ -41,10 +42,17 @@ import { booleanOr } from './transforms.ts';
  * the content pane beside a sidebar, which they do not reach, and on every OS that has none).
  */
 function insetTokens(area: SafeArea): Record<string, { length: number }> {
-  const insets = area.insets();
+  return tokensOf(area.insets(), area.titlebarLeading(), area.titlebarTrailing());
+}
+
+function tokensOf(
+  insets: Insets,
+  titlebarLeading = 0,
+  titlebarTrailing = 0,
+): Record<string, { length: number }> {
   return {
-    '--safe-area-inset-titlebar-leading': { length: area.titlebarLeading() },
-    '--safe-area-inset-titlebar-trailing': { length: area.titlebarTrailing() },
+    '--safe-area-inset-titlebar-leading': { length: titlebarLeading },
+    '--safe-area-inset-titlebar-trailing': { length: titlebarTrailing },
     '--safe-area-inset-top': { length: insets.top },
     '--safe-area-inset-right': { length: insets.right },
     '--safe-area-inset-bottom': { length: insets.bottom },
@@ -64,20 +72,24 @@ interface InsetsChange {
   selector: 'safe-area-provider',
   template: '<ng-content />',
 })
-export class SafeAreaProvider {
+export class SafeAreaProvider implements OnInit {
   /**
    * Whether what this measures becomes `SafeArea.insets`. The app has one safe area; a second
    * provider inside a modal is there so native descendants can find one, not to redefine it.
    */
   readonly reportInsets = input(true, { transform: booleanOr(true) });
 
+  private readonly area = inject(SafeArea);
+  private readonly engine = inject(Engine, { optional: true });
+  /** Whether this put the window's insets in the stylesheet, so its going takes them back out. */
+  private seeded = false;
+
   constructor() {
     registerSafeAreaComponents();
     const host = inject(ElementRef).nativeElement as HostNode;
     claimHost(host);
 
-    const area = inject(SafeArea);
-    const engine = inject(Engine, { optional: true });
+    const { area, engine } = this;
     const app = inject(ApplicationRef);
     const stop = inject(Renderer2).listen(
       host,
@@ -102,9 +114,26 @@ export class SafeAreaProvider {
       // The whole app going takes `SafeArea` and the stylesheet with it: a restyle and a commit
       // of a tree on its way out would be all this did.
       if (app.injector.destroyed) return;
-      if (area.withdraw(this)) {
+      // A provider that seeded the window's insets and went before reporting any leaves them to
+      // nothing that would correct them, so they go as a reported value does.
+      if (area.withdraw(this) || (this.seeded && !area.known())) {
         engine?.updateTokens(insetTokens(area));
       }
     });
+  }
+
+  /**
+   * The window's insets as they are when the provider is created, in the stylesheet before the
+   * first commit: a padding clearing the notch is drawn in the first frame, and native's first
+   * report, the same numbers, has nothing to restyle. `SafeArea` still waits for that report. Only
+   * from a provider that reports, as nothing else would correct them, and only until one has: the
+   * read is a synchronous call to the main thread.
+   */
+  ngOnInit(): void {
+    if (!this.reportInsets() || this.area.known()) return;
+    const initial = initialWindowInsets();
+    if (!initial) return;
+    this.engine?.seedTokens(tokensOf(initial));
+    this.seeded = true;
   }
 }

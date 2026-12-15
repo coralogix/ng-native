@@ -37,7 +37,8 @@ runs:
   steps:
     - name: Build the AlmaLinux 9 image
       shell: bash
-      run: docker build -t ngn-el9 packages/desktop/native/docker
+      # Each attempt has 15 minutes, and a second follows one that fails or stalls.
+      run: packages/desktop/native/scripts/build-image.sh -t ngn-el9 packages/desktop/native/docker
 
     # The key of everything the host is built from (make-prebuilt.mjs --print-key --os linux), read
     # in the image, whose compiler, glibc and libraries it covers. Empty when it cannot be computed,

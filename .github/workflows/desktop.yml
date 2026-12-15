@@ -161,7 +161,9 @@ jobs:
         run: echo "key=desktop-linux-${{ matrix.arch }}-${{ hashFiles('packages/desktop/native/scripts/fetch.sh', 'packages/desktop/native/scripts/build-hermes.sh', 'packages/desktop/native/scripts/build-icu.sh', 'packages/desktop/native/docker/Dockerfile', 'pnpm-lock.yaml') }}" >> "$GITHUB_OUTPUT"
 
       - name: Build the AlmaLinux 9 image
-        run: docker build -t ngn-el9 packages/desktop/native/docker
+        # Each attempt has 15 minutes, and a second follows one that fails or stalls.
+        timeout-minutes: 35
+        run: packages/desktop/native/scripts/build-image.sh -t ngn-el9 packages/desktop/native/docker
 
       # Restored on every run and saved only by the nightly schedule (or a manual run on main), under
       # a new key each time, as ccache-action does on the other jobs (it installs ccache on the
@@ -307,22 +309,12 @@ jobs:
             '
 
       # The notes example's in-app tests on the GTK host, as `vitest --project linux` runs them
-      # anywhere: Metro on the runner serves the dev bundle with the test host, and Vitest, in the
-      # image beside the host on the runner's network, starts the host on a headless Weston of its
-      # own for each launch (linuxLauncher). The first bundle is fetched once here, so the host's
-      # first load is not the cold one.
+      # anywhere: Vitest, in the image beside the host on the runner's network, starts Metro with
+      # the test host, has it build the host's bundle as the host starts, and starts the host on a
+      # headless Weston of its own for each launch (linuxLauncher).
       - name: Run the in-app tests on the GTK host
-        env:
-          EXPO_NO_TELEMETRY: '1'
-          EXPO_PUBLIC_DEVICE_TESTS: '1'
         run: |
           probe="$GITHUB_WORKSPACE/.linux-probe"
-          (cd examples/notes && exec pnpm exec expo start --port 8081 > "$probe/metro.log" 2>&1) &
-          metro=$!
-          trap "kill $metro" EXIT
-          for _ in $(seq 120); do curl -fs -o /dev/null http://127.0.0.1:8081/status && break; sleep 1; done
-          curl -fs -o /dev/null --max-time 600 \
-            'http://127.0.0.1:8081/.expo/.virtual-metro-entry.bundle?platform=linux&dev=true'
           # The runner's passwd and group, so the user has an entry in the image: the launcher's fake
           # system UI runs a session bus, which takes no client the system does not know.
           docker run --rm --init --network host --user "$(id -u):$(id -g)" -e HOME=/tmp -e GTK_A11Y=none \
@@ -339,7 +331,6 @@ jobs:
             .linux-probe/*.png
             .linux-probe/gtk-tests/*.png
             .linux-probe/weston.log
-            .linux-probe/metro.log
           if-no-files-found: ignore
 
       - if: github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
@@ -455,13 +446,19 @@ jobs:
 
       - run: brew install ninja
 
-      # As host-macos restores it: the same key, and saved only by the nightly.
+      # A ccache of its own: the example hosts compile 224 files host-macos does not, which
+      # host-macos's set, restored alone, missed on every run. The first run restores host-macos's
+      # set. Saved only by the nightly, holding only what this job compiled.
       - uses: hendrikmuhs/ccache-action@e91f31892a1d1b8c44424b1a94c0b7f52d337168 # v1.2.26
         with:
-          key: desktop-host-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('packages/desktop/native/scripts/fetch.sh', 'packages/desktop/native/scripts/fetch-hermes.sh', 'pnpm-lock.yaml') }}
-          restore-keys: desktop-host-${{ runner.os }}-${{ runner.arch }}
+          key: desktop-device-tests-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('packages/desktop/native/scripts/fetch.sh', 'packages/desktop/native/scripts/fetch-hermes.sh', 'pnpm-lock.yaml') }}
+          # The action adds the `-` after each prefix itself.
+          restore-keys: |
+            desktop-device-tests-${{ runner.os }}-${{ runner.arch }}
+            desktop-host-${{ runner.os }}-${{ runner.arch }}
           max-size: 1G
-          save: false
+          evict-old-files: job
+          save: ${{ github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') }}
 
       - uses: actions/cache@v6
         with:
@@ -640,7 +637,11 @@ jobs:
         prebuilt-host-linux,
         prebuilt-host,
       ]
-    if: failure() && github.event_name == 'schedule' && github.repository == 'coralogix/ng-native'
+    # A job that runs out of time ends cancelled rather than failed, so `failure()` alone never
+    # reported a nightly that hung. `!cancelled()` still leaves out a run cancelled by hand.
+    if: >-
+      !cancelled() && github.event_name == 'schedule' && github.repository == 'coralogix/ng-native' &&
+      (contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled'))
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:

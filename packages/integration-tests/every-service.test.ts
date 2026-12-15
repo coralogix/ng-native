@@ -58,6 +58,7 @@ import { Brightness } from '@ng-native/expo/brightness';
 import { Browser } from '@ng-native/expo/browser';
 import { Calendar } from '@ng-native/expo/calendar';
 import { Clipboard } from '@ng-native/expo/clipboard';
+import { Contacts } from '@ng-native/expo/contacts';
 import { Crypto } from '@ng-native/expo/crypto';
 import { DocumentPicker } from '@ng-native/expo/document-picker';
 import { FileSystem } from '@ng-native/expo/file-system';
@@ -191,6 +192,7 @@ const RAW: Readonly<Record<string, Raw>> = {
   Browser: expo(Browser, 'browser'),
   Calendar: expo(Calendar, 'calendar'),
   Clipboard: expo(Clipboard, 'clipboard'),
+  Contacts: expo(Contacts, 'contacts', { absentOn: absentInTable('Contacts') }),
   Crypto: expo(Crypto, 'crypto'),
   DocumentPicker: expo(DocumentPicker, 'document-picker'),
   FileSystem: expo(FileSystem, 'file-system'),
@@ -281,6 +283,7 @@ const EMPTY_ANSWERS: Readonly<Record<string, (answer: unknown) => boolean>> = {
   'Biometrics.authenticate': (answer) => (answer as { success: boolean }).success === false,
   'BackgroundTask.status': (answer) => answer === 1, // BackgroundTaskStatus.Restricted
   'LanguageModel.refresh': (answer) => answer === 'notInstalled',
+  'Contacts.access': (answer) => answer === 'none',
   'Watch.status': (answer) =>
     JSON.stringify(answer) ===
     JSON.stringify({ paired: false, installed: false, reachable: false }),

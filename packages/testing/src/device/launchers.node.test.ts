@@ -21,6 +21,7 @@ import { describe, it } from 'node:test';
 import { androidEmulatorLauncher } from './android-launcher.ts';
 import { iosSimulatorLauncher } from './ios-launcher.ts';
 import type { AppLauncher } from './launcher.ts';
+import { linuxLauncher, type LinuxLauncherOptions } from './linux-launcher.ts';
 import { macosLauncher } from './macos-launcher.ts';
 
 const ABI = process.arch === 'arm64' ? 'arm64-v8a' : 'x86_64';
@@ -308,6 +309,180 @@ esac`,
     } finally {
       metro.close();
       metro.closeAllConnections();
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  /** The Linux launcher on `host`, run directly, with nothing but the host in its session. */
+  const linuxHost = (host: string, options: LinuxLauncherOptions = {}) =>
+    linuxLauncher({
+      host,
+      container: false,
+      display: 'inherit',
+      fakeSystemUi: false,
+      stopGraceMs: 200,
+      ...options,
+    });
+
+  for (const given of ['the pool', 'the options'] as const) {
+    it(`has Metro bundle the app as the Linux host asks for it, while the host starts, on the Metro ${given} names`, async () => {
+      const root = mkdtempSync(path.join(tmpdir(), 'launch-warm-'));
+      const log = path.join(root, 'order.log');
+      const loads = path.join(root, 'loads');
+      writeFileSync(log, '');
+      const metro = await slowMetro(log);
+      try {
+        const host = path.join(root, 'bin/ngn-linux');
+        script(
+          host,
+          `echo "$1" > ${JSON.stringify(loads)}\necho ready >> ${JSON.stringify(log)}\nexec sleep 30`,
+        );
+        const app = await linuxHost(host, {
+          ...(given === 'the options' && { metroPort: metro.port }),
+        }).start({
+          port: 1,
+          runId: 'r',
+          stateDir: path.join(root, 'state'),
+          projectRoot: root,
+          metroPort: given === 'the pool' ? metro.port : 1,
+        });
+        appendFileSync(log, 'returned\n');
+        // A launcher that returned at once has a host still starting.
+        for (let i = 0; i < 100 && !readFileSync(log, 'utf8').includes('ready'); i++) {
+          await new Promise((resolve) => setTimeout(resolve, 50));
+        }
+        await app.stop();
+        // The same request, byte for byte: Metro builds a graph per query.
+        const url = new URL(readFileSync(loads, 'utf8').trim());
+        assert.equal(url.port, String(metro.port));
+        assert.deepEqual(readFileSync(log, 'utf8').trim().split('\n'), [
+          'ready',
+          `bundled ${url.pathname}${url.search}`,
+          'returned',
+        ]);
+        assert.equal(
+          `${url.pathname}${url.search}`,
+          '/.expo/.virtual-metro-entry.bundle?platform=linux&dev=true',
+        );
+      } finally {
+        metro.close();
+        rmSync(root, { recursive: true, force: true });
+      }
+    });
+  }
+
+  /** A Metro that takes a bundle request and never answers it, noting each one, until it closes. */
+  async function stuckMetro() {
+    const asked: string[] = [];
+    let given: () => void = () => {};
+    const givenUp = new Promise<void>((resolve) => (given = resolve));
+    const metro = createServer((request, response) => {
+      if (request.url === '/status') return void response.end('packager-status:running');
+      asked.push(request.url ?? '');
+      request.once('close', () => given());
+    });
+    await new Promise<void>((resolve) => metro.listen(0, '127.0.0.1', resolve));
+    return {
+      port: (metro.address() as AddressInfo).port,
+      asked,
+      givenUp,
+      close: () => {
+        metro.close();
+        metro.closeAllConnections();
+      },
+    };
+  }
+
+  it('returns once the Linux host ends, without waiting on a bundle Metro is still building', async () => {
+    const root = mkdtempSync(path.join(tmpdir(), 'launch-warm-'));
+    const metro = await stuckMetro();
+    try {
+      const host = path.join(root, 'bin/ngn-linux');
+      script(host, 'exit 3');
+      const starting = Promise.resolve(
+        linuxHost(host).start({
+          port: 1,
+          runId: 'r',
+          stateDir: path.join(root, 'state'),
+          projectRoot: root,
+          metroPort: metro.port,
+        }),
+      );
+      const app = await Promise.race([
+        starting,
+        new Promise<null>((resolve) => setTimeout(() => resolve(null), 5000)),
+      ]);
+      assert.ok(app, 'returned as the host ended');
+      assert.equal(await app.exited, 'status 3');
+      await app.stop();
+      assert.deepEqual(metro.asked, ['/.expo/.virtual-metro-entry.bundle?platform=linux&dev=true']);
+      // The warm-up is given up with the host, not left running into the next launch.
+      const closed = await Promise.race([
+        metro.givenUp.then(() => true),
+        new Promise<false>((resolve) => setTimeout(() => resolve(false), 5000)),
+      ]);
+      assert.ok(closed, 'the bundle request ended with the host');
+    } finally {
+      metro.close();
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it('gives up the Linux warm-up when the run stops while the host starts', async () => {
+    const root = mkdtempSync(path.join(tmpdir(), 'launch-warm-'));
+    const metro = await stuckMetro();
+    try {
+      const host = path.join(root, 'bin/ngn-linux');
+      script(host, 'exec sleep 30');
+      const stop = new AbortController();
+      setTimeout(() => stop.abort(), 300);
+      const starting = Promise.resolve(
+        linuxHost(host).start({
+          port: 1,
+          runId: 'r',
+          stateDir: path.join(root, 'state'),
+          projectRoot: root,
+          metroPort: metro.port,
+          signal: stop.signal,
+        }),
+      );
+      const app = await Promise.race([
+        starting,
+        new Promise<null>((resolve) => setTimeout(() => resolve(null), 5000)),
+      ]);
+      assert.ok(app, 'returned as the run stopped');
+      await app.stop();
+      assert.equal(metro.asked.length, 1);
+    } finally {
+      metro.close();
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it('asks Metro for nothing when the Linux host loads a bundle the options name', async () => {
+    const root = mkdtempSync(path.join(tmpdir(), 'launch-warm-'));
+    const metro = await stuckMetro();
+    try {
+      const host = path.join(root, 'bin/ngn-linux');
+      script(host, 'exec sleep 30');
+      const starting = Promise.resolve(
+        linuxHost(host, { bundle: path.join(root, 'main.js') }).start({
+          port: 1,
+          runId: 'r',
+          stateDir: path.join(root, 'state'),
+          projectRoot: root,
+          metroPort: metro.port,
+        }),
+      );
+      const app = await Promise.race([
+        starting,
+        new Promise<null>((resolve) => setTimeout(() => resolve(null), 5000)),
+      ]);
+      assert.ok(app, 'returned while the host runs');
+      await app.stop();
+      assert.deepEqual(metro.asked, []);
+    } finally {
+      metro.close();
       rmSync(root, { recursive: true, force: true });
     }
   });

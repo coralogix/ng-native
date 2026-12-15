@@ -74,7 +74,7 @@ const STATUS_COLOUR: Record<SyncStatus, string> = {
       contentInsetAdjustmentBehavior="automatic"
       testID="notes-list"
     >
-      <refresh-control [(refreshing)]="refreshing" (refresh)="reload()" />
+      <refresh-control [refreshing]="refreshing()" (refresh)="reload()" />
 
       <view
         class="flex-row items-center gap-1.5 border-b-hairline border-zinc-200 px-5 py-2 dark:border-zinc-800"

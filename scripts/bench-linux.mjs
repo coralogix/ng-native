@@ -26,8 +26,10 @@
  * - `mountMs`: the slowest commit of mounting a list of 2,000 views, on the JavaScript thread.
  * - `scrollFrameMs`: the median frame, from the frame clock's update to the end of its paint, while
  *   the list scrolls and one of its views changes each frame.
- * - `resizeCommitMs` and `resizeCommitsPerFrame`: the slowest commit, and commits over frames,
- *   while a divider's width changes each frame, as a drag changes it.
+ * - `resizeCommitMs` and `resizeCommitsPerChange`: the slowest commit, and commits over the widths
+ *   set, while a divider's width changes again and again, as a drag changes it. Over widths, not
+ *   frames: React Native's `requestAnimationFrame` is a `setTimeout(0)`, so the workload's changes
+ *   are not paced by GTK's frames, and commits over frames measured how busy the machine was.
  * - `animationCommitsPerFrame`: commits over frames while a CSS animation turns and fades views,
  *   which native plays through React Native's animated module with no commit a frame.
  * - `extraWindowMb`: the growth of the host's proportional set size from opening four more
@@ -269,9 +271,9 @@ export class HostEvents {
  * what the host logged and the memory sampled around the window step. A metric whose events are not
  * there is null, which fails the run: a step that logged no commit measured nothing.
  *
- * @param {{ events: { kind: string, ms: number, at: number }[], steps: Record<string, { from?: number, to?: number, failed?: boolean }>, pss: { before: number | null, after: number | null }, windows?: number }} measured
+ * @param {{ events: { kind: string, ms: number, at: number }[], steps: Record<string, { from?: number, to?: number, failed?: boolean }>, pss: { before: number | null, after: number | null }, windows?: number, widths?: number }} measured
  */
-export function workloadMetrics({ events, steps, pss, windows }) {
+export function workloadMetrics({ events, steps, pss, windows, widths }) {
   const within = (name, kind) => {
     const step = steps[name];
     if (step?.from === undefined || step.to === undefined || step.failed) return [];
@@ -282,14 +284,14 @@ export function workloadMetrics({ events, steps, pss, windows }) {
   const slowest = (times) => (times.length ? Math.max(...times) : null);
   const scrollFrames = within('scroll', 'frame');
   const resizeCommits = within('resize', 'commit');
-  const resizeFrames = within('resize', 'frame');
   const animationCommits = within('animate', 'commit');
   const animationFrames = within('animate', 'frame');
   return {
     mountMs: slowest(within('mount', 'commit')),
     scrollFrameMs: scrollFrames.length ? median(scrollFrames) : null,
     resizeCommitMs: slowest(resizeCommits),
-    resizeCommitsPerFrame: resizeFrames.length ? resizeCommits.length / resizeFrames.length : null,
+    resizeCommitsPerChange:
+      resizeCommits.length && widths > 0 ? resizeCommits.length / widths : null,
     animationCommitsPerFrame: animationFrames.length
       ? animationCommits.length / animationFrames.length
       : null,
@@ -307,7 +309,8 @@ const DRAIN_MS = 300;
  * Launch the host on the workload bundle and measure it: the bundle asks this process's server, on
  * `port`, to start, and to bracket each step (`begin/<name>`, then `end/<name>`, or `failed/<name>`
  * for a step that did not do what it measures), and says when it is done. The host's commits and frames are read from its output against those brackets, and its
- * memory is sampled at the window step's, divided by the windows it opened (`count/<n>`). Stops the host. Rejects when the host does not start or
+ * memory is sampled at the window step's, divided by the windows it opened (`count/<n>`), and the
+ * resize step's commits are divided by the widths it set (`widths/<n>`). Stops the host. Rejects when the host does not start or
  * the workload does not finish in `timeoutMs`.
  *
  * @param {string} host
@@ -331,6 +334,7 @@ export async function measureWorkload(
   };
   const sample = () => pssMb(read(`/proc/${launched.child.pid}/smaps_rollup`) ?? '');
   let windows;
+  let widths;
   let finished;
   const done = new Promise((resolve) => (finished = resolve));
   const server = createServer(async (request, response) => {
@@ -358,6 +362,9 @@ export async function measureWorkload(
       } else if (action === 'count' && name) {
         // How many windows the window step opens, which its memory is divided by.
         windows = Number(name);
+      } else if (action === 'widths' && name) {
+        // How many widths the resize step sets, which its commits are divided by.
+        widths = Number(name);
       } else if (action === 'done') {
         finished();
       }
@@ -401,7 +408,7 @@ export async function measureWorkload(
     );
     exited.catch(() => {});
     await Promise.race([done, failed, exited, timedOut]);
-    return { ...workloadMetrics({ events: output.events, steps, pss, windows }) };
+    return { ...workloadMetrics({ events: output.events, steps, pss, windows, widths }) };
   } finally {
     clearTimeout(timer);
     // The next launch listens on the same port, so it is closed before this returns.
@@ -584,6 +591,10 @@ async function main(argv) {
     `setting   ${process.arch}, GSK_RENDERER=cairo, ${process.env.GDK_BACKEND ?? 'default'} display`,
   );
   console.log(`cold      (warm-up, not judged) ${JSON.stringify(cold[0])}`);
+  // Each judged run, so a median near its ceiling shows whether one run or all of them put it there.
+  for (const [index, run] of all.slice(cold.length).entries()) {
+    console.log(`run ${String(index + 1).padEnd(5)} ${JSON.stringify(run)}`);
+  }
   console.log(`reported  commitMs ${judged.commitMs ?? '-'} (the slowest commit, not judged)`);
   const { results, ok } = judge(judged, budget);
   for (const { metric, value, ceiling, status } of results) {

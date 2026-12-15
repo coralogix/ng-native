@@ -239,6 +239,7 @@ export const PACKAGES: NavSection = {
         { path: 'packages/expo/clipboard', title: 'Clipboard' },
         { path: 'packages/expo/notifications', title: 'Notifications' },
         { path: 'packages/expo/calendar', title: 'Calendar' },
+        { path: 'packages/expo/contacts', title: 'Contacts' },
         { path: 'packages/expo/watch', title: 'Apple Watch' },
         { path: 'packages/expo/live-activity', title: 'Live Activities' },
         { path: 'packages/expo/widget', title: 'Home screen widgets' },

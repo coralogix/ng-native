@@ -6,5 +6,10 @@
   },
   "extends": "../../tsconfig.base.json",
   "include": ["."],
-  "exclude": ["**/*.generated.ts", ".expo", "dist"]
+  "exclude": ["**/*.generated.ts", ".expo", "dist"],
+  "angularCompilerOptions": {
+    "strictTemplates": true,
+    "typeCheckHostBindings": false,
+    "strictDomEventTypes": false
+  }
 }

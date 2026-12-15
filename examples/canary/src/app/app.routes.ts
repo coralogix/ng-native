@@ -362,6 +362,10 @@ export const routes: Routes = [
     loadComponent: () =>
       import('./device-calendar/device-calendar.ts').then((m) => m.DeviceCalendarPage),
   },
+  {
+    path: 'contacts',
+    loadComponent: () => import('./contacts/contacts.ts').then((m) => m.ContactsPage),
+  },
   { path: 'maps', loadComponent: () => import('./expo/maps.ts').then((m) => m.MapsPage) },
   {
     path: 'language-model',

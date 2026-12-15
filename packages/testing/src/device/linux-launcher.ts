@@ -3,7 +3,8 @@
  * server's Linux bundle with the test environment the host's contract names (see `launcher.ts`),
  * on a display of its own where asked. On Linux it runs the host directly; on a Mac it runs it in
  * the AlmaLinux 9 image the host is built in (`packages/desktop/native/docker`), which reaches the
- * pool and Metro on the Mac through ports it forwards.
+ * pool and Metro on the Mac through ports it forwards. Metro builds the dev server's bundle as the
+ * host starts, from where the launcher runs, and the launch returns once it is built.
  *
  * The launch has a fake system UI (`fake-portals.py`, in the package's `device` folder): a private
  * session bus where the fake owns `org.freedesktop.portal.Desktop`, so a file chooser, a link or a
@@ -26,6 +27,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { AppLauncher, LaunchRequest, LaunchedApp } from './launcher.ts';
 import { testEnvironment } from './macos-launcher.ts';
+import { devServerBundleUrl, warmBundle } from './metro-server.ts';
 
 /**
  * Where the host's windows go: `inherit` uses the caller's `DISPLAY` or `WAYLAND_DISPLAY`, `xvfb`
@@ -80,9 +82,12 @@ export interface LinuxLauncherOptions {
   env?: Readonly<Record<string, string>>;
 }
 
-/** The dev server's Linux bundle, the entry Expo's own clients load. */
+/**
+ * The dev server's Linux bundle, the entry Expo's own clients load, and the one the launcher has
+ * Metro build as the host starts.
+ */
 export function linuxBundleUrl(port: number): string {
-  return `http://127.0.0.1:${port}/.expo/.virtual-metro-entry.bundle?platform=linux&dev=true`;
+  return devServerBundleUrl(port, 'linux');
 }
 
 /**
@@ -561,9 +566,19 @@ export function linuxLauncher(options: LinuxLauncherOptions = {}): AppLauncher {
   // environment name it.
   let host = options.host || process.env['NGN_DESKTOP_HOST'] || undefined;
   return {
-    start(request): LaunchedApp {
+    async start(request): Promise<LaunchedApp> {
       host ??= desktopCliHost(options.cwd);
       const launch = linuxLaunchCommand({ ...options, host }, request);
+      // Stopped when the host ends, so a relaunch does not log an earlier host's warm-up. A bundle
+      // the options name is not the dev server's, and has nothing to warm.
+      const ended = new AbortController();
+      const warming =
+        options.bundle === undefined &&
+        warmBundle(
+          options.metroPort ?? request.metroPort,
+          'linux',
+          request.signal ? AbortSignal.any([request.signal, ended.signal]) : ended.signal,
+        );
       const child: ChildProcess = spawn(launch.command, launch.args, {
         cwd: options.cwd,
         env: launch.env as NodeJS.ProcessEnv,
@@ -603,6 +618,11 @@ export function linuxLauncher(options: LinuxLauncherOptions = {}): AppLauncher {
           else resolve(`status ${code ?? 'unknown'}`);
         });
       });
+      void exited.then(() => ended.abort());
+      // The pool gives the host its time to connect once this returns: Metro has built the bundle
+      // by then, and the host's own request, made while it built, is answered from it. A warm-up
+      // that fails leaves the bundle to that request, and a host that ends is not waited on.
+      if (warming) await Promise.race([warming, exited]);
       return {
         exited,
         async stop() {
