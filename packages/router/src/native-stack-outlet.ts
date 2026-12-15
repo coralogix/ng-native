@@ -145,6 +145,15 @@ export function pendingRewind(router: object): Rewind | undefined {
 /** What every screen needs to fill the stack, the same five keys RNSScreen itself expects. */
 const FILL = { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0 } as const;
 
+/** The presentations UIKit shows in a sheet. */
+const SHEETS: ReadonlySet<string> = new Set(['modal', 'formSheet', 'pageSheet']);
+
+/**
+ * What a sheet's screen is painted with on iOS before 26, under any background its page gives
+ * itself: the system's own, which follows light and dark and lifts in a sheet as UIKit's does.
+ */
+const SHEET_BACKGROUND = { backgroundColor: { platformColor: ['systemBackground'] } } as const;
+
 /** A swipe-back area with no limit on any edge. */
 const UNLIMITED_SWIPE = { start: -1, end: -1, top: -1, bottom: -1 } as const;
 
@@ -244,6 +253,11 @@ export class NativeStackOutlet implements RouterOutletContract, OnInit {
    */
   private readonly underBar =
     nativePlatform() === 'macos' || (nativePlatform() === 'ios' && (inject(OS_VERSION) ?? 0) >= 26);
+  /**
+   * Where a sheet has no surface of its own: iOS before 26, where UIKit draws nothing behind the
+   * screen, so a page that paints no background shows the screen under the sheet through it.
+   */
+  private readonly sheetsUnpainted = nativePlatform() === 'ios' && (inject(OS_VERSION) ?? 0) < 26;
   /** Both bars' claims, as the screens carry them. */
   private readonly systemBars = computed<SystemBarClaim>(() => ({
     ...this.statusBar.forScreens(),
@@ -1122,6 +1136,11 @@ export class NativeStackOutlet implements RouterOutletContract, OnInit {
     // as the screen's own, even one equal to a carried value. See `carrySystemBars`.
     (screen as Partial<EngineNode>).writes = new Set();
     this.fillScreen(screen);
+    // A default, not a style, so a background the page's stylesheet or host binding gives it wins.
+    if (this.sheetsUnpainted && SHEETS.has(presentation?.stackPresentation ?? 'push')) {
+      const node = screen as EngineNode;
+      (node.engine as Engine).setDefaultStyle(node, { ...node.defaultStyle, ...SHEET_BACKGROUND });
+    }
     // Set once and never lowered: see the note at the top of this file.
     this.renderer.setProperty(screen, 'activityState', ActivityState.Active);
     // A swipe-back or an Android back button pops the screen natively and only then tells JS.
