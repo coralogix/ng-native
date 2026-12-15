@@ -39,6 +39,7 @@ std::optional<WebViewConfig> domWebViewConfig(const Props &props) {
   config.messagingEnabled = true;
   config.webviewDebuggingEnabled = own->webviewDebuggingEnabled;
   config.asksApp = false;
+  config.runsWhenCovered = true;
   return config;
 }
 

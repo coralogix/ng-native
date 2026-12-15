@@ -144,7 +144,7 @@ if(NGN_TESTS)
     tests/views/native-button.test.mm tests/views/sidebar-rows.test.mm tests/views/split-toolbar-insets.test.mm
     tests/views/split-content-inset.test.mm tests/views/sidebar-toggle-button.test.mm
     tests/views/window-first-show.test.mm tests/views/masked-view.test.mm
-    tests/views/modal-state-size.test.mm
+    tests/views/modal-state-size.test.mm tests/views/overflow-clip.test.mm
     tests/views/tags-after-reload.test.mm tests/views/surface-resize.test.mm
     tests/views/text-input-key-press.test.mm tests/views/window-subtitle.test.mm tests/views/header-svg-icons.test.mm)
   target_include_directories(ngn_appkit_tests PRIVATE ../core/tests)
