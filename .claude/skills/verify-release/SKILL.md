@@ -10,9 +10,10 @@ The question is whether someone setting up a new app today has a bad time. Befor
 each route from a local registry and checks it: the template, `ng add` with `ng generate component`
 and `ng run native:typecheck`, `nx add` with the `@ng-native/nx` library, component and Tailwind
 generators, and the manual setup guide followed from its code blocks through `expo prebuild`, each
-failing on a second copy of `@angular/core`, `react`, `react-native` or `expo`. Start by reading
-that job's result for the release. This skill checks what it cannot: **the published packages from
-npm, the docs as a person reads them, upgrades from the previous release, and devices.**
+failing on a second copy of `@angular/core`, `react`, `react-native`, `expo` or `expo-modules-core`.
+Start by reading that job's result for the release. This skill checks what it cannot: **the
+published packages from npm, the docs as a person reads them, upgrades from the previous release,
+and devices.**
 
 Read [AGENTS.md](../../../AGENTS.md) and the device notes in
 [fix-issue/devices.md](../fix-issue/devices.md) first. Keep a record as you go: each route, the
@@ -57,15 +58,15 @@ Each of these has cost a run before. Read them before starting.
   `.metadata_never_index` file inside it does not stop `mds_stores`. Check load (`uptime`) before
   reading a launch failure as ours. If system apps ANR at the same moment, it is load.
 - **Re-run Nx targets with `--skip-nx-cache`** after a clean install, or they replay a cached pass.
-- **Check every second copy**, not only the four `verify-publish.mjs` checks: `expo-modules-core`
-  too. Install once with no lockfile as well. A copy that only exists in `node_modules/.pnpm` after
-  `nx add` and is gone after a clean install is not a finding.
+- **Install once with no lockfile as well** when checking for second copies. A copy that only
+  exists in `node_modules/.pnpm` after `nx add` and is gone after a clean install is not a finding.
 - **`expo run:android` can time out** querying a slow emulator's boot after a successful build.
   Install the debug APK with `adb install`, then `adb reverse tcp:8081 tcp:<port>` and `adb shell am
 start -n <package>/.MainActivity`. To build without a device: `npx expo prebuild -p android`, then
   `./gradlew :app:assembleDebug` in `android/`.
 - **`expo run:ios` keeps Metro running,** so a backgrounded build never exits and never releases the
-  build lock: release it by hand. `npx expo run:ios --device generic --output <dir>` builds without
+  build lock (`rmdir /tmp/ngn-build.lock`, see `fix-issue/devices.md`). Pass `--no-bundler` so no
+  Metro is left behind. `npx expo run:ios --device generic --output <dir>` builds without
   launching. Keep `<dir>` outside the app, or Tailwind scans the build output.
 - **zsh does not split words in a variable:** `ADB="adb -s emulator-5554"; $ADB shell ...` fails on
   every call, and an empty package list then reads as "apps removed". Use a function.
@@ -228,9 +229,12 @@ Then check what the upgrade left behind:
 - `npx expo install --check` passes. When the templates moved `react-native` or `expo` this release,
   an upgraded app that stays on the old version fails it, and that is a finding unless
   `guide/updating.md` says what to run.
-- On the desktop baseline, `npm run package`, then read which prebuilt host it took: the release
-  in the URL of the `prebuilt.json` entry for the app's React Native version, and the new folder
-  under `~/Library/Caches/ng-native/desktop/rn-<version>/prebuilt/`. A host from an earlier release
+- On the desktop baseline, `npm run package`, then check which prebuilt host it took: the `url` and
+  `sha256` of the macOS `release` entry for the app's React Native version in the upgraded app's
+  `node_modules/@ng-native/desktop/prebuilt.json` match the new release's own `prebuilt.json`. A
+  release that reuses the previous host (`make-prebuilt.mjs --reuse`, when the native inputs did
+  not change) republishes the same archive, so its cache folder, named after the archive's
+  checksum, stays the same and no new folder is a correct upgrade. A host from an earlier release
   runs without this release's native changes. Compare that with what the release notes promise.
 
 ## 5. Devices
