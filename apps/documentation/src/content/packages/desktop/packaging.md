@@ -182,5 +182,6 @@ release attaches both prebuilt hosts to the GitHub release.
 Linux has the same two flavours for each architecture, x64 and arm64, built on AlmaLinux 9 so they
 need glibc 2.34 at most, each packed with its `hermesc` and not signed. `run` on Linux and `package
 --os linux` take the one for the architecture they need, on the same terms as above. A Mac
-packaging for Linux therefore needs no Linux machine for an app with no native desktop code of its
-own; an app with some builds its Linux host on Linux of that architecture.
+packaging for Linux therefore needs no Linux machine for an app on React Native 0.88.2 with no
+native desktop code of its own. An app on another React Native version (`npx expo install --fix`
+moves it), or with native desktop code, builds its Linux host on Linux of that architecture.

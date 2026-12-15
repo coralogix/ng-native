@@ -151,7 +151,7 @@ describe('the prebuilt manifest', () => {
       if (!(name in entries)) throw new Error(`ENOENT ${name}`);
       return JSON.stringify(entries[name]);
     };
-    const manifest = withReleaseHosts({ version: 1, hosts: [] }, read);
+    const manifest = withReleaseHosts(read);
     assert.equal(manifest.hosts.length, 6 * HOST_REACT_NATIVE.length);
     for (const reactNative of HOST_REACT_NATIVE) {
       assert.equal(
@@ -168,18 +168,18 @@ describe('the prebuilt manifest', () => {
     const entry = entries[name];
     delete entries[name];
     assert.throws(
-      () => withReleaseHosts({ version: 1, hosts: [] }, read),
+      () => withReleaseHosts(read),
       /ENOENT prebuilt-host-rn-0.88.2-linux-arm64-release/,
     );
     entries[name] = { ...entry, arch: 'x64' };
     assert.throws(
-      () => withReleaseHosts({ version: 1, hosts: [] }, read),
+      () => withReleaseHosts(read),
       /prebuilt-host-rn-0.88.2-linux-arm64-release.json is not the React Native 0.88.2 linux-arm64 release host/,
     );
     // A host built against another React Native is not this slot's either.
     entries[name] = { ...entry, reactNative: '0.88.0' };
     assert.throws(
-      () => withReleaseHosts({ version: 1, hosts: [] }, read),
+      () => withReleaseHosts(read),
       /is not the React Native 0.88.2 linux-arm64 release host/,
     );
   });
@@ -196,16 +196,7 @@ describe('the prebuilt manifest', () => {
         },
       ]),
     );
-    // The last release's manifest, which the release workflow starts from: its host for a React
-    // Native version this release builds none for was built from that release's native sources.
-    const earlier = {
-      ...HOST,
-      reactNative: '0.80.1',
-      url: 'https://example.com/0.33.0-host.tar.gz',
-    };
-    const manifest = withReleaseHosts({ version: 1, hosts: [earlier, DEBUG] }, (name) =>
-      JSON.stringify(entries[name]),
-    );
+    const manifest = withReleaseHosts((name) => JSON.stringify(entries[name]));
     assert.deepEqual(manifest.hosts, Object.values(entries));
     assert.deepEqual(
       choosePrebuilt(manifest, {

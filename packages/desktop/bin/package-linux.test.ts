@@ -36,6 +36,7 @@ import {
   summaryOf,
 } from './package-linux.mjs';
 import { decodePng, encodePng, scaleImage } from './png-icon.mjs';
+import { HOST_REACT_NATIVE } from './prebuilt.mjs';
 import { LINUX_TOOLS } from './toolchain.mjs';
 
 const EXPO = {
@@ -1110,6 +1111,26 @@ describe('ng-native-desktop package --os linux', () => {
       await assert.rejects(
         packageWith(sys, ['--format', 'deb', '--maintainer', 'A <a@b.c>']),
         /The Linux desktop host builds on Linux only for now[\s\S]*no prebuilt Linux x64 host/,
+      );
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it('names the React Native version with a prebuilt Linux host when the app is on another', async () => {
+    const { root, app, sys } = linuxApp({ platform: 'darwin' });
+    try {
+      mkdirSync(path.join(app, 'node_modules', 'react-native'), { recursive: true });
+      writeFileSync(
+        path.join(app, 'node_modules', 'react-native', 'package.json'),
+        '{ "version": "0.88.1" }',
+      );
+      await assert.rejects(
+        packageWith(sys, ['--format', 'deb', '--maintainer', 'A <a@b.c>']),
+        new RegExp(
+          `no prebuilt Linux x64 host[\\s\\S]*React Native ${HOST_REACT_NATIVE[0]!.replaceAll('.', '\\.')}` +
+            '[\\s\\S]*npx expo install --fix',
+        ),
       );
     } finally {
       rmSync(root, { recursive: true, force: true });
