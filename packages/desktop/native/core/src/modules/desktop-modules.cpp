@@ -82,6 +82,9 @@ DesktopModules addDesktopModules(ModuleRegistry &registry, const DesktopModuleSo
   addSourced(s.menus, "NgNativeMenus", [menus = s.menus] { return makeMenusModule(menus); });
   addSourced(s.tray, "NgNativeTray", [tray = s.tray] { return makeTrayModule(tray); });
   addSourced(s.dock, "NgNativeDock", [dock = s.dock] { return makeDockModule(dock); });
+  addSourced(s.globalShortcuts, "NgNativeGlobalShortcuts", [shortcuts = s.globalShortcuts] {
+    return makeGlobalShortcutsModule(shortcuts);
+  });
   addModule(registry, "NgNativeProcesses", [launcher = made.launcher, processes = s.processes] {
     return makeProcessesModule(launcher, processes);
   });
