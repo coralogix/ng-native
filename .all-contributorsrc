@@ -207,6 +207,15 @@
       "contributions": [
         "infra"
       ]
+    },
+    {
+      "login": "elazarza",
+      "name": "Elazar Zadiki",
+      "avatar_url": "https://avatars.githubusercontent.com/u/44997619?v=4",
+      "profile": "https://github.com/elazarza",
+      "contributions": [
+        "code"
+      ]
     }
   ],
   "contributorsPerLine": 7,

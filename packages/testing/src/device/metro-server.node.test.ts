@@ -1,6 +1,6 @@
 /** The Metro a device run starts: once per project, with the test host on, and stopped after. */
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { createServer } from 'node:http';
@@ -89,6 +89,48 @@ describe('the Metro a device run starts', () => {
       assert.equal(started().length, 2);
     } finally {
       await stopMetro();
+      done();
+    }
+  });
+
+  it('stops the workers Metro started along with it', async () => {
+    const { root, done } = project();
+    const workerFile = path.join(root, 'worker');
+    let worker: { port: string; pid: number } | undefined;
+    try {
+      // A worker with pipes of its own, as jest-worker forks them, so one that outlives Metro
+      // does not hold Metro's output open and the stop still settles.
+      writeFileSync(
+        path.join(root, 'node_modules/expo/bin/cli.js'),
+        `const { spawn } = require('child_process');
+         spawn(process.execPath, ['-e', ${JSON.stringify(
+           `const s = require('http').createServer((q, r) => r.end('worker'));
+            s.listen(0, '127.0.0.1', () => require('fs').writeFileSync(${JSON.stringify(workerFile)}, s.address().port + ' ' + process.pid));`,
+         )}], { stdio: 'pipe' });
+         const port = Number(process.argv[process.argv.indexOf('--port') + 1]);
+         require('http').createServer((req, res) => res.end('packager-status:running')).listen(port, '127.0.0.1');`,
+      );
+      await metroFor(root);
+      for (let waited = 0; waited < 5000 && !worker; waited += 10) {
+        await new Promise((resolve) => setTimeout(resolve, 10));
+        const [port, pid] = existsSync(workerFile)
+          ? readFileSync(workerFile, 'utf8').split(' ')
+          : [];
+        if (port && pid) worker = { port, pid: Number(pid) };
+      }
+      assert.ok(worker, 'the worker started within five seconds');
+      const url = `http://127.0.0.1:${worker.port}/`;
+      assert.match(await (await fetch(url)).text(), /worker/);
+      await stopMetro();
+      await assert.rejects(fetch(url));
+    } finally {
+      await stopMetro();
+      try {
+        // Only reached by a worker the stop missed.
+        if (worker) process.kill(worker.pid);
+      } catch {
+        // Stopped with Metro.
+      }
       done();
     }
   });
