@@ -587,6 +587,22 @@ landing-header {
   color: var(--color-ng-red-ink);
 }
 
+/* The first-five-minutes steps: what to do on the left, what to run on the right. */
+.first-five-step {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.25rem 3.5rem;
+  align-items: start;
+  padding-block: 2rem;
+  border-bottom: 1px dashed color-mix(in srgb, var(--ink) 25%, transparent);
+}
+
+@media (min-width: 64rem) {
+  .first-five-step {
+    grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+  }
+}
+
 /*
  * The platforms section's desk: a Linux window behind, a macOS window in front of it, and an
  * iPhone on the same baseline at the front, as shares of one 1168 x 580 stage.
