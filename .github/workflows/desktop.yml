@@ -102,7 +102,7 @@ jobs:
       # restores the latest, which still holds every file the change did not reach. Only the
       # nightly schedule saves it (a push to main restores and does not save), so a night's entry is
       # the newest a pull request can restore.
-      - uses: hendrikmuhs/ccache-action@e91f31892a1d1b8c44424b1a94c0b7f52d337168 # v1.2.26
+      - uses: hendrikmuhs/ccache-action@c8eb9d11a6190c4bad1cf7dbe822b648672895ae # v1.2.27
         with:
           key: desktop-core-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('packages/desktop/native/scripts/fetch.sh', 'pnpm-lock.yaml') }}
           # The action adds the `-` after the prefix itself.
@@ -360,7 +360,7 @@ jobs:
       # React Native's renderer is most of a cold build. A build restored from here
       # recompiles only the files whose inputs changed; the key names the pins, and a near miss
       # restores the latest set.
-      - uses: hendrikmuhs/ccache-action@e91f31892a1d1b8c44424b1a94c0b7f52d337168 # v1.2.26
+      - uses: hendrikmuhs/ccache-action@c8eb9d11a6190c4bad1cf7dbe822b648672895ae # v1.2.27
         with:
           key: desktop-host-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('packages/desktop/native/scripts/fetch.sh', 'packages/desktop/native/scripts/fetch-hermes.sh', 'pnpm-lock.yaml') }}
           # The action adds the `-` after the prefix itself.
@@ -449,7 +449,7 @@ jobs:
       # A ccache of its own: the example hosts compile 224 files host-macos does not, which
       # host-macos's set, restored alone, missed on every run. The first run restores host-macos's
       # set. Saved only by the nightly, holding only what this job compiled.
-      - uses: hendrikmuhs/ccache-action@e91f31892a1d1b8c44424b1a94c0b7f52d337168 # v1.2.26
+      - uses: hendrikmuhs/ccache-action@c8eb9d11a6190c4bad1cf7dbe822b648672895ae # v1.2.27
         with:
           key: desktop-device-tests-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('packages/desktop/native/scripts/fetch.sh', 'packages/desktop/native/scripts/fetch-hermes.sh', 'pnpm-lock.yaml') }}
           # The action adds the `-` after each prefix itself.
