@@ -102,6 +102,55 @@ describe('a Sass styleUrl', () => {
     assert.match(sheetOf(code), /"width":40/, 'as pkg:');
   });
 
+  it("loads a package's Sass by name from a workspace root's node_modules above the app", () => {
+    // An Nx or npm workspace hoists packages to its root, above the app Metro runs in.
+    dir = mkdtempSync(path.join(realpathSync(tmpdir()), 'metro-sass-'));
+    const modules = path.join(dir, 'node_modules');
+    mkdirSync(path.join(modules, 'theme'), { recursive: true });
+    symlinkSync(path.dirname(require.resolve('sass')), path.join(modules, 'sass'));
+    writeFileSync(path.join(modules, 'theme', '_colors.scss'), '.card { color: #ff0000; }\n');
+    const app = path.join(dir, 'apps', 'mobile');
+    mkdirSync(app, { recursive: true });
+    writeFileSync(path.join(app, 'package.json'), '{ "name": "mobile" }');
+    writeFileSync(path.join(app, 'card.scss'), "@use 'theme/colors';\n");
+    const file = path.join(app, 'card.ts');
+    const { code } = transformAngular(component('card.scss'), file, { projectRoot: app });
+    assert.match(sheetOf(code), /rgb\(255, 0, 0\)/);
+  });
+
+  it("rebases a partial's relative url() to the partial's own folder, as the Angular CLI does", () => {
+    dir = mkdtempSync(path.join(realpathSync(tmpdir()), 'metro-sass-'));
+    for (const folder of ['feat/parts', 'shared/fonts']) {
+      mkdirSync(path.join(dir, folder), { recursive: true });
+    }
+    const font = (family: string, url: string) =>
+      `@font-face { font-family: ${family}; src: url('${url}'); }\n`;
+    writeFileSync(path.join(dir, 'shared', '_index.scss'), "@forward 'fonts';\n");
+    writeFileSync(path.join(dir, 'shared', '_fonts.scss'), font('brand', './fonts/brand.ttf'));
+    writeFileSync(path.join(dir, 'feat', 'parts', '_logo.scss'), font('logo', 'logo.ttf'));
+    writeFileSync(
+      path.join(dir, 'feat', 'card.scss'),
+      "@use '../shared';\n@use 'parts/logo';\n" + font('card', './card.ttf'),
+    );
+    const file = path.join(dir, 'feat', 'card.ts');
+    const { code } = transformAngular(component('card.scss'), file);
+    assert.match(code, /require\("\.\.\/shared\/fonts\/brand\.ttf"\)/, 'a folder above');
+    assert.match(code, /require\("\.\/parts\/logo\.ttf"\)/, 'a folder below, still relative');
+    assert.match(code, /require\("\.\/card\.ttf"\)/, "the stylesheet's own url, unchanged");
+  });
+
+  it('names the stylesheet and the version needed when the installed sass is older than 1.71', () => {
+    const { file } = project('card.scss', SCSS);
+    const old = path.join(dir, 'node_modules', 'sass');
+    mkdirSync(old, { recursive: true });
+    writeFileSync(path.join(old, 'package.json'), '{ "name": "sass", "main": "sass.js" }');
+    writeFileSync(path.join(old, 'sass.js'), 'exports.compileString = () => ({});\n');
+    assert.throws(
+      () => transformAngular(component('card.scss'), file, { projectRoot: dir }),
+      /card\.scss: a Sass stylesheet needs sass 1\.71 or later/,
+    );
+  });
+
   it('fails the build naming sass when the app has not installed it', () => {
     // In a process of its own: pnpm puts its store's hoisted packages, sass among them, on
     // NODE_PATH, which Node reads once as it starts and searches after the project's own.
