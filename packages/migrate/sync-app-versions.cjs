@@ -9,13 +9,16 @@
  * A range keeps its `^` or `~`. Anything that is not a version, such as `workspace:*` or `file:`,
  * stays, and so do peer ranges, which say what a library accepts rather than what it installs.
  *
- * In a `package.json` that lists an `@ng-native/*` package, an exact `react` or `react-native` on an
- * older patch of the minor a new app is given moves to the patch a new app gets (`native-app.cjs`),
- * so `npx expo install --check` agrees with the Expo SDK the app resolves. It does so only when the
- * same `package.json` has an `expo` range that overlaps a new app's: an older Expo release expects
- * the React Native the app already has.
- * Another minor is another Expo SDK, which `npx expo install --fix` moves, and a newer patch is
- * never moved back.
+ * In a `package.json` that lists an `@ng-native/*` package, an exact `react`, `react-dom` or
+ * `react-native` on an older patch of the minor a new app is given moves to the patch a new app gets
+ * (`native-app.cjs`), so `npx expo install --check` agrees with the Expo SDK the app resolves. It
+ * does so only when the same `package.json` has an `expo` range that overlaps a new app's: an older
+ * Expo release expects the React Native the app already has. When `react-native` moves, an `expo`
+ * range that allows an older Expo than a new app's is raised to it, since that Expo's bundled
+ * modules still list the old React Native. An override of the old version (npm's `overrides`,
+ * `pnpm.overrides`, Yarn's `resolutions`) moves with it, and an override of any other version keeps
+ * the package where it is. Another minor is another Expo SDK, which `npx expo install --fix` moves,
+ * and a newer patch is never moved back.
  */
 const path = require('node:path');
 const semver = require('semver');
@@ -23,34 +26,61 @@ const { files } = require('./host.cjs');
 const { dependencies: newApp } = require('./native-app.cjs');
 const { version } = require('./package.json');
 
-/** The exact versions a new app is given that a patch release can move, such as `react-native`. */
-const PINNED = Object.entries(newApp).filter(
+/**
+ * The exact versions a new app is given that a patch release can move, such as `react-native`, and
+ * `react-dom`, which goes with `react`.
+ */
+const PINNED = Object.entries({ ...newApp, 'react-dom': newApp['react'] }).filter(
   ([name, range]) => !name.startsWith('@ng-native/') && semver.valid(range) !== null,
 );
 
+/** The override fields of `manifest` that it has: npm's, pnpm's and Yarn's. */
+const overridesIn = (manifest) =>
+  [manifest.overrides, manifest.pnpm?.overrides, manifest.resolutions].filter(
+    (overrides) => overrides && typeof overrides === 'object',
+  );
+
 /**
- * `dependencies` with each pinned package on an older patch of its new-app minor moved to the
- * new-app version, and the names it moved.
+ * `manifest`'s `dependencies` with each pinned package on an older patch of its new-app minor moved
+ * to the new-app version, with any override of the old version, and the names it moved.
  *
+ * @param {Record<string, any>} manifest
  * @param {Record<string, string> | undefined} dependencies
  * @returns {string[]}
  */
-function movePinned(dependencies) {
+function movePinned(manifest, dependencies) {
   if (!dependencies) return [];
   const names = [];
   for (const [name, pin] of PINNED) {
     const current = dependencies[name];
+    const overrides = overridesIn(manifest).filter((overrides) => name in overrides);
     if (
       semver.valid(current) &&
       semver.major(current) === semver.major(pin) &&
       semver.minor(current) === semver.minor(pin) &&
-      semver.lt(current, pin)
+      semver.lt(current, pin) &&
+      overrides.every((overrides) => overrides[name] === current)
     ) {
       dependencies[name] = pin;
+      for (const each of overrides) each[name] = pin;
       names.push(name);
     }
   }
   return names;
+}
+
+/**
+ * `range` raised to start at the version `floor` starts at when it allows an older one, keeping its
+ * `^` or `~`, or unchanged.
+ *
+ * @param {string} range
+ * @param {string} floor
+ */
+function raised(range, floor) {
+  const [, prefix = '', exact = ''] = /^([~^]?)(.*)$/.exec(range) ?? [];
+  const lowest = semver.minVersion(floor);
+  if (!semver.valid(exact) || !lowest || semver.gte(exact, lowest)) return range;
+  return prefix + lowest.version;
 }
 
 /** @param {Record<string, string> | undefined} dependencies */
@@ -87,7 +117,13 @@ function movePinnedIn(host, file, manifest) {
   if (!ngNative || !semver.validRange(expo) || !semver.intersects(expo, newApp['expo'])) {
     return null;
   }
-  const pinned = FIELDS.flatMap((field) => movePinned(manifest[field]));
+  const pinned = FIELDS.flatMap((field) => movePinned(manifest, manifest[field]));
+  if (pinned.includes('react-native')) {
+    for (const field of FIELDS) {
+      if (manifest[field]?.expo)
+        manifest[field].expo = raised(manifest[field].expo, newApp['expo']);
+    }
+  }
   const dir = path.posix.dirname(file);
   const ios = dir === '.' ? 'ios/Podfile' : `${dir}/ios/Podfile`;
   if (!pinned.includes('react-native') || host.read(ios) === null) return null;
@@ -153,7 +189,7 @@ function syncAppVersions(host) {
   }
   if (!changed) return [];
   return [
-    `Run ${packageManager(host)} install to install the @ng-native versions the projects now list.`,
+    `Run ${packageManager(host)} install to install the versions the projects now list.`,
     ...rebuilds,
   ];
 }

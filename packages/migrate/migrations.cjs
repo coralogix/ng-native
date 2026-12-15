@@ -38,7 +38,7 @@ const migrations = [
     name: 'sync-app-versions',
     version,
     description:
-      "Move the @ng-native packages each project's own package.json lists to the new version.",
+      "Move the @ng-native packages each project's own package.json lists to the new version, and an app's react, react-dom and react-native to the patch a new app gets.",
     run: syncAppVersions,
   },
   {

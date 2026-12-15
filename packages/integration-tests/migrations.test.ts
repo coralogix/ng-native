@@ -98,9 +98,7 @@ describe('sync-app-versions, through nx migrate, ng update and ng-native-migrate
     );
     assert.equal(nx.files['.cache/package.json'], files['.cache/package.json']);
     assert.equal(nx.files['tools/app/files/package.json'], files['tools/app/files/package.json']);
-    assert.deepEqual(nx.notes, [
-      'Run pnpm install to install the @ng-native versions the projects now list.',
-    ]);
+    assert.deepEqual(nx.notes, ['Run pnpm install to install the versions the projects now list.']);
     assert.deepEqual(angular, nx);
     assert.deepEqual(cli, nx);
   });
@@ -127,7 +125,11 @@ describe('sync-app-versions, through nx migrate, ng update and ng-native-migrate
     const older = `${major}.${minor}.${patch! - 1}`;
     const otherMinor = `${major}.${minor! - 1}.9`;
     const newer = `${major}.${minor}.${patch! + 1}`;
-    const app = (reactNative: string, expo = nativeApp.dependencies['expo']!) =>
+    const app = (
+      reactNative: string,
+      expo = nativeApp.dependencies['expo']!,
+      more: Record<string, unknown> = {},
+    ) =>
       JSON.stringify({
         dependencies: {
           '@ng-native/platform': '0.1.3',
@@ -136,7 +138,12 @@ describe('sync-app-versions, through nx migrate, ng update and ng-native-migrate
           react: '19.3.0',
           'react-native': reactNative,
         },
+        ...more,
       });
+    // The Expo a new app gets, the first whose bundled modules list the React Native it gets.
+    const expo = nativeApp.dependencies['expo']!;
+    const earlierExpo = expo.replace(/\.\d+$/, '.0');
+    assert.notEqual(earlierExpo, expo, `the test needs an Expo below ${expo} to start from`);
     const { nx, angular, cli } = await acrossAdapters(
       {
         'package.json': JSON.stringify({
@@ -148,6 +155,28 @@ describe('sync-app-versions, through nx migrate, ng update and ng-native-migrate
         }),
         'apps/mobile/package.json': app(older),
         'apps/mobile/ios/Podfile': '',
+        // An app at the workspace root, as the template makes.
+        'ios/Podfile': '',
+        // An Expo of the same SDK that lists the old React Native moves with it, or
+        // `npx expo install --check` fails the other way round.
+        'apps/locked/package.json': app(older, earlierExpo),
+        // An override of the old version moves with it; npm refuses an install where they differ.
+        'apps/npm/package.json': app(older, expo, { overrides: { 'react-native': older } }),
+        'apps/pnpm/package.json': app(older, expo, {
+          pnpm: { overrides: { 'react-native': older } },
+        }),
+        'apps/yarn/package.json': app(older, expo, { resolutions: { 'react-native': older } }),
+        // One that pins another version is the app's choice, and wins over the dependency anyway.
+        'apps/held/package.json': app(older, expo, { overrides: { 'react-native': otherMinor } }),
+        // react-dom goes with react, which the web host checks.
+        'apps/web/package.json': JSON.stringify({
+          dependencies: {
+            '@ng-native/platform': '0.1.3',
+            expo,
+            react: `${nativeApp.dependencies['react']}-rc.1`,
+            'react-dom': `${nativeApp.dependencies['react']}-rc.1`,
+          },
+        }),
         'apps/desktop/package.json': app(older),
         // Another minor is another Expo SDK, which `npx expo install --fix` moves, not this.
         'apps/old/package.json': app(otherMinor),
@@ -186,9 +215,26 @@ describe('sync-app-versions, through nx migrate, ng update and ng-native-migrate
     assert.equal(reactNative('apps/range/package.json'), `~${major}.${minor}.0`);
     assert.equal(reactNative('libs/rn/package.json'), older);
     assert.equal(reactNative('libs/ui/package.json'), older);
+    const manifest = (file: string) => JSON.parse(nx.files[file]!);
+    assert.equal(reactNative('apps/locked/package.json'), pin);
+    assert.equal(manifest('apps/locked/package.json').dependencies.expo, expo);
+    assert.equal(manifest('apps/mobile/package.json').dependencies.expo, expo);
+    assert.equal(manifest('apps/sdk/package.json').dependencies.expo, '~58.0.16');
+    assert.equal(reactNative('apps/npm/package.json'), pin);
+    assert.equal(manifest('apps/npm/package.json').overrides['react-native'], pin);
+    assert.equal(reactNative('apps/pnpm/package.json'), pin);
+    assert.equal(manifest('apps/pnpm/package.json').pnpm.overrides['react-native'], pin);
+    assert.equal(reactNative('apps/yarn/package.json'), pin);
+    assert.equal(manifest('apps/yarn/package.json').resolutions['react-native'], pin);
+    assert.equal(reactNative('apps/held/package.json'), older);
+    assert.equal(manifest('apps/held/package.json').overrides['react-native'], otherMinor);
+    const web = manifest('apps/web/package.json').dependencies;
+    assert.equal(web.react, nativeApp.dependencies['react']);
+    assert.equal(web['react-dom'], nativeApp.dependencies['react']);
     // Only the app with an ios/ folder has native code built for the old version to rebuild.
     assert.deepEqual(nx.notes, [
-      'Run npm install to install the @ng-native versions the projects now list.',
+      'Run npm install to install the versions the projects now list.',
+      `Run npx expo prebuild -p ios --clean, so its ios/ folder is made again for react-native ${pin}.`,
       `Run npx expo prebuild -p ios --clean in apps/mobile, so its ios/ folder is made again for react-native ${pin}.`,
     ]);
     assert.deepEqual(angular, nx);
