@@ -398,6 +398,11 @@ sheet, so a drag scrolls the content before it moves the sheet, and `<native-hea
 `consumeTopInset` off, as a sheet never reaches the status bar. A `[nestedScrollEnabled]` or
 `[consumeTopInset]` set on the element wins over either default.
 
+On iOS 26 and later the system draws a sheet's surface behind its screen, so a page in a
+`modal`, `formSheet` or `pageSheet` can leave its background unset and show it. Before iOS 26 there
+is no such surface, so the screen is given the system background (`systemBackground`) instead. A
+background the page gives itself, from its stylesheet or a host binding, wins.
+
 ## Above every screen
 
 A sheet or a modal is presented above the app's root view, so a toast positioned absolutely at the
