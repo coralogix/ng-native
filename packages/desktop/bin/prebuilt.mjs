@@ -125,16 +125,18 @@ function platformName({ os = 'macos', arch }) {
 }
 
 /**
- * `manifest` with the entry of each host a release publishes (`RELEASE_HOSTS`), read by
- * `readEntry` from its `entryName`. Throws when one is missing or is not the host its name says,
- * so no release ships without it.
+ * The manifest a release ships: the entry of each host the release publishes (`RELEASE_HOSTS`),
+ * read by `readEntry` from its `entryName`, and no other. A host an earlier release published for
+ * another React Native version was built from that release's native sources, so an app on that
+ * version builds its host from this release's instead. Throws when an entry is missing or is not
+ * the host its name says, so no release ships without it.
  *
- * @param {PrebuiltManifest} manifest
  * @param {(name: string) => string} readEntry the entry file's text
  * @returns {PrebuiltManifest}
  */
-export function withReleaseHosts(manifest, readEntry) {
-  let updated = manifest;
+export function withReleaseHosts(readEntry) {
+  /** @type {PrebuiltManifest} */
+  let updated = { version: MANIFEST_VERSION, hosts: [] };
   for (const slot of RELEASE_HOSTS) {
     const name = entryName(slot);
     /** @type {PrebuiltHost} */
