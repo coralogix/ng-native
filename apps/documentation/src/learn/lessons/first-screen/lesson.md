@@ -19,7 +19,9 @@ other component.
 
 ## Name the screen
 
-Change `Hello` to `Today`.
+**Task:** Change `Hello` to `Today`.
+
+<!-- prompt: In src/app/app.ts of my Angular Native app, change the heading text to Today. -->
 
 Text on a phone has to be inside a `<text>`. A native view has no text of its own, so a word
 written straight into a `<view>` has nowhere to be drawn. That is why the starter wraps it.
@@ -30,7 +32,13 @@ status bar and the notch. The preview supplies example insets. On a device, a
 properties such as `--safe-area-inset-top`. Without one, the `0px` fallback applies and the heading
 sits under the status bar. See [Safe area](/packages/components/safe-area).
 
+**Try it:** delete the `<text>` tags around the word, and watch what the preview does.
+
 ## Add a second line
+
+**Task:** Add a second `<text>` under the heading that says `3 left to do`.
+
+<!-- prompt: In src/app/app.ts of my Angular Native app, add a second <text> after the heading, inside the same <view>, that says "3 left to do". -->
 
 A `<view>` lays out its children in a column, top to bottom. That is the default on a phone,
 where a browser's would be a row of inline content. Add a second `<text>` after the first, inside
@@ -41,5 +49,7 @@ the same `<view>`:
 ```
 
 Turn on X-ray to see what each element became. `<text>` is a `Paragraph`, React Native's text view
-on both platforms, and `<view>` is a `View`. Leave `Text` out of `imports` and the preview warns
-about an element it does not know, the way a device build would.
+on both platforms, and `<view>` is a `View`.
+
+**Try it:** take `Text` out of `imports`. The preview warns about an element it does not know, the
+way a device build would.

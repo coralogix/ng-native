@@ -21,7 +21,14 @@ import { DomSanitizer, type SafeHtml } from '@angular/platform-browser';
 import { RouterLink } from '@angular/router';
 import { CodeEditor } from './code-editor.ts';
 import { checkFileName } from './file-name.ts';
-import { COURSE_TITLE, LESSONS, loadLesson, orderFiles, type Lesson } from './course.ts';
+import {
+  COURSE_TITLE,
+  LESSONS,
+  loadLesson,
+  orderFiles,
+  setupPrompt,
+  type Lesson,
+} from './course.ts';
 import { LessonPreview } from './lesson-preview.ts';
 import type { RunResult } from './preview-client.ts';
 import { LearnProgress } from './progress.ts';
@@ -148,6 +155,40 @@ type CheckState = 'waiting' | 'running' | 'stale' | 'done';
         </aside>
 
         <section class="learn-editor flex min-h-0 min-w-0 flex-col" aria-label="Code">
+          @if (currentStep()?.prompt; as prompt) {
+            <section class="learn-agent flex shrink-0 flex-col" aria-labelledby="learn-agent-title">
+              <div
+                class="flex h-12 shrink-0 items-center justify-between gap-3 border-b border-border-subtle px-4"
+              >
+                <h2
+                  id="learn-agent-title"
+                  class="flex items-center gap-2 text-[15px] font-semibold text-fg"
+                >
+                  <span class="size-2 rounded-full bg-brand" aria-hidden="true"></span>
+                  Ask your agent
+                </h2>
+                <button
+                  type="button"
+                  class="learn-button learn-button-small learn-button-primary"
+                  (click)="copyPrompt(setup() + ' ' + prompt)"
+                >
+                  {{ copiedPrompt() ? 'Copied' : 'Copy prompt' }}
+                </button>
+              </div>
+              <div class="min-h-0 flex-1 overflow-auto px-4 pt-3 pb-10">
+                <details class="mb-2 text-xs text-fg-tertiary">
+                  <summary class="cursor-pointer select-none">
+                    No app yet? The copied prompt sets one up first. Show how
+                  </summary>
+                  <p class="mt-2 font-mono text-[12px] leading-relaxed">{{ setup() }}</p>
+                </details>
+                <p class="font-mono text-[13px] leading-relaxed text-fg">{{ prompt }}</p>
+              </div>
+              <span class="sr-only" aria-live="polite">{{
+                copiedPrompt() ? 'Copied to the clipboard' : ''
+              }}</span>
+            </section>
+          }
           <div class="flex shrink-0 items-center gap-1 border-b border-border-subtle px-2">
             <div
               class="flex min-w-0 flex-1 gap-0.5 overflow-x-auto"
@@ -332,6 +373,8 @@ export class LessonPage {
     this.fileNames().find((name) => name.endsWith('.spec.ts')),
   );
   protected readonly currentStep = computed(() => this.lesson.value()?.steps[this.step()]);
+  /** What the step's prompt needs in front of it to work in an empty folder. */
+  protected readonly setup = computed(() => setupPrompt(this.slug(), this.step()));
 
   /**
    * The lesson's prose, trusted. It is HTML `build/markdown.ts` rendered from the site's own
@@ -439,6 +482,21 @@ export class LessonPage {
     this.files.set(lesson.starter);
     this.tests.set(undefined);
     this.save();
+  }
+
+  protected readonly copiedPrompt = signal(false);
+  private promptReset?: ReturnType<typeof setTimeout>;
+
+  /** Copies the step's prompt for the learner's own agent; says so only when a copy happened. */
+  protected async copyPrompt(prompt: string): Promise<void> {
+    try {
+      await navigator.clipboard.writeText(prompt);
+    } catch {
+      return;
+    }
+    this.copiedPrompt.set(true);
+    clearTimeout(this.promptReset);
+    this.promptReset = setTimeout(() => this.copiedPrompt.set(false), 1800);
   }
 
   /** Puts the files as this step leaves them in place; the checks run once the preview has. */
