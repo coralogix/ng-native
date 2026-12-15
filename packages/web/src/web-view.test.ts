@@ -98,4 +98,20 @@ describe('a DOM component in a web view', () => {
     const error = posted.find((message) => message.type === 'error');
     assert.match(String(error?.['message']), /the note failed/);
   });
+
+  it('sends its console output to the app as text', async () => {
+    // Only Safari's inspector shows a web view's console.
+    const { window, posted } = await boot();
+    const page = (window as unknown as { console: Console }).console;
+    page.warn('measured', { height: 28 }, 3);
+    assert.deepEqual(posted.at(-1), {
+      type: 'console',
+      level: 'warn',
+      args: ['measured', '{"height":28}', '3'],
+    });
+    page.log(new Error('boom'));
+    const last = posted.at(-1)!;
+    assert.equal(last['level'], 'log');
+    assert.match(String((last['args'] as string[])[0]), /^boom\n/);
+  });
 });

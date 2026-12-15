@@ -156,3 +156,4 @@ export {
   type SegmentedControlChangeEvent,
   type SegmentedControlFont,
 } from './segmented-control.ts';
+export { allowNavigation, WebView, type WebViewNavigationEvent } from './web-view.ts';
