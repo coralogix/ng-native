@@ -99,7 +99,7 @@ export class LandingBenchmarks {
   }[] = [
     {
       title: 'Editing a list on a phone',
-      note: 'Pixel 9a, 1,000 rows',
+      note: 'iOS simulator, 1,000 rows',
       body: 'Most screens in an app are lists that people tap, tick off and update.',
       results: BENCHMARKS.phone,
     },
