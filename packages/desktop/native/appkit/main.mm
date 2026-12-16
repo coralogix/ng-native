@@ -924,6 +924,26 @@ int main(int argc, const char *argv[]) {
         [NGNDragOutSource begin:item from:view event:event];
       }
     };
+    // A press on an `app-region: drag` view: the window moves with the mouse from its mouse-down,
+    // and a double-click does what the user chose for the title bar's in System Settings.
+    gHost.input->onWindowDrag = [](const ngn::PointerInput &input) {
+      NSEvent *event = NSApp.currentEvent;
+      NSWindow *window = event.window;
+      if (window == nil || event.type != NSEventTypeLeftMouseDown) {
+        return;
+      }
+      if (input.clickCount != 2) {
+        [window performWindowDragWithEvent:event];
+        return;
+      }
+      // Zoom when unset, and for Fill, which has no public call.
+      NSString *action = [NSUserDefaults.standardUserDefaults stringForKey:@"AppleActionOnDoubleClick"];
+      if ([action isEqualToString:@"Minimize"]) {
+        [window performMiniaturize:nil];
+      } else if (![action isEqualToString:@"None"]) {
+        [window performZoom:nil];
+      }
+    };
     NGNModalHostView.input = gHost.input.get();
     NGNView.activator = gHost.input.get();
     // The focus into a modal as it opens: the first view in its Tab order.

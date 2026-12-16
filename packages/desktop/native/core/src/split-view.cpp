@@ -176,21 +176,23 @@ std::vector<SourceList> sourceLists(const ViewTree &tree, Tag parent) {
   return lists;
 }
 
+bool takesClick(const ViewTree::Node &node) {
+  std::string_view name = node.view.componentName;
+  if (name == "TextInput" || controlKind(name)) {
+    return true;
+  }
+  if (!node.view.props) {
+    return false;
+  }
+  auto desktop = desktopProps(*node.view.props);
+  return desktop.focusable.value_or(false) || desktop.tabIndex.value_or(-1) >= 0;
+}
+
 bool rowContentTakesClick(const ViewTree &tree, const std::vector<Tag> &chain) {
   for (size_t i = 1; i < chain.size(); i++) {
     const auto *node = tree.find(chain[i]);
-    if (node == nullptr) {
-      continue;
-    }
-    std::string_view name = node->view.componentName;
-    if (name == "TextInput" || controlKind(name)) {
+    if (node != nullptr && takesClick(*node)) {
       return true;
-    }
-    if (node->view.props) {
-      auto desktop = desktopProps(*node->view.props);
-      if (desktop.focusable.value_or(false) || desktop.tabIndex.value_or(-1) >= 0) {
-        return true;
-      }
     }
   }
   return false;
