@@ -1,6 +1,6 @@
 ---
 title: Benchmarks
-summary: How fast Angular Native is at the everyday work of an app, against React Native on phones and SwiftUI on macOS.
+summary: How fast Angular Native is against React Native on phones and SwiftUI on macOS.
 ---
 
 # Benchmarks
