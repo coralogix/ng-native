@@ -298,7 +298,7 @@ describe('deep links', () => {
       value: {
         launchUrl: () => Promise.resolve(launch),
         subscribe: (fn: (url: string) => void) => ((listener = fn), () => (listener = null)),
-        open: () => {},
+        open: () => Promise.resolve(),
       },
     };
   };
@@ -310,6 +310,7 @@ describe('deep links', () => {
     const links = device.deepLinkSource();
     assert.equal(await links.launchUrl(), null);
     assert.doesNotThrow(() => links.subscribe(() => {})());
+    assert.equal(await links.open('https://angular.dev'), undefined, 'opens nothing, and resolves');
   });
 
   it("opens the app's own page in the system settings", () => {
@@ -334,6 +335,38 @@ describe('deep links', () => {
   it('does nothing for settings over a source that cannot open them', () => {
     const links = build(DeepLinks, [{ provide: DeepLinks.SOURCE, useValue: source(null).value }]);
     assert.doesNotThrow(() => links.openSettings());
+  });
+
+  it('resolves open once the platform has taken the url', async () => {
+    const opened: string[] = [];
+    const platform = {
+      ...source(null).value,
+      open: (url: string) => (opened.push(url), Promise.resolve()),
+    };
+    const links = build(DeepLinks, [{ provide: DeepLinks.SOURCE, useValue: platform }]);
+    assert.equal(await links.open('https://angular.dev'), undefined);
+    assert.deepEqual(opened, ['https://angular.dev']);
+  });
+
+  it("rejects open with the platform's error, so the app can say the link did not open", async () => {
+    const refused = new Error('No app handles slack://');
+    const platform = { ...source(null).value, open: () => Promise.reject(refused) };
+    const links = build(DeepLinks, [{ provide: DeepLinks.SOURCE, useValue: platform }]);
+    await assert.rejects(links.open('slack://channel'), (error) => error === refused);
+  });
+
+  it('rejects open, rather than throwing, when the source throws as it is called', async () => {
+    const refused = new Error('malformed');
+    const platform = {
+      ...source(null).value,
+      open: (): Promise<void> => {
+        throw refused;
+      },
+    };
+    const links = build(DeepLinks, [{ provide: DeepLinks.SOURCE, useValue: platform }]);
+    let opening: Promise<void> | undefined;
+    assert.doesNotThrow(() => (opening = links.open('nope')));
+    await assert.rejects(opening!, (error) => error === refused);
   });
 
   it('does nothing for settings off a device', () => {

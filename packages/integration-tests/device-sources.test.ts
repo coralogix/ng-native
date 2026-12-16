@@ -998,23 +998,23 @@ describe('the deep link source', () => {
     stop();
     assert.equal(removed, true);
 
-    source.open('app://elsewhere');
+    assert.equal(await source.open('app://elsewhere'), undefined, 'resolves once handed off');
     assert.deepEqual(opened, ['app://elsewhere']);
   });
 
-  it('swallows a rejected open, because a dead link is not a crash', async () => {
-    // `openURL` rejects when nothing can handle the scheme. An unhandled rejection would take the
-    // app down for a link that simply had nowhere to go.
+  it("rejects open with the platform's error, so a caller can tell a dead link apart", async () => {
+    // `openURL` rejects when nothing can handle the scheme or the url is malformed. The caller
+    // decides what a link with nowhere to go means: `DeepLinks.open()` hands the rejection on.
+    const refused = new Error('no handler');
     const native = {
       Linking: {
         getInitialURL: () => Promise.resolve(null),
-        openURL: () => Promise.reject(new Error('no handler')),
+        openURL: () => Promise.reject(refused),
         addEventListener: () => ({ remove: () => {} }),
       },
     };
     const source = withNative(native, () => deepLinkSource());
-    assert.doesNotThrow(() => source.open('nope://x'));
-    await new Promise((resolve) => setTimeout(resolve, 0));
+    await assert.rejects(source.open('nope://x'), (error) => error === refused);
   });
 
   it("opens the app's own page in the system settings", () => {

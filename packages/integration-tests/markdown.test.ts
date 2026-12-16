@@ -49,16 +49,22 @@ after(cleanup);
 
 async function show(
   source: string,
-  options: { globalStyles?: ReturnType<typeof compileCss>; providers?: Provider[] } = {},
+  options: {
+    globalStyles?: ReturnType<typeof compileCss>;
+    providers?: Provider[];
+    /** What the platform answers a url with: resolves by default. */
+    answer?: () => Promise<void>;
+  } = {},
 ) {
+  const { answer = () => Promise.resolve(), ...renderOptions } = options;
   const opened: string[] = [];
   const links: DeepLinkSource = {
     launchUrl: () => Promise.resolve(null),
     subscribe: () => () => {},
-    open: (url) => void opened.push(url),
+    open: (url) => (opened.push(url), answer()),
   };
   const app = await render(mod['MarkdownScreen'] as Type<unknown>, {
-    ...options,
+    ...renderOptions,
     providers: [{ provide: DeepLinks.SOURCE, useValue: links }, ...(options.providers ?? [])],
   });
   const screen = app.instance as Screen;
@@ -200,6 +206,23 @@ describe('links', () => {
     await fireEvent.press(link);
     assert.deepEqual(screen.presses, [{ href: 'https://example.com/a', title: 'The docs' }]);
     assert.deepEqual(opened, ['https://example.com/a']);
+  });
+
+  it('leaves no unhandled rejection behind for a link nothing on the device opens', async () => {
+    const unhandled: unknown[] = [];
+    const record = (reason: unknown) => void unhandled.push(reason);
+    process.on('unhandledRejection', record);
+    try {
+      const { named, opened } = await show('[mail](mailto:team@example.com)', {
+        answer: () => Promise.reject(new Error('No app handles mailto:')),
+      });
+      await fireEvent.press(named('VirtualText')[0]!);
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      assert.deepEqual(opened, ['mailto:team@example.com']);
+      assert.deepEqual(unhandled, []);
+    } finally {
+      process.off('unhandledRejection', record);
+    }
   });
 
   it('opens nothing when the handler prevents it, or when the target is relative', async () => {

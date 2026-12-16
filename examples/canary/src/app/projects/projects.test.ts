@@ -58,7 +58,7 @@ async function boot(options: { launch?: string; answers?: boolean[] } = {}) {
         useValue: {
           launchUrl: () => Promise.resolve(options.launch ? `canary:/${options.launch}` : null),
           subscribe: () => () => {},
-          open: () => {},
+          open: () => Promise.resolve(),
         },
       },
     ],

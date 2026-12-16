@@ -138,6 +138,8 @@ export class DevicePage {
   }
 
   protected openSite(): void {
-    this.links.open('https://angular.dev');
+    this.links.open('https://angular.dev').catch((error: unknown) => {
+      console.warn('angular.dev did not open', error);
+    });
   }
 }

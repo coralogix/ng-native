@@ -470,6 +470,13 @@ export class Markdown {
         prevented = true;
       },
     });
-    if (!prevented && opensOnPress(link.href)) this.injector.get(DeepLinks).open(link.href);
+    if (!prevented && opensOnPress(link.href)) {
+      // A link nothing on the device opens does nothing. An app that wants to say so prevents the
+      // press and calls `open()` itself.
+      this.injector
+        .get(DeepLinks)
+        .open(link.href)
+        .catch(() => {});
+    }
   }
 }

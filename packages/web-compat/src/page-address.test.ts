@@ -275,7 +275,7 @@ describe('window.location', () => {
     const source: DeepLinkSource = {
       launchUrl: () => Promise.resolve(null),
       subscribe: () => () => {},
-      open: (url) => void opened.push(url),
+      open: (url) => (opened.push(url), Promise.resolve()),
     };
     const { app } = await page([
       provideWebCompat({ url: 'https://shop.example/' }),
@@ -296,11 +296,35 @@ describe('window.location', () => {
     assert.throws(() => location.assign('http://[bad'), { name: 'SyntaxError' });
   });
 
+  it('leaves no unhandled rejection behind for a url nothing on the device opens', async () => {
+    const opened: string[] = [];
+    const source: DeepLinkSource = {
+      launchUrl: () => Promise.resolve(null),
+      subscribe: () => () => {},
+      open: (url) => (opened.push(url), Promise.reject(new Error('No app handles slack://'))),
+    };
+    await page([
+      provideWebCompat({ url: 'https://shop.example/' }),
+      { provide: DeepLinks.SOURCE, useValue: source },
+    ]);
+    const unhandled: unknown[] = [];
+    const record = (reason: unknown) => void unhandled.push(reason);
+    process.on('unhandledRejection', record);
+    try {
+      assert.doesNotThrow(() => (globalThis as Dom).location.assign('slack://channel'));
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      assert.deepEqual(opened, ['slack://channel']);
+      assert.deepEqual(unhandled, []);
+    } finally {
+      process.off('unhandledRejection', record);
+    }
+  });
+
   it("is set as the document's location as well", async () => {
     const source: DeepLinkSource = {
       launchUrl: () => Promise.resolve(null),
       subscribe: () => () => {},
-      open: () => {},
+      open: () => Promise.resolve(),
     };
     const { app, document } = await page([
       provideWebCompat({ url: 'https://shop.example/' }),
@@ -321,7 +345,7 @@ describe('window.location', () => {
     const source: DeepLinkSource = {
       launchUrl: () => Promise.resolve(null),
       subscribe: () => () => {},
-      open: (url) => void opened.push(url),
+      open: (url) => (opened.push(url), Promise.resolve()),
     };
     const followed: string[] = [];
     const go = async (url: string, targets: string[]) => {

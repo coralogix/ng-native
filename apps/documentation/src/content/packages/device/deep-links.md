@@ -45,6 +45,36 @@ that resolves `initialUrl()` races the first navigation and neither order is gua
 `initialUrl()` and `subscribe()` both, as above, rather than picking one.
 
 `open(url)` hands a url to whatever else on the device handles it: a browser, Maps, another app.
+It returns a promise that resolves once the platform has taken the url, and rejects with the
+platform's error when the platform will not open it, as when no app on the device handles its scheme
+or the url is malformed. Catch the rejection to tell the person the link did not open:
+
+```ts
+import { Component, inject } from '@angular/core';
+import { Pressable, Text } from '@ng-native/components';
+import { DeepLinks, Dialogs } from '@ng-native/device';
+
+@Component({
+  selector: 'app-incident-chip',
+  imports: [Pressable, Text],
+  template: `<pressable (press)="openIncident()"><text>Incident</text></pressable>`,
+})
+export class IncidentChip {
+  private readonly links = inject(DeepLinks);
+  private readonly dialogs = inject(Dialogs);
+
+  protected async openIncident(): Promise<void> {
+    try {
+      await this.links.open('https://example.pagerduty.com/incidents/P1');
+    } catch {
+      await this.dialogs.tell('The link could not be opened');
+    }
+  }
+}
+```
+
+A rejection nothing catches is an unhandled rejection, so a caller that has nothing to say about
+a link that did not open still catches it: `void links.open(url).catch(() => {})`.
 
 `follow(path)` hands a path of the app's own to what `subscribe()` was given, as a link that
 arrived from outside is handed, so the router navigates to it. With nothing subscribed, as in an
@@ -81,8 +111,9 @@ most apps never call `DeepLinks` directly.
 
 ## Off a device and on the web
 
-Off a device `initialUrl()` stays `null`, `subscribe()` never fires, and `open()` and
-`openSettings()` do nothing. `DeepLinks` is native-only; a web build reads the address bar.
+Off a device `initialUrl()` stays `null`, `subscribe()` never fires, `open()` opens nothing and
+resolves, and `openSettings()` does nothing. `DeepLinks` is native-only; a web build reads the
+address bar.
 
 ## Reference
 

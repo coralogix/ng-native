@@ -80,8 +80,9 @@ written.
 
 Pressing a link emits `(linkPress)` with the `href` and `title`. An absolute target is then handed
 to the device with `DeepLinks.open` from `@ng-native/device`, which opens a browser, the mail app
-or the phone. Call `preventDefault()` to handle the link yourself. A relative target is only
-reported, since only the app knows what it means:
+or the phone. A target nothing on the device opens does nothing. Call `preventDefault()` to handle
+the link yourself, for instance to call `open()` and tell the person when it rejects. A relative
+target is only reported, since only the app knows what it means:
 
 ```ts
 import { Component, inject } from '@angular/core';

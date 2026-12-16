@@ -19,7 +19,11 @@ export interface DeepLinkSource {
   /** The url the app was launched with. A promise, and nothing says it settles before mount. */
   launchUrl(): Promise<string | null>;
   subscribe(listener: (url: string) => void): () => void;
-  open(url: string): void;
+  /**
+   * Hand `url` to the platform. Resolves once the platform has taken it, and rejects with the
+   * platform's error when it will not: no app handles the scheme, or the url is malformed.
+   */
+  open(url: string): Promise<void>;
   /** Optional, so a source written before there was one is still a source. */
   openSettings?(page?: AppSettingsPage): void;
 }
@@ -45,7 +49,7 @@ export function deepLinkSource(): DeepLinkSource {
     return {
       launchUrl: () => Promise.resolve(null),
       subscribe: () => () => {},
-      open: () => {},
+      open: () => Promise.resolve(),
       openSettings: () => {},
     };
   }
@@ -56,7 +60,9 @@ export function deepLinkSource(): DeepLinkSource {
       const subscription = native.Linking.addEventListener('url', ({ url }) => listener(url));
       return () => subscription.remove();
     },
-    open: (url) => void native.Linking.openURL(url).catch(() => {}),
+    open: async (url) => {
+      await native.Linking.openURL(url);
+    },
     openSettings: (page) => {
       const appPage = () => void native.Linking.openSettings().catch(() => {});
       if (page !== 'notifications') return appPage();
@@ -213,9 +219,16 @@ export class DeepLinks {
     this.listeners.forEach((listener) => this.deliver(listener, path));
   }
 
-  /** Hand a url to whatever else on the device handles it: a browser, Maps, another app. */
-  open(url: string): void {
-    this.source.open(url);
+  /**
+   * Hand a url to whatever else on the device handles it: a browser, Maps, another app.
+   *
+   * Resolves once the platform has taken the url, and rejects with the platform's error when it
+   * will not, as when no app handles the scheme or the url is malformed: catch it to tell the
+   * person the link did not open. Off a device it resolves and opens nothing.
+   */
+  async open(url: string): Promise<void> {
+    // Awaited, so a source that throws as it is called rejects like one whose promise does.
+    await this.source.open(url);
   }
 
   /**

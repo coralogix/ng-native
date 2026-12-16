@@ -403,7 +403,10 @@ export function fakeDeepLinks(launchUrl: string | null = null): FakeDeepLinks {
     emit: events.emit,
     launchUrl: () => Promise.resolve(launchUrl),
     subscribe: events.subscribe,
-    open: (url) => void opened.push(url),
+    open: (url) => {
+      opened.push(url);
+      return Promise.resolve();
+    },
     openSettings: () => {},
   };
 }

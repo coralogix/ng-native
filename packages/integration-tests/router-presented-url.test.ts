@@ -54,7 +54,7 @@ async function tabApp(options: Options = {}) {
         useValue: {
           launchUrl: () => Promise.resolve(options.launch ? `myapp://${options.launch}` : null),
           subscribe: (listener: (url: string) => void) => ((deliver = listener), () => {}),
-          open: () => {},
+          open: () => Promise.resolve(),
         },
       };
   const routes = options.routes ?? (tabs['routes'] as Routes);

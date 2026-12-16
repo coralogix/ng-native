@@ -324,7 +324,13 @@ export function provideWebCompat(options: WebCompatOptions = {}): EnvironmentPro
         root: options.url ?? detectedRoot(),
         route: () => `${history().pathname}${history().search}${history().hash}`,
         follow: (route) => injector.get(DeepLinks).follow(route),
-        open: (url) => injector.get(DeepLinks).open(url),
+        // `location.assign()` has nothing to reject, and a browser's does not throw for a scheme
+        // no app opens.
+        open: (url) =>
+          void injector
+            .get(DeepLinks)
+            .open(url)
+            .catch(() => {}),
       });
       // Where a file input's click finds the system's file picker: see `file-input.ts`.
       const forgetPicker = pickWith(engine, injector);

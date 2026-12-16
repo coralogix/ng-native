@@ -133,7 +133,7 @@ async function launched(providers: unknown[]) {
         useValue: {
           launchUrl: () => Promise.resolve(null),
           subscribe: (listener: (url: string) => void) => ((deliver = listener), () => {}),
-          open: () => {},
+          open: () => Promise.resolve(),
         },
       },
     ],
