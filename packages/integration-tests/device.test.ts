@@ -336,6 +336,59 @@ describe('deep links', () => {
     assert.doesNotThrow(() => links.openSettings());
   });
 
+  it('rejects an open the platform could not make, so the app can say the link went nowhere', async () => {
+    const platform = {
+      ...source(null).value,
+      open: () => Promise.reject(new Error('no handler')),
+    };
+    const links = build(DeepLinks, [{ provide: DeepLinks.SOURCE, useValue: platform }]);
+    await assert.rejects(links.open('nope://x'), /no handler/);
+  });
+
+  it('rejects, rather than throws, when the platform throws', async () => {
+    const platform = {
+      ...source(null).value,
+      open: () => {
+        throw new Error('no handler');
+      },
+    };
+    const links = build(DeepLinks, [{ provide: DeepLinks.SOURCE, useValue: platform }]);
+    let opening: Promise<void> | undefined;
+    assert.doesNotThrow(() => (opening = links.open('nope://x')));
+    await assert.rejects(opening!, /no handler/);
+  });
+
+  it('resolves an open over a source that returns nothing', async () => {
+    const opened: string[] = [];
+    const platform = { ...source(null).value, open: (url: string) => void opened.push(url) };
+    const links = build(DeepLinks, [{ provide: DeepLinks.SOURCE, useValue: platform }]);
+    assert.equal(await links.open('https://example.com'), undefined);
+    assert.deepEqual(opened, ['https://example.com']);
+  });
+
+  it('leaves no unhandled rejection for a failed open nobody awaits', async () => {
+    const platform = {
+      ...source(null).value,
+      open: () => Promise.reject(new Error('no handler')),
+    };
+    const links = build(DeepLinks, [{ provide: DeepLinks.SOURCE, useValue: platform }]);
+    const failures: unknown[] = [];
+    const record = (failure: unknown) => void failures.push(failure);
+    process.on('unhandledRejection', record);
+    try {
+      void links.open('nope://x');
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    } finally {
+      process.off('unhandledRejection', record);
+    }
+    assert.deepEqual(failures, []);
+  });
+
+  it('resolves an open off a device, where there is nothing to open it', async () => {
+    const links = build(DeepLinks, [{ provide: DeepLinks.SOURCE, useValue: deepLinkSource() }]);
+    assert.equal(await links.open('https://example.com'), undefined);
+  });
+
   it('does nothing for settings off a device', () => {
     const stood = deepLinkSource();
     assert.equal(typeof stood.openSettings, 'function', 'the stand-in has every method');

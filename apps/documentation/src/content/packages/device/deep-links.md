@@ -45,6 +45,37 @@ that resolves `initialUrl()` races the first navigation and neither order is gua
 `initialUrl()` and `subscribe()` both, as above, rather than picking one.
 
 `open(url)` hands a url to whatever else on the device handles it: a browser, Maps, another app.
+It returns a promise that rejects when nothing on the device opens the url, such as a scheme no
+installed app handles, so the app can tell the person the link went nowhere:
+
+```ts
+import { Component, inject, signal } from '@angular/core';
+import { Pressable, Text } from '@ng-native/components';
+import { DeepLinks } from '@ng-native/device';
+
+@Component({
+  selector: 'app-help-link',
+  imports: [Pressable, Text],
+  template: `
+    <pressable (press)="openHelp()"><text>Help</text></pressable>
+    @if (failed()) {
+      <text>The help page would not open.</text>
+    }
+  `,
+})
+export class HelpLink {
+  private readonly links = inject(DeepLinks);
+  protected readonly failed = signal(false);
+
+  protected openHelp(): void {
+    this.failed.set(false);
+    this.links.open('https://example.com/help').catch(() => this.failed.set(true));
+  }
+}
+```
+
+Leaving the promise alone is safe: a link that went nowhere is not reported as an unhandled
+rejection.
 
 `follow(path)` hands a path of the app's own to what `subscribe()` was given, as a link that
 arrived from outside is handed, so the router navigates to it. With nothing subscribed, as in an
@@ -73,7 +104,8 @@ route that acts as it arrives needs a guard (see [Router](/packages/router)).
 `DeepLinks` gives a path, so the scheme, the host and the query of a link are gone by the time you
 see it. An app that needs the whole address reads the platform's source itself: `deepLinkSource()`
 returns the `DeepLinkSource` that `DeepLinks` is built on, with `launchUrl()`, `subscribe()`,
-`open()` and `openSettings()`, all in terms of the url as it arrived.
+`open()` and `openSettings()`, all in terms of the url as it arrived. Its `open()` rejects as
+`DeepLinks.open()` does.
 Off a device it is a source that never delivers a link.
 
 `@ng-native/router`'s `provideNativeRouter(routes)` wires this into `PlatformLocation` for you, so
@@ -81,8 +113,9 @@ most apps never call `DeepLinks` directly.
 
 ## Off a device and on the web
 
-Off a device `initialUrl()` stays `null`, `subscribe()` never fires, and `open()` and
-`openSettings()` do nothing. `DeepLinks` is native-only; a web build reads the address bar.
+Off a device `initialUrl()` stays `null`, `subscribe()` never fires, `open()` resolves without
+opening anything, and `openSettings()` does nothing. `DeepLinks` is native-only; a web build reads
+the address bar.
 
 ## Reference
 

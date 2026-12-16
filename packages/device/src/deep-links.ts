@@ -19,9 +19,22 @@ export interface DeepLinkSource {
   /** The url the app was launched with. A promise, and nothing says it settles before mount. */
   launchUrl(): Promise<string | null>;
   subscribe(listener: (url: string) => void): () => void;
-  open(url: string): void;
+  /**
+   * Hand the url to whatever on the device opens it. A promise that rejects when nothing will, such
+   * as a scheme no app handles. A source that returns nothing is taken to have opened it.
+   */
+  open(url: string): Promise<void> | void;
   /** Optional, so a source written before there was one is still a source. */
   openSettings?(page?: AppSettingsPage): void;
+}
+
+/**
+ * The promise itself, with a handler already on it: it still rejects for a caller that awaits it,
+ * and a caller that leaves it is not told of an unhandled rejection for a link that went nowhere.
+ */
+function withQuietRejection(promise: Promise<void>): Promise<void> {
+  promise.catch(() => {});
+  return promise;
 }
 
 /**
@@ -45,7 +58,7 @@ export function deepLinkSource(): DeepLinkSource {
     return {
       launchUrl: () => Promise.resolve(null),
       subscribe: () => () => {},
-      open: () => {},
+      open: () => Promise.resolve(),
       openSettings: () => {},
     };
   }
@@ -56,7 +69,7 @@ export function deepLinkSource(): DeepLinkSource {
       const subscription = native.Linking.addEventListener('url', ({ url }) => listener(url));
       return () => subscription.remove();
     },
-    open: (url) => void native.Linking.openURL(url).catch(() => {}),
+    open: (url) => withQuietRejection(native.Linking.openURL(url).then(() => {})),
     openSettings: (page) => {
       const appPage = () => void native.Linking.openSettings().catch(() => {});
       if (page !== 'notifications') return appPage();
@@ -213,9 +226,15 @@ export class DeepLinks {
     this.listeners.forEach((listener) => this.deliver(listener, path));
   }
 
-  /** Hand a url to whatever else on the device handles it: a browser, Maps, another app. */
-  open(url: string): void {
-    this.source.open(url);
+  /**
+   * Hand a url to whatever else on the device handles it: a browser, Maps, another app.
+   *
+   * Rejects when nothing on the device opens it, so an app can say so. Leaving the promise alone is
+   * safe: a link that went nowhere is not reported as an unhandled rejection.
+   */
+  open(url: string): Promise<void> {
+    // A source that throws rejects too, rather than throwing at a caller that expects a promise.
+    return withQuietRejection(new Promise<void>((resolve) => resolve(this.source.open(url))));
   }
 
   /**
