@@ -10,8 +10,9 @@
  * are `node --test` already, and a separate instrumenter would mean a second set of source maps
  * over TypeScript that Node is stripping itself.
  *
- * The browser suite uses Vitest's v8 coverage. All four reports must be complete before the
- * merged result can be used, including when `--report` reads a previous run.
+ * The browser suite and `@ng-native/testing`'s Vitest half use Vitest's v8 coverage. Every report
+ * must be complete before the merged result can be used, including when `--report` reads a
+ * previous run.
  *
  * Usage:
  *
@@ -132,8 +133,7 @@ const SUITES = [
     report: (out) => path.join(out, 'web.info'),
   },
   {
-    // `@ng-native/testing`'s own node:test half, through the public register hook. Its Vitest half
-    // runs the same code the way the tutorial does, so leaving it out loses nothing measurable.
+    // `@ng-native/testing`'s own node:test half, through the public register hook.
     name: 'testing',
     cwd: 'packages/testing',
     command: 'node',
@@ -199,6 +199,26 @@ const SUITES = [
     ],
     report: (out) => path.join(out, `${name}.info`),
   })),
+  {
+    // `@ng-native/testing`'s Vitest half, which alone reaches the `[gesture]` stand-in, the device
+    // matchers and `render` on a device harness. The options are flags rather than config so the
+    // package's `vitest.config.ts` stays the one an app would write. Without an `include`, Vitest
+    // reports only the files the run loaded, as Node does.
+    name: 'testing-vitest',
+    cwd: 'packages/testing',
+    command: 'pnpm',
+    args: (destination) => [
+      'exec',
+      'vitest',
+      'run',
+      '--coverage.enabled',
+      '--coverage.provider=v8',
+      '--coverage.reporter=lcovonly',
+      `--coverage.reportsDirectory=${path.dirname(destination)}`,
+      ...EXCLUDE.map((pattern) => `--coverage.exclude=${pattern}`),
+    ],
+    report: (out) => path.join(out, 'testing-vitest', 'lcov.info'),
+  },
   {
     name: 'browser',
     cwd: 'packages/web',
