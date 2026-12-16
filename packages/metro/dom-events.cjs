@@ -75,6 +75,7 @@ const NATIVE_ELEMENTS = new Set([
   'menu-item',
   'menu-separator',
   'native-button',
+  'ngn-overlay-layer',
   'refresh-control',
   'safe-area-provider',
   'safe-area-view',

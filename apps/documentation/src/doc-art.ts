@@ -145,6 +145,14 @@ export type DocArtName = (typeof DOC_ART)[number];
           <path d="M29 35h6" class="red" />
           <path d="M23 26h18" class="ink faint" />
         }
+        @case ('overlays') {
+          <rect x="22" y="42" width="20" height="14" rx="4" class="ink" />
+          <path
+            d="M12 10h40a4 4 0 0 1 4 4v12a4 4 0 0 1-4 4H36l-4 5-4-5H12a4 4 0 0 1-4-4V14a4 4 0 0 1 4-4z"
+            class="red"
+          />
+          <path d="M16 20h24" class="ink faint" />
+        }
         @case ('menus') {
           <path d="M14 12h10" class="red" />
           <path d="M31 12h8M46 12h8" class="ink faint" />
