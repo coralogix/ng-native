@@ -24,6 +24,7 @@ const reports = [
   'testing.info',
   'web-compat.info',
   ...tooling.map((name) => `${name}.info`),
+  'testing-vitest/lcov.info',
   'browser/lcov.info',
 ];
 const lcov = (hits = 1, source = '../fabric/src/engine.ts') =>
@@ -36,6 +37,7 @@ function workspace(check: (root: string) => void) {
   try {
     mkdirSync(path.join(root, 'scripts'));
     mkdirSync(path.join(root, 'coverage/browser'), { recursive: true });
+    mkdirSync(path.join(root, 'coverage/testing-vitest'), { recursive: true });
     copyFileSync(script, path.join(root, 'scripts/coverage.mjs'));
     copyFileSync(wrapper, path.join(root, 'scripts/node-test.mjs'));
     for (const report of reports) writeFileSync(path.join(root, 'coverage', report), lcov());
@@ -367,7 +369,12 @@ import path from 'node:path';
 childProcess.spawnSync = (command, args) => {
   appendFileSync(${JSON.stringify(path.join(root, 'calls.jsonl'))}, JSON.stringify(args) + '\\n');
   const named = args.find((arg) => arg.startsWith('--test-reporter-destination=') && arg.endsWith('.info'));
-  const report = named ? named.split('=')[1] : ${JSON.stringify(path.join(root, 'coverage/browser/lcov.info'))};
+  const directory = args.find((arg) => arg.startsWith('--coverage.reportsDirectory='));
+  const report = named
+    ? named.split('=')[1]
+    : directory
+      ? path.join(directory.split('=')[1], 'lcov.info')
+      : ${JSON.stringify(path.join(root, 'coverage/browser/lcov.info'))};
   mkdirSync(path.dirname(report), { recursive: true });
   writeFileSync(report, ${JSON.stringify(lcov())});
   return { status: ${status} };
@@ -389,7 +396,11 @@ syncBuiltinESMExports();
       for (const report of reports) rmSync(path.join(root, 'coverage', report));
       const cwd = (call: string[]) =>
         call
-          .find((arg) => arg.includes('--test-reporter-destination=') && arg.endsWith('.info'))
+          .find(
+            (arg) =>
+              (arg.includes('--test-reporter-destination=') && arg.endsWith('.info')) ||
+              arg.startsWith('--coverage.reportsDirectory='),
+          )
           ?.split('/')
           .at(-1) ?? 'browser';
       const second = shardRun(root, '2/2');
@@ -400,6 +411,7 @@ syncBuiltinESMExports();
         'web.info',
         'testing.info',
         ...tooling.map((name) => `${name}.info`),
+        'testing-vitest',
       ]);
       assert.ok(second.calls[1]?.includes('--test-shard=2/2'));
       assert.equal(existsSync(path.join(root, 'coverage/summary.json')), false, 'no report yet');
