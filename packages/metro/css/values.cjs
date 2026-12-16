@@ -125,6 +125,16 @@ function length(value, context) {
  * own for a `translate`. The engine finishes a sum of one and a length for these, once that box has been
  * laid out.
  */
+/** The contexts a mask's size and position are read in, by the mask's translators. */
+const MASK_PLACING = /^mask(-size|-position)?$/;
+
+/** A calc() of a percentage and points, as `[percent, points]`; null for any other value. */
+function percentAndPoints(value, context) {
+  if (value?.type !== 'calc') return null;
+  const { offset, unit, factor, number } = evaluateCalc(value.value, context);
+  return unit === '%' && !number ? [round(factor), round(offset)] : null;
+}
+
 const OF_A_BOX =
   /^((min-|max-)?(width|height|inline-size|block-size)|flex-basis|top|right|bottom|left|inset(-.*)?|(margin|padding)(-.*)?|translate)$/;
 
@@ -135,6 +145,8 @@ const OF_A_BOX =
  */
 function mixed(percent, points, context) {
   if (!points) return `${round(percent)}%`;
+  // A mask's size and position, which the macOS host settles against its box itself.
+  if (MASK_PLACING.test(context)) return [round(percent), round(points)];
   if (!OF_A_BOX.test(context)) {
     throw new CssUnsupported(
       `${context}: calc() can add a length to a percentage for a box's size, insets, margins, ` +
@@ -1344,6 +1356,7 @@ function mixedTerm(part) {
 }
 
 module.exports = {
+  percentAndPoints,
   mixedToken,
   OF_A_BOX,
   CssUnsupported,
