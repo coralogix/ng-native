@@ -1002,9 +1002,8 @@ describe('the deep link source', () => {
     assert.deepEqual(opened, ['app://elsewhere']);
   });
 
-  it('swallows a rejected open, because a dead link is not a crash', async () => {
-    // `openURL` rejects when nothing can handle the scheme. An unhandled rejection would take the
-    // app down for a link that simply had nowhere to go.
+  it('rejects an open that nothing handles, so the app can say the link went nowhere', async () => {
+    // `openURL` rejects when nothing can handle the scheme.
     const native = {
       Linking: {
         getInitialURL: () => Promise.resolve(null),
@@ -1013,8 +1012,40 @@ describe('the deep link source', () => {
       },
     };
     const source = withNative(native, () => deepLinkSource());
-    assert.doesNotThrow(() => source.open('nope://x'));
-    await new Promise((resolve) => setTimeout(resolve, 0));
+    await assert.rejects(Promise.resolve(source.open('nope://x')), /no handler/);
+  });
+
+  it('resolves an open that went through', async () => {
+    const native = {
+      Linking: {
+        getInitialURL: () => Promise.resolve(null),
+        openURL: () => Promise.resolve(true),
+        addEventListener: () => ({ remove: () => {} }),
+      },
+    };
+    const source = withNative(native, () => deepLinkSource());
+    assert.equal(await source.open('https://example.com'), undefined);
+  });
+
+  it('leaves no unhandled rejection for a failed open nobody awaits, because a dead link is not a crash', async () => {
+    const native = {
+      Linking: {
+        getInitialURL: () => Promise.resolve(null),
+        openURL: () => Promise.reject(new Error('no handler')),
+        addEventListener: () => ({ remove: () => {} }),
+      },
+    };
+    const source = withNative(native, () => deepLinkSource());
+    const failures: unknown[] = [];
+    const record = (failure: unknown) => void failures.push(failure);
+    process.on('unhandledRejection', record);
+    try {
+      assert.doesNotThrow(() => source.open('nope://x'));
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    } finally {
+      process.off('unhandledRejection', record);
+    }
+    assert.deepEqual(failures, []);
   });
 
   it("opens the app's own page in the system settings", () => {
