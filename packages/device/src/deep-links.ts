@@ -32,7 +32,7 @@ export interface DeepLinkSource {
  * The promise itself, with a handler already on it: it still rejects for a caller that awaits it,
  * and a caller that leaves it is not told of an unhandled rejection for a link that went nowhere.
  */
-function quietly(promise: Promise<void>): Promise<void> {
+function withQuietRejection(promise: Promise<void>): Promise<void> {
   promise.catch(() => {});
   return promise;
 }
@@ -69,7 +69,7 @@ export function deepLinkSource(): DeepLinkSource {
       const subscription = native.Linking.addEventListener('url', ({ url }) => listener(url));
       return () => subscription.remove();
     },
-    open: (url) => quietly(native.Linking.openURL(url).then(() => {})),
+    open: (url) => withQuietRejection(native.Linking.openURL(url).then(() => {})),
     openSettings: (page) => {
       const appPage = () => void native.Linking.openSettings().catch(() => {});
       if (page !== 'notifications') return appPage();
@@ -234,7 +234,7 @@ export class DeepLinks {
    */
   open(url: string): Promise<void> {
     // A source that throws rejects too, rather than throwing at a caller that expects a promise.
-    return quietly(new Promise<void>((resolve) => resolve(this.source.open(url))));
+    return withQuietRejection(new Promise<void>((resolve) => resolve(this.source.open(url))));
   }
 
   /**
