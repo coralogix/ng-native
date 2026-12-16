@@ -58,7 +58,7 @@ test('a DOM event in an inline template is reported, with what to use', async ()
 test('a key event with a key filter is the key event', async () => {
   const messages = await lint('<text-input (keydown.enter)="go()" />', 'a.html');
   assert.equal(messages.length, 1);
-  assert.match(messages[0], /\(keydown\) is a DOM event/);
+  assert.match(messages[0], /\(keydown\.enter\) has a key filter/);
 });
 
 test('a window, document or body listener is reported', async () => {
@@ -519,6 +519,28 @@ test('a desktop event is a warning that it fires only there, in a project that b
     assert.deepEqual(
       messages.map((m) => m.split(' ')[1]),
       ['@ng-native/desktop-only-events:'],
+    );
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('a key event is a desktop event, and one with a key filter never fires anywhere', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'ng-native-eslint-'));
+  try {
+    writeFileSync(join(dir, 'app.json'), JSON.stringify({ expo: { platforms: ['ios', 'macos'] } }));
+    const messages = await lint(
+      '<view (keydown)="go()" (keyup)="go()" (keydown.enter)="go()"></view>',
+      join(dir, 'a.html'),
+      dir,
+    );
+    assert.deepEqual(
+      messages.map((m) => m.split(' ').slice(0, 3).join(' ')),
+      [
+        '1:7 @ng-native/desktop-only-events: (keydown)',
+        '1:24 @ng-native/desktop-only-events: (keyup)',
+        '1:39 @ng-native/no-dom-events: (keydown.enter)',
+      ],
     );
   } finally {
     rmSync(dir, { recursive: true, force: true });

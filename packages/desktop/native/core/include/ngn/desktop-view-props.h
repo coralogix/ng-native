@@ -2,7 +2,8 @@
 // and the desktop needs. `focusable` and `tabIndex`, which Tab order reads; `desktopCursor`, the
 // CSS cursors React Native's `cursor` (auto and pointer) lacks; `scrollbarWidth` and
 // `scrollbarGutter` on a scroll view; and the opt-ins for the desktop's element events,
-// `onDoubleClick`, `onContextMenu` and `onWheel` (input-dispatcher.h).
+// `onDoubleClick`, `onContextMenu`, `onWheel`, `onKeyDown` and `onKeyUp`, and `handledKeys`
+// (input-dispatcher.h).
 //
 // The core registers View and ScrollView with descriptors whose props carry them, and reports them
 // to the backend as plain values through DesktopPropsSink when a view is created and whenever they

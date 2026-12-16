@@ -2,6 +2,7 @@
 #include "ngn/screen-presentation.h"
 
 #include "ngn/desktop-modal.h"
+#include "ngn/text-input.h"
 
 #include <react/renderer/components/view/conversions.h>
 #include <react/renderer/core/propsConversions.h>
@@ -50,6 +51,9 @@ DesktopProps parseDesktopProps(const PropsParserContext &context, const DesktopP
       .onDoubleClick = convertRawProp(context, rawProps, "onDoubleClick", source.onDoubleClick, false),
       .onContextMenu = convertRawProp(context, rawProps, "onContextMenu", source.onContextMenu, false),
       .onWheel = convertRawProp(context, rawProps, "onWheel", source.onWheel, false),
+      .onKeyDown = convertRawProp(context, rawProps, "onKeyDown", source.onKeyDown, false),
+      .onKeyUp = convertRawProp(context, rawProps, "onKeyUp", source.onKeyUp, false),
+      .handledKeys = convertRawProp(context, rawProps, "handledKeys", source.handledKeys, folly::dynamic(nullptr)),
       .fileDrop = convertRawProp(context, rawProps, "fileDrop", source.fileDrop, false),
       .dragItem = convertRawProp(context, rawProps, "dragItem", source.dragItem, folly::dynamic(nullptr)),
       .contextMenu = convertRawProp(context, rawProps, "contextMenu", source.contextMenu, folly::dynamic(nullptr)),
@@ -80,6 +84,9 @@ DesktopScrollViewProps::DesktopScrollViewProps(
 DesktopProps desktopProps(const Props &props) {
   if (const auto *desktop = dynamic_cast<const HasDesktopProps *>(&props)) {
     return desktop->desktop;
+  }
+  if (const auto *input = dynamic_cast<const DesktopTextInputProps *>(&props)) {
+    return {.onKeyDown = input->onKeyDown, .onKeyUp = input->onKeyUp, .handledKeys = input->handledKeys};
   }
   if (const auto *modal = dynamic_cast<const DesktopModalProps *>(&props)) {
     DesktopProps out{.presentation = modalPresentation(*modal)};
