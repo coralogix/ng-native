@@ -200,7 +200,7 @@ export class KeyboardDock extends ViewBase {
   private readonly field = contentChild(TextInput, { descendants: true, read: ElementRef });
   private readonly fieldInput = contentChild(TextInput, { descendants: true });
 
-  /** Where the dock's bottom edge is in the window, which the keyboard is compared to. */
+  /** Where the dock's bottom edge is in the window, or the sheet it is in, which the keyboard is compared to. */
   private readonly bottomEdge = signal<number | null>(null);
   /** The bar's own height, measured, which the drag that lowers the keyboard starts above. */
   protected readonly barHeight = signal(0);
@@ -223,8 +223,10 @@ export class KeyboardDock extends ViewBase {
     if (height === 0) return this.inset();
     const edge = this.bottomEdge();
     if (edge === null || screenY === undefined) return height;
-    // The edge is in the window, and on Android that can start below the status bar.
-    return Math.max(0, edge - (screenY - this.keyboard.windowTop));
+    // The edge is in the window, and on Android that can start below the status bar. In a sheet on
+    // iOS it is in the sheet, which starts further down the screen than the keyboard counts from.
+    const top = screenY - this.keyboard.windowTop;
+    return Math.max(0, edge - (top - this.engine.sheetTop(this.node, top)));
   });
 
   /**

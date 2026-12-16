@@ -209,6 +209,16 @@ export abstract class HostEngine {
    */
   reveal(_node: HostNode, _options?: { visibleBottom?: number; margin?: number }): void {}
 
+  /**
+   * How far down the screen the sheet a node is presented in starts, where that is known: a view
+   * in a sheet on iOS measures from the sheet's own top, while the keyboard's `screenY` counts from
+   * the top of the screen. `keyboardTop` is that `screenY`. Zero where nothing is known, and on a
+   * host that measures in the screen.
+   */
+  sheetTop(_node: HostNode, _keyboardTop: number): number {
+    return 0;
+  }
+
   /** Whether `driveByScroll` moves views on the native side. A host without it moves nothing. */
   get drivesScroll(): boolean {
     return false;
