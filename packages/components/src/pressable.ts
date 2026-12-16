@@ -740,7 +740,10 @@ export abstract class TouchableBase extends ViewBase {
     // `disabled` is an input of ours, so it cannot reach `ngOnChanges` on the base; this is
     // the one binding that keeps the announced state in step with it.
     '[accessibilityState]': 'accessibilityStateProp()',
-    // Nor is it left on the node for `:disabled` to read, so this is what a stylesheet matches.
+    // Nor is it left on the node, so these put it back: `disabled` for `:disabled` to read, as a
+    // disabled `<button>` matches it in a browser, and `data-disabled` for the `disabled:` variant.
+    // An enabled control commits no `disabled`, and `null` takes it off one enabled again.
+    '[disabled]': 'pressDisabled() || null',
     '[attr.data-disabled]': "pressDisabled() ? '' : null",
     '[nativeBackgroundAndroid]': 'rippleBackground()',
     '[nativeForegroundAndroid]': 'rippleForeground()',
