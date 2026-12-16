@@ -936,7 +936,12 @@ TEST_CASE("a date picker holding a date GLib cannot represent sends a picked day
   } handler{g_log_set_handler("GLib", G_LOG_LEVEL_CRITICAL, [](const gchar *, GLogLevelFlags, const gchar *, gpointer count) {
     ++*static_cast<int *>(count);
   }, &criticals)};
-  GDateTime *day = g_date_time_new_local(2026, 3, 16, 0, 0, 0);
+  // The calendar opens on today, having no date it can show, and GTK sends day-selected only when
+  // the day of the month changes: on the 16th, picking any month's 16th sent nothing.
+  GDateTime *now = g_date_time_new_now_local();
+  int dayOfMonth = g_date_time_get_day_of_month(now) == 16 ? 17 : 16;
+  g_date_time_unref(now);
+  GDateTime *day = g_date_time_new_local(2026, 3, dayOfMonth, 0, 0, 0);
   double start = static_cast<double>(g_date_time_to_unix(day)) * 1000;
   gtk_calendar_select_day(GTK_CALENDAR(calendar), day);
   g_date_time_unref(day);
