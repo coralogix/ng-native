@@ -39,6 +39,7 @@
     "@expo/metro-config": "*",
     "@typescript/native-preview": "^7.0.0-0",
     "marked": "^18.0.14",
+    "sass": "^1.71.0",
     "typescript": ">=5.9"
   },
   "peerDependenciesMeta": {
@@ -55,6 +56,9 @@
       "optional": true
     },
     "marked": {
+      "optional": true
+    },
+    "sass": {
       "optional": true
     }
   },
