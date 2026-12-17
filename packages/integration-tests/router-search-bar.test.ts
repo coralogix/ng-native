@@ -77,6 +77,38 @@ describe('native search bar', () => {
     assert.equal((instance as { query(): string }).query(), 'ash');
   });
 
+  it('commits obscureBackground and hideNavigationBar as strings when bound and leaves them unset otherwise', async () => {
+    const unbound = await render(Host);
+    const unboundBar = unbound.fabric.find('RNSSearchBar')!;
+    assert.equal(unboundBar.props['obscureBackground'], undefined);
+    assert.equal(unboundBar.props['hideNavigationBar'], undefined);
+    cleanup();
+
+    const mod = await compileFixture('fixtures/search-bar.ts');
+    const app = await render(mod['SearchBarBooleans'] as Type<unknown>);
+    const host = app.instance as {
+      obscureBackground: WritableSignal<boolean | undefined>;
+      hideNavigationBar: WritableSignal<boolean | undefined>;
+    };
+    let bar = app.fabric.find('RNSSearchBar')!;
+    assert.equal(bar.props['obscureBackground'], undefined);
+    assert.equal(bar.props['hideNavigationBar'], undefined);
+
+    host.obscureBackground.set(false);
+    host.hideNavigationBar.set(true);
+    await app.detectChanges();
+    bar = app.fabric.find('RNSSearchBar')!;
+    assert.equal(bar.props['obscureBackground'], 'false');
+    assert.equal(bar.props['hideNavigationBar'], 'true');
+
+    host.obscureBackground.set(true);
+    host.hideNavigationBar.set(false);
+    await app.detectChanges();
+    bar = app.fabric.find('RNSSearchBar')!;
+    assert.equal(bar.props['obscureBackground'], 'true');
+    assert.equal(bar.props['hideNavigationBar'], 'false');
+  });
+
   const commands = (fabric: { commands: { name: string; args: readonly unknown[] }[] }) =>
     fabric.commands.map((command) => [command.name, ...command.args]);
   const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
