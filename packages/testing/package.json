@@ -151,6 +151,7 @@
     "@ng-native/device": "workspace:*",
     "@ng-native/router": "workspace:*",
     "@types/pngjs": "^6.0.5",
+    "@vitest/coverage-v8": "^5.0.5",
     "vite": "^8.3.3",
     "vitest": "^5.0.5"
   },

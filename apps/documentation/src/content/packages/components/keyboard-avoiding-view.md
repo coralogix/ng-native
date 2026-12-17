@@ -34,6 +34,11 @@ the screen. The view takes the bar's height off the keyboard's position then, fr
 [`Keyboard.windowTop`](/packages/device/keyboard#comparing-the-keyboard-with-a-view), which is zero
 when the flag is on, so the status bar needs no `keyboardVerticalOffset` either.
 
+In a sheet on iOS that is as wide as the window, such as a form sheet, React Native measures the
+view from the sheet's own top, which starts further down the screen than the keyboard's position
+counts from. The view takes the sheet's top off the keyboard's position too, so a sheet needs no
+`keyboardVerticalOffset` either.
+
 The overlap never exceeds the view's own height, so a view the keyboard covers entirely is padded
 or shrunk to nothing rather than past it.
 

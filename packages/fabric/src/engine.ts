@@ -8958,7 +8958,7 @@ export class Engine implements HostEngine {
    * over it, so for those nothing is known and nothing is taken off. On Android the sheet is laid
    * out in the shadow tree, so nothing is either.
    */
-  private sheetTop(node: EngineNode, keyboardTop: number): number {
+  sheetTop(node: EngineNode, keyboardTop: number): number {
     if (platformOS !== 'ios') return 0;
     for (let up = node.parent; up; up = up.parent) {
       if (up.nodeKind !== 'element') continue;
