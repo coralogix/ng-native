@@ -45,6 +45,32 @@ export const LINKS = {
 export const CREATE_COMMAND = 'npx create-expo-app@latest my-app --template @ng-native/template';
 
 /**
+ * The prompt the first-five-minutes section hands to a coding agent. `AGENT_PROMPT_FILL` is the
+ * part a reader changes to the app they want, which the page marks in red.
+ */
+export const AGENT_PROMPT = {
+  before: `Create a new Angular Native app with \`${CREATE_COMMAND}\`, read its AGENTS.md and https://ng-native.com/llms.txt, then build `,
+  fill: 'a habit tracker',
+  after: ' that runs on iOS and Android.',
+} as const;
+
+/**
+ * From a prompt to the app on a phone, as the first-five-minutes section gives it. The template's
+ * `npm test` and `npm start` scripts run Vitest and `expo start`. TODO: VERIFY the five minutes on
+ * a clean machine before each release.
+ */
+export const FIRST_FIVE = {
+  test: 'npm test',
+  start: 'npm start',
+  login: 'npx expo login',
+  tunnel: 'npx expo start --tunnel',
+  expoGo: 'https://expo.dev/go',
+  expoSignup: 'https://expo.dev/signup',
+  schematics: 'ng add @ng-native/schematics',
+  nx: ['nx add @ng-native/nx', 'nx g @ng-native/nx:app apps/mobile'],
+} as const;
+
+/**
  * The landmark features, in the order the contents list shows them. `section` is the anchor
  * further down the page where it is shown working; a feature with no section of its own links
  * straight to `docs`. `isNew` puts a "New" tag beside the title.

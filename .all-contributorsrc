@@ -225,6 +225,15 @@
       "contributions": [
         "code"
       ]
+    },
+    {
+      "login": "anniefreeman",
+      "name": "Annie Freeman",
+      "avatar_url": "https://avatars.githubusercontent.com/u/243538393?v=4",
+      "profile": "https://github.com/anniefreeman",
+      "contributions": [
+        "doc"
+      ]
     }
   ],
   "contributorsPerLine": 7,

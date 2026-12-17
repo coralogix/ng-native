@@ -25,6 +25,7 @@ import { EXPO_APIS, LANDMARKS, LINKS } from './content.ts';
 import { LandingPhone } from './phone.ts';
 import { LandingExpoGlyph } from './expo-glyph.ts';
 import { LandingFinalCta } from './final-cta.ts';
+import { LandingFirstFive } from './first-five.ts';
 import { LandingFooter } from './footer.ts';
 import { LandingHeader } from './header.ts';
 import { LandingHero } from './hero.ts';
@@ -44,6 +45,7 @@ export const LANDING_DESCRIPTION =
     LandingPhone,
     LandingExpoGlyph,
     LandingFinalCta,
+    LandingFirstFive,
     LandingFooter,
     LandingHeader,
     LandingHero,
@@ -66,6 +68,8 @@ export const LANDING_DESCRIPTION =
       <main id="main">
         <landing-hero />
         <div class="h-px"></div>
+
+        <landing-first-five />
 
         <!-- ================================================ Contents: the landmark features -->
         <section class="border-t border-ink/15" aria-labelledby="contents-title">
