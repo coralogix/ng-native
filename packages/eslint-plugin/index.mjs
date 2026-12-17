@@ -56,9 +56,9 @@ const BROWSER_IMPORTS = new Map([
  */
 const BROWSER_GLOBALS = new Map([
   ['document', 'the native elements, and a template reference for a node'],
-  ['localStorage', 'expo-sqlite/kv-store or another native store'],
+  ['localStorage', 'Storage from @ng-native/expo/async-storage'],
   ['sessionStorage', 'a signal or a service'],
-  ['indexedDB', 'expo-sqlite'],
+  ['indexedDB', 'database() from @ng-native/expo/database'],
   ['location', 'the Router, or DeepLinks from @ng-native/device'],
   ['history', 'the Router'],
   ['matchMedia', '@media in a stylesheet, or Screen and ColorScheme from @ng-native/device'],
