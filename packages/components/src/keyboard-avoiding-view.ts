@@ -44,7 +44,9 @@ function layoutEasingOf(easing: string | undefined): LayoutEasing | undefined {
  * edge-to-edge flag is off (Expo Go leaves it off), the window starts below the status bar while
  * `screenY` counts from the top of the screen, so the keyboard's top is taken `Keyboard.windowTop`
  * higher in the window, or the view comes up short by the status bar; when the flag is on,
- * `Keyboard.windowTop` is zero. The overlap never exceeds the
+ * `Keyboard.windowTop` is zero. In a sheet on iOS the frame is measured from the sheet's own top, so
+ * the keyboard's top is taken as far higher as the sheet starts down the screen. The overlap never
+ * exceeds the
  * view's own height either: padding a view by more than it has pushes its content out of it.
  * When the keyboard source reports no `screenY`, the keyboard's height stands in.
  *
@@ -117,7 +119,10 @@ export class KeyboardAvoidingView extends ViewBase {
     // overlap and the height springs back under the keyboard.
     const extent =
       this.behavior() === 'height' ? (this.initialHeight ?? frame.height) : frame.height;
-    const top = screenY === undefined ? undefined : screenY - this.keyboardService.windowTop;
+    const inWindow = screenY === undefined ? undefined : screenY - this.keyboardService.windowTop;
+    // In a sheet on iOS the frame is measured from the sheet's top, further down the screen.
+    const top =
+      inWindow === undefined ? undefined : inWindow - this.engine.sheetTop(this.node, inWindow);
     const overlap = top === undefined ? height - offset : frame.y + extent - (top - offset);
     return Math.min(extent, Math.max(0, overlap));
   });

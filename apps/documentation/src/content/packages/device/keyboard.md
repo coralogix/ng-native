@@ -116,7 +116,9 @@ which native moves.
 view's frame from `measureInWindow` is counted from the top of the window, and the two are not
 always the same place:
 
-- **iOS**: the window starts at the top of the screen, and `windowTop` is zero.
+- **iOS**: the window starts at the top of the screen, and `windowTop` is zero. In a sheet as wide
+  as the window, such as a form sheet, React Native measures a view from the sheet's own top
+  instead, and `windowTop` leaves out how far down the screen the sheet starts.
 - **Android**: when React Native's edge-to-edge flag is off, React Native measures from below the
   status bar, even in an app that draws under the bar. Expo Go draws under the bar with the flag
   off. `windowTop` is then the status bar's height, and zero when the flag is on. It is read
@@ -128,7 +130,8 @@ always the same place:
 
 Take `windowTop` off `screenY` to have the keyboard's top in the window a view was measured in.
 `<keyboard-avoiding-view>`, `<keyboard-dock>` and a `<text-input>` focused with the keyboard up
-already do; without it, each comes up short by the status bar's height on Android.
+already do, and take a sheet's top off as well on iOS; without it, each comes up short by the
+status bar's height on Android.
 
 ```ts
 const keyboard = inject(Keyboard);
