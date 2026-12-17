@@ -14,6 +14,10 @@ The tests are written with Vitest, as an app's would be. `app.spec.ts` has one a
 
 ## Test what is on screen
 
+**Task:** Add a test to `app.spec.ts` that finds every habit, and the count, on screen.
+
+<!-- prompt: In src/app/app.spec.ts of my Angular Native app, add a test to the existing App describe block, 'shows every habit, and how many are left', that awaits render(App) and expects screen.getByText to find Drink water, Read ten pages, Walk and 2 left to do. -->
+
 `render` draws a component, and `screen` finds what it drew, the way a person would: by its text,
 or by its role. Add this test to the existing `App` group in `app.spec.ts`:
 
@@ -30,12 +34,19 @@ it('shows every habit, and how many are left', async () => {
 `getByText` throws when nothing matches, and the error lists what was on screen instead, so a
 failing test says what it found.
 
+**Try it:** change `'Walk'` to `'Run'` in the test, and read the failure: it lists what was on
+screen instead. Change it back afterwards.
+
 The checks here run your tests against copies of the app: one that works, and one with the habit
 rows taken out. To complete this step, at least one test has to pass against the first and fail
 against the second. A test that checks only the heading passes against both, so it cannot notice
 that the habits are gone.
 
 ## Test a press
+
+**Task:** Add a test that presses a habit and expects the count to go down.
+
+<!-- prompt: In src/app/app.spec.ts of my Angular Native app, import userEvent from @ng-native/testing and add a test to the App describe block, 'ticks a habit off when it is pressed', that awaits render(App), awaits userEvent.press(screen.getByText('Drink water')) and expects screen.getByText('1 left to do') to be truthy. -->
 
 `userEvent.press` puts a finger on a view and lifts it, through the same touch handling a real
 press goes through:
@@ -53,7 +64,13 @@ it('ticks a habit off when it is pressed', async () => {
 Pressing the text presses the row, as a finger on the words would. It is awaited because the
 screen redraws on the next tick, and asserting before then would still see the old count.
 
+**Try it:** take the `await` off `userEvent.press`, and watch what the test reports.
+
 ## Test the row on its own
+
+**Task:** Test `HabitRow` on its own: press it, and expect its `toggle` output to fire.
+
+<!-- prompt: In src/app/app.spec.ts of my Angular Native app, import vi from vitest and HabitRow from ./habit-row, and add a describe('HabitRow') block with a test, 'says when it is pressed', that creates toggle = vi.fn(), awaits render(HabitRow, { inputs: { name: 'Stretch' }, on: { toggle } }), awaits userEvent.press(screen.getByRole('button')) and expects toggle toHaveBeenCalledTimes(1). -->
 
 `HabitRow` can be tested without the screen around it. `inputs` sets its inputs before the first
 render, so `input.required()` is satisfied, and `on` subscribes to its outputs:
@@ -71,6 +88,8 @@ describe('HabitRow', () => {
   });
 });
 ```
+
+**Try it:** leave `name` out of `inputs`, and watch what the test reports.
 
 These run unchanged in an app. An app generated from the template already has Vitest and the
 `ngNative()` plugin from `@ng-native/testing/vitest`, and `npm test` runs them. For an existing

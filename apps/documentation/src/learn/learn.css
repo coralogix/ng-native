@@ -43,6 +43,13 @@
   border-right: 1px solid var(--border-subtle);
 }
 
+/* The agent pane above the editor: as tall as its prompt, and never more than 40% of the column. */
+.learn-agent {
+  max-height: 40%;
+  border-bottom: 1px solid var(--border-subtle);
+  background: var(--surface-raised);
+}
+
 @media (max-width: 1100px) {
   .learn-workspace {
     height: auto;
@@ -67,6 +74,21 @@
 .learn-prose {
   font-size: 0.9rem;
   line-height: 1.65;
+}
+
+/* A step's task: what to do, before the why. */
+.learn-prose .learn-task {
+  border-left: 2px solid var(--brand);
+  padding-left: 0.75rem;
+  color: var(--fg-primary);
+  font-weight: 500;
+}
+
+/* A step's invitation to break something on purpose and watch what happens. */
+.learn-prose .learn-try {
+  border-radius: 0.5rem;
+  background: var(--surface-raised);
+  padding: 0.625rem 0.75rem;
 }
 
 .learn-prose pre.shiki {

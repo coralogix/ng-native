@@ -9,8 +9,11 @@ meet that field halfway, and this lesson is about where it does.
 
 ## Bind a native field
 
-Add a file, `new-habit.ts`, with the + after the file tabs. Give it a `NewHabit` component with a
-form over one name, and bind a `<text-input>` to it:
+**Task:** Add a `NewHabit` component with a form over one name, and bind a `<text-input>` to it.
+
+<!-- prompt: In my Angular Native app, add src/app/new-habit.ts with a NewHabit component, selector new-habit, that imports FormField, TextInput and View (FormField and form come from @angular/forms/signals). Give it protected readonly model = signal({ name: '' }) and protected readonly habit = form(this.model), and a template of <view class="mt-2 flex-row gap-2"> holding <text-input class="flex-1 rounded-xl bg-white px-4 py-3 text-base text-zinc-900" placeholder="New habit" [formField]="habit.name" />. Then in src/app/app.ts put <new-habit /> under the left to do count, above the <scroll-view>, and add NewHabit to imports. -->
+
+Add the file, `new-habit.ts`, with the + after the file tabs:
 
 ```ts
 import { Component, signal } from '@angular/core';
@@ -51,11 +54,17 @@ each change, and a value sent back carries the number it answers, so a stale upd
 overwrite what has been typed since. When the form takes the text as typed, as it does here,
 nothing is sent back at all.
 
+**Try it:** take `FormField` out of the imports in `new-habit.ts`, type in the field, and watch
+the check fail: the field keeps the text, and the form never hears of it.
+
 ## Validate the way a keyboard works
 
+**Task:** Add rules to the form, and show the first error under the field.
+
+<!-- prompt: In src/app/new-habit.ts of my Angular Native app, import required and maxLength from @angular/forms/signals, and add Text from @ng-native/components to the component's imports. Give the form rules: form(this.model, (path) => { required(path.name, { message: 'Give the habit a name' }); maxLength(path.name, 30); }). After the view that holds the field, add @if (habit.name().touched() && habit.name().invalid()) with <text class="text-sm text-red-600" accessibilityRole="alert">{{ habit.name().errors()[0]?.message }}</text> inside. -->
+
 Import `required` and `maxLength` from `@angular/forms/signals`, and `Text` from
-`@ng-native/components` for the component's imports. Add rules to the form, and show the first
-error under the field:
+`@ng-native/components` for the component's imports:
 
 ```ts
 protected readonly habit = form(this.model, (path) => {
@@ -84,9 +93,14 @@ to the control's own `maxLength`, which the native field enforces as the person 
 validate anything, and the checks here cannot show how a screen reader announces it: try the
 error with VoiceOver and TalkBack on a device.
 
+**Try it:** take `habit.name().touched() &&` out of the `@if`, and watch the error show before
+anything is typed. The check fails, because it wants the error only once the field loses focus.
+
 ## Add from the button and the return key
 
-Give `NewHabit` an output, a button, and a method that submits the form:
+**Task:** Give `NewHabit` an output, a button, and a method that submits the form:
+
+<!-- prompt: In src/app/new-habit.ts of my Angular Native app, add readonly add = output<string>() and a protected save() method that calls void submit(this.habit, async () => { this.add.emit(this.model().name); this.habit().reset({ name: '' }); return undefined; }), importing output from @angular/core, submit from @angular/forms/signals and Pressable from @ng-native/components. Beside the field, add <pressable class="justify-center rounded-xl bg-emerald-600 px-4 active:bg-emerald-700" accessibilityRole="button" (press)="save()"> holding <text class="font-semibold text-white">Add</text>, and give the <text-input> returnKeyType="done", submitBehavior="submit" and (submitEditing)="save()". In src/app/app.ts, use <new-habit (add)="add($event)" /> and add a protected add(name: string) method that appends { id, name, done: false } to habits, with an id such as habit-1, habit-2 and so on from a private nextHabitId counter, so two habits with the same name still have ids of their own. -->
 
 ```ts
 readonly add = output<string>();
@@ -147,3 +161,6 @@ protected add(name: string): void {
 `habit.id`, not `habit.name`, is what `@for` tracks and what `toggle()` matches, so every new habit
 needs an id no other habit has, even when two share a name. A counter is enough while the habits
 live in memory; habits that are saved need ids that stay unique across launches of the app.
+
+**Try it:** in `add()`, use `name` as the id, add `Stretch` twice, and press one of them. Watch
+what the preview does, and which check fails.
