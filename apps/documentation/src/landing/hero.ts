@@ -29,10 +29,10 @@ import { LandingPhone } from './phone.ts';
           id="hero-title"
           class="landing-display mt-[1.125rem] text-[clamp(2.5rem,5.3vw,4.75rem)] text-balance"
         >
-          <span class="hero-rise inline-block" style="--i: 1">One Angular app.</span>&ngsp;<span
+          <span class="hero-rise inline-block" style="--i: 1">Native apps,</span>&ngsp;<span
             class="hero-rise relative inline-block"
             style="--i: 2"
-            >Every screen.<svg
+            >in Angular.<svg
               class="absolute -bottom-[0.12em] left-0 h-[0.2em] w-full overflow-visible"
               viewBox="0 0 100 10"
               preserveAspectRatio="none"
