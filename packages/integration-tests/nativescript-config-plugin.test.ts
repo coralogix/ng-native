@@ -6,6 +6,7 @@
  * bindings task bundles with React Native's CLI, which an Expo app does not have.
  */
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
@@ -107,8 +108,20 @@ describe('the config plugin', () => {
   it('says how to install @nativescript/react-native when the app has not got it', () => {
     const projectRoot = mkdtempSync(path.join(tmpdir(), 'nativescript-plugin-'));
     try {
-      assert.throws(
-        () => withNativeScript({ name: 'app', _internal: { projectRoot } }),
+      // In a child without NODE_PATH: pnpm's script runner points it at the workspace's hoisted
+      // packages, where the real @nativescript/react-native is found and nothing throws.
+      const { stderr } = spawnSync(
+        process.execPath,
+        [
+          '-e',
+          'require(process.argv[1])({ name: "app", _internal: { projectRoot: process.argv[2] } })',
+          require.resolve('@ng-native/nativescript/app.plugin.cjs'),
+          projectRoot,
+        ],
+        { encoding: 'utf8', env: { ...process.env, NODE_PATH: '' } },
+      );
+      assert.match(
+        stderr,
         /needs @nativescript\/react-native\. Install it with "npx expo install @nativescript\/react-native react-native-worklets"/,
       );
     } finally {
