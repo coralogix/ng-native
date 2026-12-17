@@ -103,3 +103,20 @@ export class SearchInHeader {
   readonly searchable = signal(true);
   presses = 0;
 }
+
+/** A search bar with `obscureBackground` and `hideNavigationBar` bound (#2213). */
+@Component({
+  selector: 'x-search-bar-booleans',
+  imports: [NativeSearchBar],
+  template: `
+    <native-search-bar
+      placeholder="Search"
+      [obscureBackground]="obscureBackground()"
+      [hideNavigationBar]="hideNavigationBar()"
+    />
+  `,
+})
+export class SearchBarBooleans {
+  readonly obscureBackground = signal<boolean | undefined>(undefined);
+  readonly hideNavigationBar = signal<boolean | undefined>(undefined);
+}
