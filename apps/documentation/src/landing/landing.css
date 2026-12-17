@@ -587,6 +587,20 @@ landing-header {
   color: var(--color-ng-red-ink);
 }
 
+/* A benchmark's pair of bars: the toolkit, its bar drawn to the longer of the two, the number. */
+.bench-bar {
+  display: grid;
+  grid-template-columns: 7.5rem minmax(0, 1fr) 5rem;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.bench-track span {
+  display: block;
+  height: 0.5rem;
+  border-radius: 999px;
+}
+
 /*
  * The platforms section's desk: a Linux window behind, a macOS window in front of it, and an
  * iPhone on the same baseline at the front, as shares of one 1168 x 580 stage.

@@ -76,6 +76,7 @@ export const GUIDE: NavSection = {
     },
     // Where a reader still deciding looks first, but not the next step for one who has just run it.
     { path: 'guide/comparison', title: 'How it compares', branch: true },
+    { path: 'guide/benchmarks', title: 'Benchmarks', branch: true },
     { path: 'guide/theming', title: 'Theming and Tailwind' },
     { path: 'guide/forms', title: 'Build a form' },
     { path: 'guide/offline', title: 'Working offline' },

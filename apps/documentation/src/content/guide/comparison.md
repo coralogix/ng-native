@@ -6,7 +6,8 @@ summary: Where this sits next to React Native, NativeScript, Ionic and Flutter, 
 # Angular Native compared
 
 React Native, NativeScript, Ionic and Flutter offer different rendering models, languages,
-ecosystems and styling systems. The comparisons below include no benchmarks or speed claims.
+ecosystems and styling systems. The comparisons below include no speed claims; for those, see
+[Benchmarks](/guide/benchmarks).
 
 ## React Native
 

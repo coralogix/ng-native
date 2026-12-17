@@ -14,6 +14,7 @@ export const LINKS = {
   learn: '/learn',
   architecture: '/guide/architecture',
   limitations: '/guide/limitations',
+  benchmarks: '/guide/benchmarks',
   css: '/packages/fabric/css-engine',
   supportedCss: '/packages/fabric/supported-css',
   tailwind: '/packages/tailwind',
@@ -43,6 +44,50 @@ export const LINKS = {
 
 /** The whole setup, as `guide/getting-started.md` gives it. */
 export const CREATE_COMMAND = 'npx create-expo-app@latest my-app --template @ng-native/template';
+
+/**
+ * The landing page's benchmarks: editing a list on iOS first, then the desktop. Each result
+ * compares Angular Native with one other toolkit, lower is better, and every number is from the tables on
+ * `guide/benchmarks.md` (release builds, 1 to 7 December 2026).
+ */
+export const BENCHMARKS = {
+  phone: [
+    {
+      headline: '16x faster',
+      body: 'at swapping two rows than React Native, as when someone reorders a list.',
+      ours: 35,
+      theirs: 564,
+      against: 'React Native',
+      unit: 'ms',
+    },
+    {
+      headline: '8x faster',
+      body: 'at clearing a list than React Native, as when every item is removed at once.',
+      ours: 52,
+      theirs: 429,
+      against: 'React Native',
+      unit: 'ms',
+    },
+  ],
+  desktop: [
+    {
+      headline: '146 ms',
+      body: 'to show the first screen, first of five toolkits.',
+      ours: 146,
+      theirs: 173,
+      against: 'SwiftUI',
+      unit: 'ms',
+    },
+    {
+      headline: '32.1 MB',
+      body: 'of memory at idle, in one process.',
+      ours: 32.1,
+      theirs: 92.9,
+      against: 'Electron',
+      unit: 'MB',
+    },
+  ],
+} as const;
 
 /**
  * The landmark features, in the order the contents list shows them. `section` is the anchor
