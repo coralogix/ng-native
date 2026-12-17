@@ -192,14 +192,16 @@ test('a browser package, a browser-only import and a browser global are reported
     "import { BrowserModule } from '@angular/platform-browser';\n" +
     "import { trigger } from '@angular/animations/browser';\n" +
     "import { HttpClient, provideHttpClient } from '@angular/common/http';\n" +
-    "localStorage.setItem('a', document.title);\n";
+    "localStorage.setItem('a', document.title);\n" +
+    "indexedDB.open('a');\n";
   assert.deepEqual(await lint(code, 'a.ts'), [
     '1:31 @ng-native/no-browser-apis: @angular/platform-browser needs a browser. Use mount() from @ng-native/platform.',
     '2:25 @ng-native/no-browser-apis: @angular/animations needs a browser. Use CSS transitions, or the animations in @ng-native/components.',
     '3:22 @ng-native/no-browser-apis: provideHttpClient from @angular/common/http needs a browser. ' +
       'Use provideNativeHttpClient() from @ng-native/platform/http.',
-    '4:1 @ng-native/no-browser-apis: localStorage is undefined on a device. Use expo-sqlite/kv-store or another native store.',
+    '4:1 @ng-native/no-browser-apis: localStorage is undefined on a device. Use Storage from @ng-native/expo/async-storage.',
     '4:27 @ng-native/no-browser-apis: document is undefined on a device. Use the native elements, and a template reference for a node.',
+    '5:1 @ng-native/no-browser-apis: indexedDB is undefined on a device. Use database() from @ng-native/expo/database.',
   ]);
 });
 
