@@ -37,9 +37,11 @@ export function discardFailedEntries(): void {
   let back: HistoryMove | null = null;
   const events = inject(Router).events.subscribe((event) => {
     if (event instanceof NavigationStart) {
-      if (!redirected) depth = history.ɵpages().length;
+      if (!redirected) {
+        depth = history.ɵpages().length;
+        back = event.navigationTrigger === 'popstate' ? history.ɵlastMove() : null;
+      }
       redirected = false;
-      back = event.navigationTrigger === 'popstate' ? history.ɵlastMove() : null;
     } else if (rolledBack(event) && back) {
       history.ɵundo(back);
     } else if (

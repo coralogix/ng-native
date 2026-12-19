@@ -619,7 +619,7 @@ describe('a navigation to a url further down the stack that fails or is cancelle
   });
 
   it('leaves the history as it was for a Back a guard refuses', async () => {
-    const gate = mod['gate'] as { open: boolean };
+    const gate = mod['gate'] as { open: boolean; redirect: string | null };
     await nav.push('/gated');
     await nav.push('/user/2');
     await idle();
@@ -630,6 +630,29 @@ describe('a navigation to a url further down the stack that fails or is cancelle
       await idle();
     } finally {
       gate.open = true;
+    }
+    assert.equal(router.url, '/user/2');
+    assert.deepEqual(historyOf(), ['/', '/compose', '/user/1', '/gated', '/user/2']);
+    assert.equal(history.ɵpages()[3], entry);
+
+    nav.back();
+    await idle();
+    assert.equal(router.url, '/gated');
+    assert.deepEqual(historyOf(), ['/', '/compose', '/user/1', '/gated']);
+  });
+
+  it('leaves the history as it was for a Back whose guard redirects to a page that refuses', async () => {
+    const gate = mod['gate'] as { open: boolean; redirect: string | null };
+    await nav.push('/gated');
+    await nav.push('/user/2');
+    await idle();
+    const entry = history.ɵpages()[3];
+    gate.redirect = '/refused';
+    try {
+      nav.back();
+      await idle();
+    } finally {
+      gate.redirect = null;
     }
     assert.equal(router.url, '/user/2');
     assert.deepEqual(historyOf(), ['/', '/compose', '/user/1', '/gated', '/user/2']);

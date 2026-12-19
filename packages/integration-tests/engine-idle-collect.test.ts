@@ -251,6 +251,62 @@ describe('trimming the heap after the idle collection', () => {
     assert.equal(collections, 4);
   });
 
+  it('replaces a running trim when another idle collection starts, leaving no timer past dispose', () => {
+    // 64 trims at 16 ms span 1024 ms, longer than the 1000 ms idle wait.
+    heap = 1024 * MB;
+    const first: EngineNode[] = [];
+    const second: EngineNode[] = [];
+    for (let i = 0; i < 600; i++) {
+      const a = engine.createElement('view');
+      const b = engine.createElement('view');
+      engine.appendChild(engine.root, a);
+      engine.appendChild(engine.root, b);
+      first.push(a);
+      second.push(b);
+    }
+    engine.commit();
+    for (const row of first) {
+      engine.removeChild(engine.root, row);
+      engine.destroyNode(row);
+    }
+    engine.commit();
+    elapse(1000);
+    assert.equal(collections, 1, 'the first idle collection started trimming');
+
+    // Destroying more committed nodes without dirtying the tree leaves commit() returning false,
+    // which schedules a second idle collection while the first trim is still running.
+    for (const row of second) engine.destroyNode(row);
+    assert.equal(engine.commit(), false);
+    elapse(1000);
+    engine.dispose();
+    const after = collections;
+    elapse(10_000);
+    assert.equal(collections, after, 'no orphaned trim timer keeps collecting after dispose');
+  });
+
+  it('schedules no trim or idle collection when a collection itself disposes the engine', () => {
+    const collect = scope.gc!;
+    scope.gc = () => {
+      collect();
+      engine.dispose();
+    };
+    engine.dispose();
+    engine = new Engine(createFakeFabric(), 1);
+    removeRows(600);
+    elapse(1000);
+    assert.equal(collections, 1);
+    elapse(10_000);
+    assert.equal(collections, 1, 'disposed during the idle collection');
+
+    collections = 0;
+    engine = new Engine(createFakeFabric(), 1);
+    removeRows(600);
+    busyUntil(10_500);
+    assert.equal(collections, 1);
+    elapse(10_000);
+    assert.equal(collections, 1, 'disposed during the busy collection');
+  });
+
   it('stops after 64 more however much the heap still shrinks', () => {
     heap = 1024 * MB;
     removeRows(600);

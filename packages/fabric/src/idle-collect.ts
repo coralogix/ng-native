@@ -122,6 +122,7 @@ export class IdleCollector {
   /** The collection once the app is idle, then the trim. */
   private collectIdle(): void {
     this.stop();
+    this.stopTrimming();
     this.destroyed = 0;
     this.trimOwed = false;
     this.collectAndTrim(this.size(), 0, 0);
@@ -136,6 +137,7 @@ export class IdleCollector {
     this.stop();
     this.destroyed = 0;
     this.collect!();
+    if (this.disposed) return;
     this.trimOwed = this.heapSize !== undefined;
     if (this.trimOwed) this.timer = setTimeout(() => this.collectIdle(), this.idleMs);
   }
@@ -156,7 +158,7 @@ export class IdleCollector {
     this.collect!();
     const took = now() - started;
     const size = this.size();
-    if (smallest === undefined || size === undefined) return;
+    if (this.disposed || smallest === undefined || size === undefined) return;
     stalled = size < smallest ? 0 : stalled + 1;
     if (stalled >= this.trimPatience || count >= this.trimMax) return;
     if (count > 0 && took > this.trimBudgetMs) return;

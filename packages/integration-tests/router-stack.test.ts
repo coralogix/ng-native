@@ -779,6 +779,28 @@ describe('a navigation that writes its url before it is refused', () => {
       ['/', '/user/1', '/user/5'],
       'or to a page that throws',
     );
+
+    const gate = mod['gate'] as { open: boolean; redirect: string | null };
+    await nav.push('/gated');
+    await nav.push('/user/2');
+    await idle();
+    const entry = history.ɵpages()[3];
+    for (const target of ['/refused', '/broken']) {
+      gate.redirect = target;
+      try {
+        nav.back();
+        await idle();
+      } finally {
+        gate.redirect = null;
+      }
+      assert.equal(router.url, '/user/2');
+      assert.deepEqual(
+        history.ɵpages().map((page) => page.url),
+        ['/', '/user/1', '/user/5', '/gated', '/user/2'],
+        'and puts the entry back for a Back a guard sends to a page that fails',
+      );
+      assert.equal(history.ɵpages()[3], entry);
+    }
   });
 });
 
