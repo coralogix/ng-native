@@ -101,3 +101,11 @@ or not at all when it has none. A packaged app is never a test launch.
 SIGTERM ends any run as a clean quit does, within three seconds: the app is asked to run its
 `willQuit` handlers, though not its `canClose` guards, and the host ends once it has answered or
 after two seconds, whichever is first. With no app listening it ends at once.
+
+## Privacy permissions
+
+The host `npm run macos` opens is a child of your terminal, so macOS treats the terminal as the app
+responsible for it. Screen Recording, Accessibility and similar permissions the terminal already
+has can work in a dev run with no prompt. A packaged `.app` is its own app and asks for itself, so
+check those features in a package before you ship. An ad-hoc signed package gets a new signature
+with each build, so macOS can ask again after a rebuild; a Developer ID signature keeps its grant.
