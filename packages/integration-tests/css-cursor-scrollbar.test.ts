@@ -124,6 +124,20 @@ describe('scroll bars', () => {
   });
 });
 
+describe('app-region', () => {
+  it('hands drag, no-drag and none to the desktop host', () => {
+    for (const word of ['drag', 'no-drag', 'none']) {
+      assert.deepEqual(compiled(`.a { app-region: ${word} }`).declarations, { appRegion: word });
+    }
+  });
+
+  it('refuses any other value, naming the keywords it takes', () => {
+    const { declarations, warnings } = compiled('.a { app-region: move }');
+    assert.equal(declarations, undefined);
+    assert.match(warnings[0]!, /drag, no-drag and none/);
+  });
+});
+
 describe('on the committed view', () => {
   const committed = (css: string, element = 'view') => {
     const fabric = createFakeFabric();
@@ -162,5 +176,10 @@ describe('on the committed view', () => {
     );
     assert.equal(scroller?.props['showsVerticalScrollIndicator'], false);
     assert.equal(scroller?.props['scrollbarWidth'], 'none');
+  });
+
+  it('commits a drag region for the host', () => {
+    const view = committed('.a { app-region: drag }').find((n) => 'appRegion' in n.props);
+    assert.equal(view?.props['appRegion'], 'drag');
   });
 });

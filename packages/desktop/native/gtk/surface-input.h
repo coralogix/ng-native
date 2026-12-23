@@ -54,4 +54,8 @@ void attachPointerInput(GtkWidget *widget, facebook::react::SurfaceId surfaceId,
 // onDragOut asks; false outside one, or when GDK would not start a drag.
 bool dragOutOfPointer(GtkWidget *view, const DragOutItem &item);
 
+// Moves the window of the press the input sink is hearing, as its onWindowDrag asks, or on the
+// press's second click does what `gtk-titlebar-double-click` says; false outside a press.
+bool moveWindowOfPointer(const PointerInput &input);
+
 } // namespace ngn::gtk

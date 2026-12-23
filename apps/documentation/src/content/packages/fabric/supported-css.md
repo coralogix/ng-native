@@ -565,6 +565,10 @@ room, and `auto` draws them again, so a `:hover` rule shows a scroll bar without
 any other colour is dropped with a warning, since the system colours a scroll bar.
 `::-webkit-scrollbar` is dropped with a warning.
 
+`app-region: drag` makes an element move its window on macOS and Linux, with `no-drag` for an
+element inside one; [App windows](/packages/device/app-windows) has the details. iOS and Android
+ignore it. `-webkit-app-region` is dropped with a warning: write the unprefixed property.
+
 `pointer-events` is inherited, as on the web, and `none` is about the element alone: it and whatever
 inherits the value take no touches, and a descendant that sets `pointer-events: auto` takes them
 again. An element with such a descendant is committed as React Native's `box-none`, and one with

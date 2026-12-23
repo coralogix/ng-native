@@ -19,6 +19,10 @@
 // - A press that moves past the drag threshold on a view whose nearest ancestor-or-self with a
 //   `dragItem` prop offers something is cancelled (touch cancel), and `onDragOut` starts the drag
 //   session; the rest of the gesture belongs to it.
+// - A primary press on a view whose nearest ancestor-or-self with an `app-region` says `drag`
+//   belongs to the window: no touch is sent and `onWindowDrag` moves the window, or on a second
+//   click does what a double-click on the title bar does. A view between the region and the press
+//   that is `no-drag` or takes clicks itself (split-view.h takesClick) keeps the press.
 //
 // It also decides the cursor: the nearest view under the pointer that names one, `text` over a
 // text input, and the default otherwise.
@@ -129,6 +133,10 @@ class InputDispatcher : public InputSink {
   // Told when a press becomes a drag out of `tag`, at `input` (the move that crossed the
   // threshold): the backend starts the drag session with the item.
   std::function<void(Tag tag, const PointerInput &input, const DragOutItem &item)> onDragOut;
+  // Told when a press lands on a drag region: the backend moves the window from it, or on its
+  // second click (`input.clickCount`) does the title bar's double-click action. Unset, a press
+  // there is a press.
+  std::function<void(const PointerInput &input)> onWindowDrag;
 
  protected:
   // Where events leave the core. The defaults send them through the view's event emitter; tests
@@ -150,6 +158,8 @@ class InputDispatcher : public InputSink {
     int clickCount;
     Point start;
   };
+  // Whether a press on `chain` (root first) is in a drag region.
+  bool inDragRegion(const std::vector<Tag> &chain) const;
   // Whether a drag out starts from this move of the press; true when it did.
   bool startDragOut(const PointerInput &input);
 

@@ -4,6 +4,7 @@
 
 #include "ngn/app-menus.h"
 #include "ngn/file-system.h"
+#include "ngn/split-view.h"
 
 #include <unordered_set>
 
@@ -80,6 +81,10 @@ void InputDispatcher::pointerDown(const PointerInput &input) {
     return;
   }
   draggingOut_ = false;
+  if (onWindowDrag && input.buttons == 1 && inDragRegion(chain)) {
+    onWindowDrag(input);
+    return;
+  }
   press_ = Press{input.container, chain.back(), input.clickCount, input.point};
   lastInput_ = input;
   sendTouch(TouchPhase::Start, input);
@@ -118,6 +123,23 @@ void InputDispatcher::pointerMove(const PointerInput &input) {
       gestures_->hover(container->second.surfaceId, chain, pointer);
     }
   }
+}
+
+bool InputDispatcher::inDragRegion(const std::vector<Tag> &chain) const {
+  for (auto it = chain.rbegin(); it != chain.rend(); ++it) {
+    const auto *node = tree_.find(*it);
+    if (node == nullptr || !node->view.props) {
+      continue;
+    }
+    auto region = desktopProps(*node->view.props).appRegion;
+    if (region != AppRegion::None) {
+      return region == AppRegion::Drag;
+    }
+    if (takesClick(*node)) {
+      return false;
+    }
+  }
+  return false;
 }
 
 bool InputDispatcher::startDragOut(const PointerInput &input) {

@@ -26,6 +26,11 @@ void fromRawValue(const PropsParserContext &, const RawValue &value, FontSmoothi
   result = keyword == "antialiased" ? FontSmoothing::Antialiased : keyword == "none" ? FontSmoothing::None : FontSmoothing::Auto;
 }
 
+void fromRawValue(const PropsParserContext &, const RawValue &value, AppRegion &result) {
+  auto keyword = value.hasType<std::string>() ? static_cast<std::string>(value) : std::string{};
+  result = keyword == "drag" ? AppRegion::Drag : keyword == "no-drag" ? AppRegion::NoDrag : AppRegion::None;
+}
+
 AriaFields parseAriaFields(const PropsParserContext &context, const AriaFields &source, const RawProps &rawProps) {
   return AriaFields{
       .required = convertRawProp(context, rawProps, "accessibilityRequired", source.required, false),
@@ -52,6 +57,7 @@ DesktopProps parseDesktopProps(const PropsParserContext &context, const DesktopP
       .onWheel = convertRawProp(context, rawProps, "onWheel", source.onWheel, false),
       .fileDrop = convertRawProp(context, rawProps, "fileDrop", source.fileDrop, false),
       .dragItem = convertRawProp(context, rawProps, "dragItem", source.dragItem, folly::dynamic(nullptr)),
+      .appRegion = convertRawProp(context, rawProps, "appRegion", source.appRegion, AppRegion::None),
       .contextMenu = convertRawProp(context, rawProps, "contextMenu", source.contextMenu, folly::dynamic(nullptr)),
       .role = convertRawProp(context, rawProps, "role", source.role, std::string{}),
       .tooltip = convertRawProp(context, rawProps, "tooltip", source.tooltip, std::string{}),
