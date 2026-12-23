@@ -585,20 +585,88 @@ class CGCanvas final : public ngn::SvgCanvas {
       // Offsets only grow, as SVG clamps a smaller one to the one before.
       locations.push_back(std::clamp(locations.empty() ? offset : std::max(offset, double(locations.back())), 0.0, 1.0));
     }
-    CGColorSpaceRef space = CGColorSpaceCreateWithName(kCGColorSpaceSRGB);
-    CGGradientRef gradient = CGGradientCreateWithColorComponents(space, components.data(), locations.data(), locations.size());
-    CGColorSpaceRelease(space);
+    // Stops [first, last], all of the gradient's plane: before and after them, their end colours.
+    auto draw = [&](size_t first, size_t last) {
+      size_t count = last - first + 1;
+      std::vector<CGFloat> at(locations.begin() + first, locations.begin() + last + 1);
+      std::vector<CGFloat> colours(components.begin() + first * 4, components.begin() + (last + 1) * 4);
+      if (count == 1) {
+        at.push_back(at[0]);
+        colours.insert(colours.end(), colours.begin(), colours.end());
+      }
+      CGColorSpaceRef space = CGColorSpaceCreateWithName(kCGColorSpaceSRGB);
+      CGGradientRef gradient = CGGradientCreateWithColorComponents(space, colours.data(), at.data(), at.size());
+      CGColorSpaceRelease(space);
+      auto extend = kCGGradientDrawsBeforeStartLocation | kCGGradientDrawsAfterEndLocation;
+      if (g.radial) {
+        CGContextDrawRadialGradient(context_, gradient, CGPointMake(g.x2, g.y2), 0, CGPointMake(g.x1, g.y1), g.r, extend);
+      } else {
+        CGContextDrawLinearGradient(context_, gradient, CGPointMake(g.x1, g.y1), CGPointMake(g.x2, g.y2), extend);
+      }
+      CGGradientRelease(gradient);
+    };
     CGContextSaveGState(context_);
     CGContextSetAlpha(context_, opacity);
     CGContextConcatCTM(context_, affine(g.transform));
-    auto extend = kCGGradientDrawsBeforeStartLocation | kCGGradientDrawsAfterEndLocation;
-    if (g.radial) {
-      CGContextDrawRadialGradient(context_, gradient, CGPointMake(g.x2, g.y2), 0, CGPointMake(g.x1, g.y1), g.r, extend);
+    // Where two stops meet, or come within a device pixel of each other, a hard edge: Core
+    // Graphics samples its gradients too coarsely to blend a pixel across one, so draws it as a
+    // step, and a mask's `transparent 98%, black` cut-out comes out stair-stepped. An
+    // antialiased path gives the pixel the edge crosses the share of it each side covers: so
+    // each run of stops after an edge is drawn over the ones before it, cut to the plane past
+    // the edge's middle.
+    // ponytail: an ellipse's pixels are its mean scale, so a stop a pixel apart on its short
+    // axis only can stay a step there.
+    CGAffineTransform device = CGContextGetUserSpaceToDeviceSpaceTransform(context_);
+    double ux = g.x2 - g.x1, uy = g.y2 - g.y1, length = std::hypot(ux, uy);
+    CGSize along = CGSizeApplyAffineTransform(CGSizeMake(ux, uy), device);
+    double pixels = g.radial ? g.r * std::sqrt(std::abs(device.a * device.d - device.b * device.c)) : std::hypot(along.width, along.height);
+    std::vector<size_t> edges;
+    for (size_t i = 0; i + 1 < locations.size(); i++) {
+      if ((locations[i + 1] - locations[i]) * pixels < 1) {
+        edges.push_back(i + 1);
+      }
+    }
+    bool cut = !edges.empty() && (g.radial ? g.r > 0 && g.x1 == g.x2 && g.y1 == g.y2 : length > 0);
+    if (!cut) {
+      draw(0, locations.size() - 1);
     } else {
-      CGContextDrawLinearGradient(context_, gradient, CGPointMake(g.x1, g.y1), CGPointMake(g.x2, g.y2), extend);
+      // In a layer of its own, so each run replaces the ones under it and not what is drawn already.
+      CGContextBeginTransparencyLayer(context_, nullptr);
+      CGRect box = CGContextGetClipBoundingBox(context_);
+      draw(0, edges[0] - 1);
+      for (size_t k = 0; k < edges.size(); k++) {
+        size_t first = edges[k], last = k + 1 < edges.size() ? edges[k + 1] - 1 : locations.size() - 1;
+        double t = (locations[first - 1] + locations[first]) / 2;
+        CGContextSaveGState(context_);
+        CGMutablePathRef past = CGPathCreateMutable();
+        if (g.radial) {
+          CGPathAddRect(past, nullptr, CGRectInset(box, -1, -1));
+          CGPathAddEllipseInRect(past, nullptr, CGRectMake(g.x1 - g.r * t, g.y1 - g.r * t, 2 * g.r * t, 2 * g.r * t));
+        } else {
+          // The half plane past the edge, as far as any of the box is from where it crosses the line.
+          double dx = ux / length, dy = uy / length, qx = g.x1 + ux * t, qy = g.y1 + uy * t;
+          double far = 1;
+          for (CGPoint c : {box.origin, CGPointMake(CGRectGetMaxX(box), box.origin.y), CGPointMake(box.origin.x, CGRectGetMaxY(box)), CGPointMake(CGRectGetMaxX(box), CGRectGetMaxY(box))}) {
+            far = std::max(far, std::hypot(c.x - qx, c.y - qy) + 1);
+          }
+          CGPoint quad[] = {
+              CGPointMake(qx - dy * far, qy + dx * far),
+              CGPointMake(qx - dy * far + dx * far, qy + dx * far + dy * far),
+              CGPointMake(qx + dy * far + dx * far, qy - dx * far + dy * far),
+              CGPointMake(qx + dy * far, qy - dx * far)};
+          CGPathAddLines(past, nullptr, quad, 4);
+          CGPathCloseSubpath(past);
+        }
+        CGContextAddPath(context_, past);
+        CGPathRelease(past);
+        g.radial ? CGContextEOClip(context_) : CGContextClip(context_);
+        CGContextSetBlendMode(context_, kCGBlendModeCopy);
+        draw(first, last);
+        CGContextRestoreGState(context_);
+      }
+      CGContextEndTransparencyLayer(context_);
     }
     CGContextRestoreGState(context_);
-    CGGradientRelease(gradient);
   }
 
   // Every canvas that asks for a uri while it loads is told when it is in the cache.
