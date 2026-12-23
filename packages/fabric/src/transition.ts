@@ -535,7 +535,60 @@ export function interpolate(from: unknown, to: unknown, t: number): unknown {
   const transform = interpolateTransform(from, to, t);
   if (transform) return transform;
 
+  const shadows = interpolateShadows(from, to, t);
+  if (shadows) return shadows;
+
   return t >= 1 ? to : from;
+}
+
+/** The parts of a `boxShadow` entry that ease: its offsets, blur and spread. */
+const SHADOW_LENGTHS = ['offsetX', 'offsetY', 'blurRadius', 'spreadDistance'] as const;
+
+type Shadow = Record<(typeof SHADOW_LENGTHS)[number] | 'color' | 'inset', unknown>;
+
+const isShadowList = (value: unknown): value is readonly Shadow[] =>
+  Array.isArray(value) &&
+  value.every((entry) => typeof entry === 'object' && entry !== null && 'offsetX' in entry);
+
+/** A shadow of nothing: what the shorter of two lists is made up with, inset as `other` is. */
+const noShadow = (other: Shadow): Shadow => ({
+  offsetX: 0,
+  offsetY: 0,
+  blurRadius: 0,
+  spreadDistance: 0,
+  color: 'transparent',
+  inset: other.inset,
+});
+
+/** One shadow part way to another, or null where they disagree about `inset` or a part won't ease. */
+function blendShadow(a: Shadow, b: Shadow, t: number): Shadow | null {
+  const from = parseColor(a.color);
+  const to = parseColor(b.color);
+  if (Boolean(a.inset) !== Boolean(b.inset) || !from || !to) return null;
+  const shadow = { ...b, color: mixColours(from, to, t) };
+  for (const key of SHADOW_LENGTHS) {
+    const value = tween(a[key] ?? 0, b[key] ?? 0, t);
+    if (value === null) return null;
+    shadow[key] = value;
+  }
+  return shadow;
+}
+
+/**
+ * Two `boxShadow` lists blended shadow by shadow, as CSS blends them: each length and the colour
+ * on its own, and the shorter list made up with transparent shadows of nothing, inset where the
+ * other list's is, which is how a shadow eases in from `none`. A pair of shadows that disagree
+ * about `inset`, or have a part with nothing between, leaves the whole list discrete.
+ */
+function interpolateShadows(from: unknown, to: unknown, t: number): Shadow[] | null {
+  if (!isShadowList(from) || !isShadowList(to)) return null;
+  const out: Shadow[] = [];
+  for (let i = 0; i < Math.max(from.length, to.length); i++) {
+    const shadow = blendShadow(from[i] ?? noShadow(to[i]!), to[i] ?? noShadow(from[i]!), t);
+    if (!shadow) return null;
+    out.push(shadow);
+  }
+  return out;
 }
 
 /**
@@ -657,7 +710,7 @@ function interpolable(from: unknown, to: unknown): boolean {
   if (typeof from === 'number' && typeof to === 'number') return true;
   if (parseColor(from) !== null && parseColor(to) !== null) return true;
   if (interpolatePercentage(from, to, 0) !== null) return true;
-  return interpolateTransform(from, to, 0) !== null;
+  return interpolateTransform(from, to, 0) !== null || interpolateShadows(from, to, 0) !== null;
 }
 
 /** A property seen for the first time: recorded so the next change has something to aim from. */
@@ -881,6 +934,7 @@ const INITIAL: Record<string, unknown> = {
   scale: 1,
   rotate: '0deg',
   backgroundColor: 'transparent',
+  boxShadow: [],
   ...Object.fromEntries(
     ['padding', 'margin'].flatMap((box) =>
       ['Top', 'Right', 'Bottom', 'Left', 'Start', 'End'].map((edge) => [`${box}${edge}`, 0]),
