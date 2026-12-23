@@ -47,7 +47,8 @@ chooses `'fullScreen'`, `'pageSheet'` or `'formSheet'` on iOS.
 `anchor` points the modal at an element: a template reference to an element, or to a component such
 as a `<pressable>`. With one, the modal shows as a popover at that element on macOS and Linux, and
 a click outside it closes it. On iOS, iPadOS included, and on Android the anchor is ignored and the
-modal presents as it would without one.
+modal presents as it would without one. A popover in the app's own look, the same on every OS, is
+[`popoverTrigger`](/packages/components/overlays#which-popover).
 
 ```angular-html
 <pressable #filter (press)="open.set(true)"><text>Filter</text></pressable>

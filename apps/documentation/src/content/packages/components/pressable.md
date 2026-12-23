@@ -118,6 +118,12 @@ A component that keeps `press` to itself can subscribe to the behavior instead, 
 nothing forwarded: `inject(PressBehavior).press.subscribe(() => this.toggle())` in the
 constructor.
 
+## A tooltip drawn by the app
+
+`tooltip="Close"` on a view is the system's tooltip, in the system's look. A tooltip in the app's
+own look is [`tooltipTrigger`](/packages/components/overlays#a-tooltip), and a popover opened by a
+press is [`popoverTrigger`](/packages/components/overlays#a-popover).
+
 ## Reference
 
 <!-- api: Pressable -->

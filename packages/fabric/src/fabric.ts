@@ -31,6 +31,7 @@ export const FABRIC_METHODS = [
   'registerEventHandler',
   'setIsJSResponder',
   'dispatchCommand',
+  'sendAccessibilityEvent',
   'measureInWindow',
   'getBoundingClientRect',
 ] as const satisfies readonly (keyof FabricUIManager)[];
