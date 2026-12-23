@@ -10,7 +10,7 @@ hit, and the session around each one. Angular Native renders through React Nativ
 report to Coralogix's Real User Monitoring through its React Native SDK, on iOS and Android:
 <a target="_blank" rel="noopener"
 aria-label="coralogix.com/platform/rum (opens in a new tab)"
-href="https://coralogix.com/platform/rum/?utm_source=ng-native&amp;utm_medium=referral&amp;utm_campaign=ng-native">coralogix.com/platform/rum</a>.
+href="https://coralogix.com/platform/rum/?utm_source=ng-native&amp;utm_medium=oss&amp;utm_campaign=ng-native">coralogix.com/platform/rum</a>.
 
 - **Crashes and errors**, native and JavaScript, with the steps that led to them.
 - **Mobile vitals**: cold and warm starts, slow and frozen frames, memory and CPU.
@@ -27,7 +27,7 @@ Every feature, with no credit card required.
 <a
 class="cx-banner-link" target="_blank" rel="noopener"
 aria-label="Start free trial (opens in a new tab)"
-href="https://coralogix.com/freetrialsignup/?utm_source=ng-native&amp;utm_medium=referral&amp;utm_campaign=ng-native">
+href="https://coralogix.com/freetrialsignup/?utm_source=ng-native&amp;utm_medium=oss&amp;utm_campaign=ng-native">
 Start free trial
 <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5 11 11 5M6 5h5v5" /></svg>
 </a>

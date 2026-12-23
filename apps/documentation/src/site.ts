@@ -37,11 +37,11 @@ export const GITHUB_SPONSORS = 'https://github.com/sponsors/ashley-hunter';
  * The home page, for links that name the company.
  */
 export const CORALOGIX_URL =
-  'https://coralogix.com/?utm_source=ng-native&utm_medium=referral&utm_campaign=ng-native';
+  'https://coralogix.com/?utm_source=ng-native&utm_medium=oss&utm_campaign=ng-native';
 
 /** Coralogix's Real User Monitoring page, for links about monitoring an app. */
 export const CORALOGIX_RUM_URL =
-  'https://coralogix.com/platform/rum/?utm_source=ng-native&utm_medium=referral&utm_campaign=ng-native';
+  'https://coralogix.com/platform/rum/?utm_source=ng-native&utm_medium=oss&utm_campaign=ng-native';
 
 /** `/packages/testing/api` -> `https://ng-native.com/packages/testing/api`, `/` -> the bare origin plus one slash. */
 export function urlFor(path: string): string {
