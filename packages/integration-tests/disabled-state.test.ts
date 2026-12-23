@@ -1,10 +1,10 @@
 /**
  * A control's `disabled`, as a stylesheet and a screen reader see it.
  *
- * `disabled` is an input of the control, so it never reaches the node as a prop a selector could
- * read. What a stylesheet matches instead is the `data-disabled` state attribute the control
- * publishes, which is also what Tailwind's `disabled:` variant compiles to. Without it every
- * `disabled:` utility on a pressable compiles, ships, and never applies.
+ * `disabled` is an input of the control, which puts it back on the node for `:disabled`, and also
+ * publishes the `data-disabled` state attribute, which is what Tailwind's `disabled:` variant
+ * compiles to. Without them every `:disabled` rule and `disabled:` utility on a pressable
+ * compiles, ships, and never applies.
  */
 import assert from 'node:assert/strict';
 import { after, before, describe, it } from 'node:test';
@@ -79,6 +79,46 @@ describe('a disabled control publishes data-disabled', () => {
     await rerender();
     assert.equal(toggling()['backgroundColor'], RED, 'and disabled once more');
     assert.deepEqual(toggling()['accessibilityState'], { disabled: true });
+    cleanup();
+  });
+});
+
+describe(':disabled on a control', () => {
+  /**
+   * In Chrome a `<button disabled>` and an `<input disabled>` match `:disabled`, and a read-only
+   * `<input>` does not. A control here takes `disabled` as an input, so it puts the prop back on
+   * the node for the cascade, as `<switch>` does.
+   */
+  const sheet = () =>
+    compileCss(
+      `.p { background-color: ${GREEN} } .p:disabled { background-color: ${RED} }`,
+      'global',
+    );
+  const toggled = ['toggling', 'input', 'native'];
+
+  it('matches while disabled, both ways, and not a field that is only read-only', async () => {
+    const { instance, getByTestId, rerender } = await render(Control, { globalStyles: sheet() });
+    const background = (id: string) => getByTestId(id).props['backgroundColor'];
+    for (const id of [...toggled, 'bound', 'attribute', 'fade', 'switch']) {
+      assert.equal(background(id), RED, `${id} disabled`);
+    }
+    // What native is sent: nothing while enabled, and the prop taken off one enabled again.
+    const committed = (id: string) => getByTestId(id).props['disabled'] ?? null;
+    for (const id of ['enabled', 'input-not-editable', 'input-readonly']) {
+      assert.equal(background(id), GREEN, `${id} not disabled`);
+      assert.equal(committed(id), null, `${id} commits no disabled`);
+    }
+
+    instance.off.set(false);
+    await rerender();
+    for (const id of toggled) {
+      assert.equal(background(id), GREEN, `${id} enabled again`);
+      assert.equal(committed(id), null, `${id} commits no disabled once enabled`);
+    }
+
+    instance.off.set(true);
+    await rerender();
+    for (const id of toggled) assert.equal(background(id), RED, `${id} disabled once more`);
     cleanup();
   });
 });
