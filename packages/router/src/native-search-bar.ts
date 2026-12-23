@@ -33,6 +33,7 @@ import {
   ElementRef,
   Injector,
   afterRenderEffect,
+  computed,
   inject,
   input,
   model,
@@ -60,10 +61,8 @@ export type SearchBarPlacement =
     '[placement]': 'placement()',
     '[allowToolbarIntegration]': 'allowToolbarIntegration()',
     '[autoCapitalize]': 'autoCapitalize()',
-    '[obscureBackground]':
-      'obscureBackground() === undefined ? undefined : String(obscureBackground())',
-    '[hideNavigationBar]':
-      'hideNavigationBar() === undefined ? undefined : String(hideNavigationBar())',
+    '[obscureBackground]': 'obscureBackgroundAttr()',
+    '[hideNavigationBar]': 'hideNavigationBarAttr()',
     '[tintColor]': 'tintColor()',
     '[textColor]': 'textColor()',
     '(changeText)': 'onNativeText($event?.nativeEvent?.text ?? "")',
@@ -89,6 +88,14 @@ export class NativeSearchBar {
   readonly obscureBackground = input(undefined, { transform: optionalBoolean });
   /** Hide the navigation bar while the field is being typed in. */
   readonly hideNavigationBar = input(undefined, { transform: optionalBoolean });
+  protected readonly obscureBackgroundAttr = computed(() => {
+    const v = this.obscureBackground();
+    return v === undefined ? undefined : String(v);
+  });
+  protected readonly hideNavigationBarAttr = computed(() => {
+    const v = this.hideNavigationBar();
+    return v === undefined ? undefined : String(v);
+  });
   /** iOS: the cursor and the Cancel button. Android: the field's background. */
   readonly tintColor = input<string>();
   /** The typed text. */
