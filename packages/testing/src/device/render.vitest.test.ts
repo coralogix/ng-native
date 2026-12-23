@@ -1,6 +1,7 @@
 import {
   Component,
   Injectable,
+  afterNextRender,
   ViewContainerRef,
   effect,
   inject,
@@ -8,7 +9,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { Router, RouterOutlet } from '@angular/router';
-import { Text } from '@ng-native/components';
+import { Text, View } from '@ng-native/components';
 import { mount } from '@ng-native/platform';
 import { provideNativeRouter } from '@ng-native/router';
 import { expect, it, vi } from 'vitest';
@@ -123,6 +124,56 @@ it("starts the first navigation of a render's own router, for a plain router out
     expect(instance.router.navigated).toBe(true);
     // The host's own list of components is as it was.
     expect(app.applicationRef.components).toEqual([app.componentRef]);
+  } finally {
+    try {
+      cleanup();
+    } finally {
+      vi.mocked(harness).mockReset();
+      app.applicationRef.destroy();
+    }
+  }
+});
+
+@Component({
+  selector: 'leave-probe',
+  imports: [Text, View],
+  template: `
+    @if (shown()) {
+      <view animate.leave="leaving"><text>Leaving</text></view>
+    }
+  `,
+})
+class LeaveProbe {
+  readonly shown = signal(true);
+  rendered = 0;
+
+  constructor() {
+    afterNextRender(() => this.rendered++);
+  }
+}
+
+it("runs a render's after-render hooks, so an animate.leave element is removed", async () => {
+  const recorder = record(createFakeFabric());
+  const app = mount(1, TestHost, recorder.fabric);
+  const host = app.componentRef.instance as TestHost;
+  vi.mocked(harness).mockReturnValue({
+    app,
+    slot: () => host.slot(),
+    recorder,
+    pool: { url: '', session: '' },
+  });
+  try {
+    const { instance } = await render(LeaveProbe);
+    expect(instance.rendered).toBe(1);
+    expect(screen.getByText('Leaving')).toBeTruthy();
+
+    instance.shown.set(false);
+    // The leave class starts nothing, so Angular removes the element a frame after adding it.
+    for (let tries = 0; tries < 20 && screen.queryByText('Leaving'); tries++) {
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      await settle();
+    }
+    expect(screen.queryByText('Leaving')).toBeNull();
   } finally {
     try {
       cleanup();
