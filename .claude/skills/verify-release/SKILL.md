@@ -10,9 +10,10 @@ The question is whether someone setting up a new app today has a bad time. Befor
 each route from a local registry and checks it: the template, `ng add` with `ng generate component`
 and `ng run native:typecheck`, `nx add` with the `@ng-native/nx` library, component and Tailwind
 generators, and the manual setup guide followed from its code blocks through `expo prebuild`, each
-failing on a second copy of `@angular/core`, `react`, `react-native` or `expo`. Start by reading
-that job's result for the release. This skill checks what it cannot: **the published packages from
-npm, the docs as a person reads them, upgrades from the previous release, and devices.**
+failing on a second copy of `@angular/core`, `react`, `react-native`, `expo` or `expo-modules-core`.
+Start by reading that job's result for the release. This skill checks what it cannot: **the
+published packages from npm, the docs as a person reads them, upgrades from the previous release,
+and devices.**
 
 Read [AGENTS.md](../../../AGENTS.md) and the device notes in
 [fix-issue/devices.md](../fix-issue/devices.md) first. Keep a record as you go: each route, the
@@ -25,11 +26,54 @@ versions it resolved, every command, its result, and each deviation from the doc
   change, add or skip to make a route work is a finding, even if the fix is obvious.
 - **A warning is a finding until explained.** Metro warnings, `ERESOLVE`, peer warnings, a second copy
   of a package and a deprecation notice from our code have each been real bugs before.
-- **Scratch work lives outside the repo**, in `~/ngn-verify-<version>/`. It reaches several GB, and
+- **Scratch work lives outside the repo**, in `~/ngn-verify-<version>.noindex/`. It reaches several GB, and
   the desktop host's builds add to `~/Library/Caches/ng-native/desktop`.
 - **Limits:** one native build at a time, at most one simulator and one emulator. Metro on side ports
   (8130 and up) so another session's 8081 is untouched.
 - **Report, don't fix,** unless asked. Fixes go through the `fix-issue` skill afterwards.
+- **Check what resolved, every time.** A command that succeeds may have installed the previous
+  release (see the traps). Print the resolved `@ng-native/*` versions after every install.
+
+## Traps from earlier runs
+
+Each of these has cost a run before. Read them before starting.
+
+- **`npm view` answers before the tarballs do.** Minutes after the release job ends, `npm view`
+  shows the version while installs fail with `ETARGET No matching version` or a `404` on the
+  `.tgz`, and `create-expo-app` then says the project is ready anyway. Wait until every tarball
+  answers 200 (`curl -sI https://registry.npmjs.org/<name>/-/<name without scope>-<version>.tgz`),
+  export `npm_config_prefer_online=true` for the whole run, and treat "Something went wrong
+  installing JavaScript dependencies" as a failed scaffold.
+- **pnpm holds back versions under a day old** (`minimumReleaseAge`, 1440 minutes by default in
+  pnpm 11). `nx add @ng-native/nx` in a fresh pnpm workspace then silently installs the previous
+  release. Put `minimumReleaseAge: 0` in each scratch workspace's `pnpm-workspace.yaml` before adding
+  our packages. Users meet the release a day late on pnpm; that is not a bug of ours.
+- **Nx detects an AI agent** (`CLAUDECODE`, `AI_AGENT` and similar in the environment) and
+  `nx migrate --run-migrations` turns into a step-by-step runbook that refuses to run on `main`
+  without `--create-commits`. Run Nx with those variables unset (`env -u CLAUDECODE -u AI_AGENT
+...`) to see what a person gets.
+- **Spotlight indexes the scratch folder** (several GB) and pushes load high enough that the
+  emulator ANRs the app at startup, which looks like a launch crash. Spotlight skips a folder whose
+  name ends in `.noindex`, which is why the scratch folder has that suffix; a
+  `.metadata_never_index` file inside it does not stop `mds_stores`. Check load (`uptime`) before
+  reading a launch failure as ours. If system apps ANR at the same moment, it is load.
+- **Re-run Nx targets with `--skip-nx-cache`** after a clean install, or they replay a cached pass.
+- **Install once with no lockfile as well** when checking for second copies. A copy that only
+  exists in `node_modules/.pnpm` after `nx add` and is gone after a clean install is not a finding.
+- **`expo run:android` can time out** querying a slow emulator's boot after a successful build.
+  Install the debug APK with `adb install`, then `adb reverse tcp:8081 tcp:<port>` and `adb shell am
+start -n <package>/.MainActivity`. To build without a device: `npx expo prebuild -p android`, then
+  `./gradlew :app:assembleDebug` in `android/`.
+- **`expo run:ios` keeps Metro running,** so a backgrounded build never exits and never releases the
+  build lock (`rmdir /tmp/ngn-build.lock`, see `fix-issue/devices.md`). Pass `--no-bundler` so no
+  Metro is left behind. `npx expo run:ios --device generic --output <dir>` builds without
+  launching. Keep `<dir>` outside the app, or Tailwind scans the build output.
+- **zsh does not split words in a variable:** `ADB="adb -s emulator-5554"; $ADB shell ...` fails on
+  every call, and an empty package list then reads as "apps removed". Use a function.
+- **`uiautomator dump` fails on a loaded emulator.** Use `adb exec-out screencap -p` and map the
+  screenshot's coordinates back to the device's pixels.
+- **`screencapture -l <window id>` fails on a locked screen,** and a focused text field adds a hidden
+  500x500 window. Pick on-screen windows only.
 
 ## 0. Pick the mode
 
@@ -42,9 +86,9 @@ versions it resolved, every command, its result, and each deviation from the doc
 ## 1. Wait for the release, and make the upgrade baselines
 
 The version is the one in `packages/platform/package.json` on the release tag, or `npm view
-@ng-native/platform version`. Every package without `"private": true` must resolve at exactly that
-version (`npm view @ng-native/<name>@<version> version`); `integration-tests` and `layout` are private
-and never appear. npm's CDN lags a few minutes per package. Past ten minutes, read the release job's
+@ng-native/platform version`. Every project in `nx.json`'s `release.projects` (the
+templates included) must resolve at exactly that version (`npm view <name>@<version> version
+--prefer-online`). npm's CDN lags a few minutes per package. Past ten minutes, read the release job's
 log before deciding a package is missing.
 
 While waiting, make the **upgrade baselines** on the previous version, so step 4 has something to
@@ -180,6 +224,19 @@ Read the diff: each migration in this release should have changed what its versi
 nothing else. A migration that does not run, or a project that needs a hand edit the page does not
 mention, is a finding.
 
+Then check what the upgrade left behind:
+
+- `npx expo install --check` passes. When the templates moved `react-native` or `expo` this release,
+  an upgraded app that stays on the old version fails it, and that is a finding unless
+  `guide/updating.md` says what to run.
+- On the desktop baseline, `npm run package`, then check which prebuilt host it took: the `url` and
+  `sha256` of the macOS `release` entry for the app's React Native version in the upgraded app's
+  `node_modules/@ng-native/desktop/prebuilt.json` match the new release's own `prebuilt.json`. A
+  release that reuses the previous host (`make-prebuilt.mjs --reuse`, when the native inputs did
+  not change) republishes the same archive, so its cache folder, named after the archive's
+  checksum, stays the same and no new folder is a correct upgrade. A host from an earlier release
+  runs without this release's native changes. Compare that with what the release notes promise.
+
 ## 5. Devices
 
 The desktop routes ran on this Mac in step 3. Every other route that passed step 3 runs on the **iOS simulator** in Expo Go of the SDK it is on (download
@@ -209,12 +266,12 @@ Before filing, search for duplicates: `gh issue list -R coralogix/ng-native --st
 the exact commands, what happened, and what the docs say should happen. Prefix the title with the
 package or `docs:`, and label it (`bug`, `documentation`, `pkg: <name>`).
 
-Then report to Ashley: a table of routes (works / works with a deviation / broken, with the issue
+Then report to whoever asked: a table of routes (works / works with a deviation / broken, with the issue
 numbers), the upgrade results, which devices and platforms each route ran on and which it did not,
 and the version drift from step 2. Say plainly what was not checked.
 
 ## 7. Clean up
 
 Stop every Metro and `idb_companion` you started, shut down the simulator and emulator, stop your
-Verdaccio and remove its `~/.npmrc` line, and delete `~/ngn-verify-<version>`. Say how much disk it
-freed. Keep the screenshots in `/tmp` until the report is read.
+Verdaccio and remove its `~/.npmrc` line, and delete `~/ngn-verify-<version>.noindex`. Say how much disk it
+freed. Keep the screenshots outside the scratch folder until the report is read.
