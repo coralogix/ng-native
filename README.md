@@ -2,7 +2,7 @@
 
 <!-- prettier-ignore-start -->
 <!-- ALL-CONTRIBUTORS-BADGE:START - Do not remove or modify this section -->
-[![All Contributors](https://img.shields.io/badge/all_contributors-25-orange.svg?style=flat-square)](#contributors-)
+[![All Contributors](https://img.shields.io/badge/all_contributors-26-orange.svg?style=flat-square)](#contributors-)
 <!-- ALL-CONTRIBUTORS-BADGE:END -->
 <!-- prettier-ignore-end -->
 
@@ -196,6 +196,7 @@ Thanks goes to these wonderful people:
       <td align="center" valign="top" width="14.28%"><a href="https://github.com/elazarza"><img src="https://avatars.githubusercontent.com/u/44997619?v=4&size=100" width="100px" height="100px" alt="Elazar Zadiki"/><br /><sub><b>Elazar Zadiki</b></sub></a><br /><a href="https://github.com/coralogix/ng-native/commits?author=elazarza" title="Code">💻</a></td>
       <td align="center" valign="top" width="14.28%"><a href="https://github.com/nshertz"><img src="https://avatars.githubusercontent.com/u/199460732?v=4&size=100" width="100px" height="100px" alt="nshertz"/><br /><sub><b>nshertz</b></sub></a><br /><a href="https://github.com/coralogix/ng-native/commits?author=nshertz" title="Code">💻</a></td>
       <td align="center" valign="top" width="14.28%"><a href="https://github.com/anniefreeman"><img src="https://avatars.githubusercontent.com/u/243538393?v=4&size=100" width="100px" height="100px" alt="Annie Freeman"/><br /><sub><b>Annie Freeman</b></sub></a><br /><a href="https://github.com/coralogix/ng-native/commits?author=anniefreeman" title="Documentation">📖</a></td>
+      <td align="center" valign="top" width="14.28%"><a href="https://github.com/RamiNoodle733"><img src="https://avatars.githubusercontent.com/u/117773986?v=4&size=100" width="100px" height="100px" alt="Rami Abdelrazzaq"/><br /><sub><b>Rami Abdelrazzaq</b></sub></a><br /><a href="https://github.com/coralogix/ng-native/commits?author=RamiNoodle733" title="Code">💻</a></td>
     </tr>
   </tbody>
 </table>

@@ -610,6 +610,8 @@ export interface ResponderHandlers {
  */
 const EVENT_OPT_IN_PROPS: Record<string, string> = {
   topLayout: 'onLayout',
+  // A paragraph measures its lines only for this prop: `ParagraphShadowNode.cpp`.
+  topTextLayout: 'onTextLayout',
   /*
    * Hover, which exists on this platform after all.
    *
