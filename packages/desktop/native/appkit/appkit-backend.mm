@@ -310,7 +310,13 @@ void AppKitBackend::refreshSidebarToggle(SurfaceId surfaceId) {
     return;
   }
   NGNSplitView *view = (NGNSplitView *)views_[split];
-  toolbar.sidebarToggle = ![view isKindOfClass:NGNSplitView.class] || view.sidebarToggle;
+  if (![view isKindOfClass:NGNSplitView.class]) {
+    // The split view is gone, so the window has no sidebar left for the toolbar to toggle.
+    [windowSplits_ removeObjectForKey:@(surfaceId)];
+    toolbar.sidebar = NO;
+    return;
+  }
+  toolbar.sidebarToggle = view.sidebarToggle;
 }
 
 void AppKitBackend::setSvgDrawing(SurfaceId, Tag svg, std::shared_ptr<const SvgDocument> document) {

@@ -88,6 +88,14 @@ TEST_CASE("A window's sidebar leaves the toolbar's sidebar button out, and in ag
     mounted.mount({ShadowViewMutation::CreateMutation(next), ShadowViewMutation::InsertMutation(5, next, 0)});
     CHECK_FALSE(hasToggle(mounted.window));
   }
+
+  SUBCASE("the split view itself taken away takes the button with it") {
+    mounted.update(sidebar, sidebarProps(true));
+    REQUIRE(hasToggle(mounted.window));
+    auto shadow = MountedViews::shadow(5, ngn::SplitViewComponentName, viewProps(folly::dynamic::object()));
+    mounted.mount({ShadowViewMutation::RemoveMutation(MountedViews::kSurface, shadow, 0), ShadowViewMutation::DeleteMutation(shadow)});
+    CHECK((mounted.window.toolbar == nil));
+  }
   [split uninstall];
 }
 
