@@ -15,6 +15,7 @@ const { unsentEvents } = require('./dom-events.cjs');
 const { compileError } = require('./compile-error.cjs');
 const { assertTemplateFileParses, assertTemplatesParse } = require('./template-syntax.cjs');
 const { compileCss } = require('./css/compile.cjs');
+const { stylesheetCss } = require('./sass.cjs');
 const { nameFaces } = require('./css/font-names.cjs');
 const { componentDeclarations } = require('./component-declarations.cjs');
 const { hotShape } = require('./hot-shape.cjs');
@@ -129,8 +130,9 @@ function readResources(dependencies, filename, root = process.cwd(), resolvedPat
     const resolved = resolvedPaths[dependency] ?? path.resolve(directory, dependency);
     const content = readFileSync(resolved, 'utf8');
     read.push(resolved);
-    if (IS_STYLE.test(dependency)) styles[dependency] = [content];
-    else templates[dependency] = content;
+    if (IS_STYLE.test(dependency)) {
+      styles[dependency] = [stylesheetCss(resolved, content, root, (file) => read.push(file))];
+    } else templates[dependency] = content;
   }
   return { templates, styles };
 }
@@ -809,14 +811,15 @@ const projectRootOf = (options) => options?.projectRoot ?? process.cwd();
 
 /**
  * Reads a component's resource by its url from `directory`: `target` is the one being transformed,
- * whose text is `src`, and every other is read from disk and added to `read`.
+ * whose text is `src`, and every other is read from disk and added to `read`. A stylesheet is
+ * returned as CSS, its Sass compiled with the `sass` of the project at `root`.
  */
-function readerBeside(directory, target, src, read) {
+function readerBeside(directory, target, src, read, root) {
   return (url) => {
     const at = path.resolve(directory, url);
-    if (at === target) return src;
-    read.add(at);
-    return readFileSync(at, 'utf8');
+    const text = at === target ? src : readFileSync(at, 'utf8');
+    if (at !== target) read.add(at);
+    return IS_STYLE.test(url) ? stylesheetCss(at, text, root, (file) => read.add(file)) : text;
   };
 }
 
@@ -926,7 +929,7 @@ function resourceBlock(src, resource, options) {
   for (const owner of ownersOf(resource, root)) {
     const directory = path.dirname(path.resolve(root, owner.file));
     alsoRead.add(path.resolve(root, owner.file));
-    const read = readerBeside(directory, target, src, alsoRead);
+    const read = readerBeside(directory, target, src, alsoRead, root);
 
     for (const component of owner.components) {
       const template = component.template ?? read(component.templateUrl);

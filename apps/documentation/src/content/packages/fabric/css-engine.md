@@ -63,6 +63,15 @@ Angular orders them, so an inline rule wins over a shared one of the same specif
 concatenation of same-file constants is written as a template literal with one substitution per
 constant.
 
+A `styleUrl` can also name a `.scss` or `.sass` file. The build compiles it with the app's own
+`sass` package (1.71 or later) before the engine reads it, so variables, `@use`, mixins, loops and
+functions work as they do in the Angular CLI, and an edit to a partial it loads reaches the
+component as an edit to the stylesheet does. `@use` finds a package's Sass by its name in the
+`node_modules` of the app or of a workspace above it, or by a `pkg:` URL. A relative `url()` in a
+partial is read from the partial's own folder. An app with a `.scss` or `.sass` stylesheet needs
+`sass` installed (`npm install --save-dev sass`): without it the build fails, naming the
+stylesheet.
+
 ## Runtime: matching and merging
 
 The resolver only ever matches and merges a pre-sorted list; nothing is parsed again. Matching goes
