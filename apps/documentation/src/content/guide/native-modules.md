@@ -365,6 +365,10 @@ not reach a Mac or Linux app. A module's desktop code lives in `modules/<name>/m
 `modules/<name>/linux/` and builds with CMake; without it the module is absent there and the
 service reports itself unavailable. See [Native code](/packages/desktop#native-code).
 
+There `requireOptionalNativeModule` always answers `null`. A desktop module is a C++ TurboModule,
+so the token's factory reads it from `react-native` instead, with
+`TurboModuleRegistry.get('Thermal')`, still through a lazy `require`.
+
 ## Going further
 
 - **Views.** A module can also render a native view. Add `View` to `--features`, then register
