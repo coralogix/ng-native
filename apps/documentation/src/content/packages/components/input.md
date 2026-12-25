@@ -103,7 +103,24 @@ device and in a browser alike. iOS reports no `Enter` from a single-line field, 
 `ArrowUp`, `ArrowDown`, `ArrowLeft` and `ArrowRight`, alone or with Shift, as a browser names them,
 so a field can drive a suggestion list; iOS and Android do not send these. As on iOS, the keys of
 an input method's composition (Japanese or Pinyin, say) send none on macOS and Linux, its first
-keystroke and its commit included. `(selectionChange)`
+keystroke and its commit included. There `$event.nativeEvent` also says which modifiers were held,
+in `shiftKey`, `altKey`, `ctrlKey` and `metaKey`. Linux sends no `(keyPress)` for a key held with
+Ctrl, Alt or Super, so there only `shiftKey` is ever true.
+
+On macOS and Linux a field also sends `(keydown)` before the key changes its text and `(keyup)` as
+it is let go, and
+`HandledKeys` keeps the key from it (see [Desktop views](/packages/desktop/views)). A chat composer
+sends on Enter and keeps Shift+Enter for a new line:
+
+```html
+<text-input
+  multiline
+  handledKeys="Enter"
+  (keydown)="$event.key === 'Enter' && !$event.shiftKey && send()"
+></text-input>
+```
+
+`(selectionChange)`
 carries `$event.nativeEvent.selection`, a `{ start, end }` that changes as the caret moves or a
 range is selected.
 

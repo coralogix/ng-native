@@ -1,5 +1,6 @@
 #include "text-field.h"
 
+#include "ngn/default-menu.h"
 #include "ngn/text-input.h"
 
 #include <react/renderer/components/textinput/TextInputEventEmitter.h>
@@ -214,6 +215,12 @@ bool editable(const TextField &field) {
                           : gtk_editable_get_editable(GTK_EDITABLE(field.text));
 }
 
+// The modifiers of `state` as a chord has them (MenuModifier), for a `(keyPress)`.
+unsigned modifiersOf(GdkModifierType state) {
+  return ((state & GDK_SHIFT_MASK) ? Shift : 0u) | ((state & GDK_CONTROL_MASK) ? Control : 0u) |
+      ((state & GDK_ALT_MASK) ? Option : 0u) | ((state & GDK_SUPER_MASK) ? Command : 0u);
+}
+
 // `onKeyPress`, before the key changes the text, with the key as keyPressName names it.
 gboolean keyPressed(GtkEventControllerKey *, guint keyval, guint keycode, GdkModifierType state, gpointer user) {
   auto *field = static_cast<TextField *>(user);
@@ -263,9 +270,9 @@ gboolean keyPressed(GtkEventControllerKey *, guint keyval, guint keycode, GdkMod
     if (field->typedKeys.size() == kTypedKeysWaiting) {
       field->typedKeys.pop_front();
     }
-    field->typedKeys.push_back(key);
+    field->typedKeys.emplace_back(key, modifiersOf(state));
   } else if (auto emitter = emitterOf(*field)) {
-    emitter->onKeyPress({.text = key, .eventCount = field->eventCount});
+    sendKeyPress(*emitter, key, field->eventCount, modifiersOf(state));
   }
   return FALSE;
 }
@@ -359,12 +366,12 @@ void sendTypedKey(TextField &field, const char *text, int length) {
   if (field.typedKeys.empty() || field.settingText || field.replaying) {
     return;
   }
-  std::string key = std::move(field.typedKeys.front());
+  auto [key, modifiers] = std::move(field.typedKeys.front());
   field.typedKeys.pop_front();
   if (key != std::string_view(text, length < 0 ? strlen(text) : static_cast<size_t>(length))) {
     field.typedKeys.clear();
   } else if (auto emitter = emitterOf(field)) {
-    emitter->onKeyPress({.text = key, .eventCount = field.eventCount});
+    sendKeyPress(*emitter, key, field.eventCount, modifiers);
   }
 }
 
@@ -698,12 +705,12 @@ void makeTextField(GtkWidget *widget, ViewData &view) {
   applyTextFieldProps(view);
 }
 
-void sendTabKeyPress(GtkWindow *window) {
+void sendTabKeyPress(GtkWindow *window, GdkModifierType state) {
   g_object_set_data(G_OBJECT(window), kSendsTab, GINT_TO_POINTER(1));
   for (GtkWidget *w = gtk_root_get_focus(GTK_ROOT(window)); w; w = gtk_widget_get_parent(w)) {
     if (TextField *field = textFieldOf(w)) {
       if (auto emitter = emitterOf(*field)) {
-        emitter->onKeyPress({.text = "Tab", .eventCount = field->eventCount});
+        sendKeyPress(*emitter, "Tab", field->eventCount, modifiersOf(state));
       }
       return;
     }

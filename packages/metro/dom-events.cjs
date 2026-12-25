@@ -5,7 +5,7 @@
  *
  * An event with `desktop` set is sent by a desktop host, as the engine event named, and by no
  * phone: the mouse events as React Native's pointer events, which a finger's are not, and
- * `dblclick`, `contextmenu` and `wheel` as events of their own. `@ng-native/fabric`'s
+ * `dblclick`, `contextmenu`, `wheel`, `keydown` and `keyup` as events of their own. `@ng-native/fabric`'s
  * `DOM_EVENT_TYPES` maps them at runtime, and a test holds the two to the same names.
  *
  * Only names no native view or Angular Native component uses are here: `change`, `load`, `error`,
@@ -28,8 +28,11 @@ const DOM_EVENTS = new Map(
     ['mouseup', { instead: '(pressOut) on a <pressable>' }],
     ['input', { instead: '(changeText) or [(value)] on a <text-input>' }],
     ['beforeinput', { instead: '(changeText) on a <text-input>' }],
-    ['keydown', { instead: '(keyPress) or (submitEditing) on a <text-input>' }],
-    ['keyup', { instead: '(keyPress) or (submitEditing) on a <text-input>' }],
+    [
+      'keydown',
+      { instead: '(keyPress) or (submitEditing) on a <text-input>', desktop: 'topKeyDown' },
+    ],
+    ['keyup', { instead: '(keyPress) or (submitEditing) on a <text-input>', desktop: 'topKeyUp' }],
     ['keypress', { instead: '(keyPress) on a <text-input>' }],
     [
       'submit',
@@ -115,7 +118,8 @@ function unsentEvents(code) {
     else {
       const known = DOM_EVENTS.get(name.split('.')[0]);
       const native = element === 'host' || (element !== null && isNativeElement(element));
-      if (!known || known.desktop || !native) continue;
+      // A key filter, `(keydown.enter)`, is the browser's: it never fires on a desktop either.
+      if (!known || (known.desktop && !name.includes('.')) || !native) continue;
       const where =
         element === 'host' ? `(${name}) on a component's host` : `(${name}) on <${element}>`;
       found.set(where, known.instead);

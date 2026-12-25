@@ -213,6 +213,11 @@ export const OS_SUPPORT: readonly OsSupportRow[] = [
     ['yes', 'yes', 'ignored', 'ignored', 'ignored', 'ignored'],
   ),
   row(
+    '`(keydown)`, `(keyup)`, `[handledKeys]`',
+    ['(keydown)', '(keyup)', 'HandledKeys', 'handledKeys'],
+    ['yes', 'yes', 'ignored', 'ignored', 'ignored', "the DOM's own `(keydown)`"],
+  ),
+  row(
     '`<native-button>`',
     ['NativeButton'],
     ['AppKit button', 'GTK button', 'UIKit button', 'UIKit button', 'drawn', 'HTML button'],

@@ -41,7 +41,20 @@ class DesktopTextInputProps final : public facebook::react::BaseTextInputProps {
   AriaFields aria;
   // `-webkit-font-smoothing`, as a Paragraph's desktop props have it.
   FontSmoothing fontSmoothing{FontSmoothing::Auto};
+  // `(keydown)` and `(keyup)`, and the chords whose default a key down skips, as a view's desktop
+  // props have them.
+  bool onKeyDown{false};
+  bool onKeyUp{false};
+  folly::dynamic handledKeys{nullptr};
 };
+
+// `(keyPress)` as React Native sends it, `{ key, eventCount }`, with the modifiers held
+// (MenuModifier, default-menu.h) as `shiftKey`, `altKey`, `ctrlKey` and `metaKey`.
+void sendKeyPress(
+    const facebook::react::TextInputEventEmitter &emitter,
+    const std::string &key,
+    int eventCount,
+    unsigned modifiers);
 
 extern const char DesktopTextInputComponentName[];
 

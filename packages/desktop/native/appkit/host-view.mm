@@ -1,5 +1,6 @@
 #import "host-view.h"
 
+#include "ngn/default-menu.h"
 #include "ngn/focus-order.h"
 #include "ngn/view-transform.h"
 
@@ -952,6 +953,17 @@ using ngn::DesktopTextInputProps;
 
 namespace {
 
+// The modifiers held for the key AppKit is handling (MenuModifier), for its `(keyPress)`.
+unsigned heldModifiers() {
+  NSEventModifierFlags flags = NSApp.currentEvent.modifierFlags;
+  unsigned held = 0;
+  if (flags & NSEventModifierFlagCommand) held |= ngn::Command;
+  if (flags & NSEventModifierFlagShift) held |= ngn::Shift;
+  if (flags & NSEventModifierFlagOption) held |= ngn::Option;
+  if (flags & NSEventModifierFlagControl) held |= ngn::Control;
+  return held;
+}
+
 // The font a TextInput's text attributes resolve to, as its Paragraph would draw them.
 NSFont *inputFont(const DesktopTextInputProps &p) {
   auto attrs = p.getEffectiveTextAttributes(1);
@@ -1144,10 +1156,10 @@ std::optional<NSRange> newSelection(const Props::Shared &old, const DesktopTextI
 }
 
 // `(keyPress)` for a key typed (NGNTypedKey) or one its command names (NGNKeyForCommand), as
-// React Native sends it: before the key changes the text.
+// React Native sends it: before the key changes the text, with the modifiers the key had.
 - (void)sendKeyPress:(NSString *)key {
   if (auto e = [self inputEmitter]) {
-    e->onKeyPress({.text = key.UTF8String, .eventCount = _eventCount});
+    ngn::sendKeyPress(*e, key.UTF8String, _eventCount, heldModifiers());
   }
 }
 
@@ -1306,7 +1318,7 @@ std::optional<NSRange> newSelection(const Props::Shared &old, const DesktopTextI
 // As a single-line field sends it (NGNTextInputView).
 - (void)sendKeyPress:(NSString *)key {
   if (auto e = [self inputEmitter]) {
-    e->onKeyPress({.text = key.UTF8String, .eventCount = _eventCount});
+    ngn::sendKeyPress(*e, key.UTF8String, _eventCount, heldModifiers());
   }
 }
 
