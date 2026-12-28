@@ -571,6 +571,12 @@ describe('in an integrated workspace', () => {
 });
 
 describe('in a pnpm workspace', () => {
+  it("adds no Vite to the root, since pnpm links it beside the app's Vitest", async () => {
+    const tree = pnpmWorkspace();
+    await generate(tree, { directory: 'apps/mobile' });
+    assert.equal(readJson(tree, 'package.json').devDependencies.vite, undefined);
+  });
+
   it("names the project for the workspace's scope, as Nx names its own packages", async () => {
     const tree = pnpmWorkspace();
     await generate(tree, { directory: 'apps/mobile' });
@@ -1117,6 +1123,51 @@ describe('in a workspace that saves exact versions', () => {
 });
 
 describe('in an npm workspace', () => {
+  /** The TypeScript preset's: projects are packages, and no tsconfig path aliases. */
+  function npmWorkspace(devDependencies: Record<string, string> = {}) {
+    const tree = createTreeWithEmptyWorkspace();
+    tree.delete('tsconfig.base.json');
+    updateJson(tree, 'package.json', (manifest) => ({
+      ...manifest,
+      workspaces: ['packages/*'],
+      devDependencies: { nx: '24.2.1', ...devDependencies },
+    }));
+    return tree;
+  }
+
+  it('adds Vite to the root, where npm puts the @vitest/mocker that imports it', async () => {
+    // npm 11.21 installed Vite in the app and @vitest/mocker at the root, and a new app's tests
+    // failed with "Cannot find package 'vite'".
+    const tree = npmWorkspace();
+    await generate(tree, { directory: 'apps/mobile' });
+    const { devDependencies } = readJson(tree, 'package.json');
+    assert.equal(devDependencies.vite, VITE_RANGE);
+    assert.equal(devDependencies['vite-tsconfig-paths'], undefined);
+  });
+
+  it('adds it at an exact version where the workspace saves exact versions', async () => {
+    const tree = npmWorkspace();
+    tree.write('.npmrc', 'save-exact=true\n');
+    await generate(tree, { directory: 'apps/mobile' });
+    // No test reaches the registry, so the lowest version the range allows.
+    assert.equal(readJson(tree, 'package.json').devDependencies.vite, '8.0.0');
+  });
+
+  it('keeps the Vite the root has', async () => {
+    const tree = npmWorkspace({ vite: '^7.1.0' });
+    await generate(tree, { directory: 'apps/mobile' });
+    assert.equal(readJson(tree, 'package.json').devDependencies.vite, '^7.1.0');
+  });
+
+  it('adds a Vite range the older Vitest at the root accepts', async () => {
+    const tree = npmWorkspace({ vitest: '~4.0.8' });
+    await generate(tree, { directory: 'apps/mobile' });
+    assert.equal(
+      readJson(tree, 'package.json').devDependencies.vite,
+      native.vitestPathsDependencies.vite,
+    );
+  });
+
   it("adds the app's directory to package.json's workspaces", async () => {
     const tree = createTreeWithEmptyWorkspace();
     updateJson(tree, 'package.json', (manifest) => ({

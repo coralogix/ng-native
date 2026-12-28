@@ -125,7 +125,9 @@ describe.
 ## Where the dependencies go
 
 With package-manager workspaces, Nx's default, the app is a workspace package that lists its own
-dependencies, and the generator adds a workspace glob for its directory when none covers it. In an
+dependencies, and the generator adds a workspace glob for its directory when none covers it. Except
+with pnpm, it also adds Vite to the root `package.json` if there is none, since npm can install the
+part of Vitest that imports Vite at the root, where a Vite in the app is not found. In an
 integrated workspace they go in the root `package.json`. A version already there is left alone, and
 a workspace that saves exact versions gets exact versions.
 
@@ -194,8 +196,9 @@ beside it so the Babel 8 the compiler depends on does not answer React Native's 
 input or a binding of the wrong type in a library component fails the target.
 
 It adds `@ng-native/components`, `@ng-native/testing` and Vitest where the library's dependencies
-go: its own `package.json` in the TypeScript preset, and the root's otherwise. It takes `--name`,
-`--tags` and `--skipInstall`, as the app generator does.
+go: its own `package.json` in the TypeScript preset, and the root's otherwise. Except with pnpm, it
+adds Vite to the root as well if there is none. It takes `--name`, `--tags` and `--skipInstall`, as
+the app generator does.
 
 `@nx/angular:component` writes the same `<p>` and `TestBed` spec. `@ng-native/nx:component` writes
 a native component and its test instead, in a folder of its own under the library's `src/lib`, or

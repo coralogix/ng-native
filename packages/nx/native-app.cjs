@@ -27,6 +27,7 @@ const path = require('node:path');
 const semver = require('semver');
 const { addDependenciesToPackageJson, readJson } = require('@nx/devkit');
 const shared = require('@ng-native/migrate/native-app.cjs');
+const { asSaved } = require('./save-exact.cjs');
 
 const { dependencies, devDependencies, accepted } = shared;
 
@@ -295,6 +296,21 @@ function addVitestPathsDependencies(tree) {
   addDependenciesToPackageJson(tree, {}, wanted, 'package.json', true);
 }
 
+/**
+ * Adds Vite to the root `package.json` of a workspace with no path aliases, keeping a version it
+ * has. Listed nowhere, it is only Vitest's peer, and npm 11.21 installs it in the app while it
+ * hoists `@vitest/mocker`, which imports it, to the root: every test run then fails with "Cannot find
+ * package 'vite'". pnpm links each package's peers beside it, so its workspaces need nothing.
+ */
+async function addRootVite(tree) {
+  if (tree.exists('pnpm-workspace.yaml')) return;
+  const manifest = readJson(tree, 'package.json');
+  if (manifest.dependencies?.vite || manifest.devDependencies?.vite) return;
+  const viaVite = shared.viteResolvesPaths(manifest);
+  const { vite } = viaVite ? vitestViaViteDependencies : vitestPathsDependencies;
+  addDependenciesToPackageJson(tree, {}, await asSaved(tree, { vite }), 'package.json', true);
+}
+
 /** The names a flat ESLint config at a workspace's root can have, and one an ES module can import. */
 const ROOT_ESLINT_CONFIGS = ['eslint.config.mjs', 'eslint.config.js', 'eslint.config.cjs'];
 
@@ -360,6 +376,7 @@ module.exports = {
   ROOT_ESLINT_CONFIGS,
   eslintConfig,
   addVitestPathsDependencies,
+  addRootVite,
   reuseRootRanges,
   expoCompanions,
 };

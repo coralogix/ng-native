@@ -340,6 +340,7 @@ async function application(tree, options) {
   // only when present, because a library generated later is the ordinary case and nothing would
   // come back to add it then.
   if (hasPathAliases(tree, workspaces)) native.addVitestPathsDependencies(tree);
+  else await native.addRootVite(tree);
   await writeFiles(tree, resolved);
   addProjectConfiguration(tree, projectName, {
     root: directory,

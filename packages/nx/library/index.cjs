@@ -346,6 +346,7 @@ async function library(tree, options) {
   await addImports(tree, directory, angular ? {} : typecheckDependencies);
   // What the Vitest config uses to reach the workspace's other libraries.
   if (aliases) native.addVitestPathsDependencies(tree);
+  else await native.addRootVite(tree);
 
   if (!options.skipFormat) await formatFiles(tree);
   if (options.skipInstall) return () => {};

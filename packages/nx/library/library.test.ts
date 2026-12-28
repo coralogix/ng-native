@@ -337,6 +337,20 @@ describe('in the TypeScript preset', () => {
     assert.equal(readJson(tree, 'package.json').devDependencies['vite-tsconfig-paths'], undefined);
   });
 
+  it('adds Vite to the root with npm, which puts the @vitest/mocker that imports it there', async () => {
+    const tree = tsPreset();
+    tree.delete('pnpm-workspace.yaml');
+    updateJson(tree, 'package.json', (manifest) => ({ ...manifest, workspaces: ['packages/*'] }));
+    await generate(tree, { directory: 'packages/ui' });
+    assert.equal(readJson(tree, 'package.json').devDependencies.vite, VITE_RANGE);
+  });
+
+  it("adds no Vite to the root with pnpm, which links it beside the library's Vitest", async () => {
+    const tree = tsPreset();
+    await generate(tree, { directory: 'packages/ui' });
+    assert.equal(readJson(tree, 'package.json').devDependencies.vite, undefined);
+  });
+
   it('keeps the tests out of the build, and typechecks them in a project reference of their own', async () => {
     const tree = tsPreset();
     await generate(tree, { directory: 'packages/ui' });
