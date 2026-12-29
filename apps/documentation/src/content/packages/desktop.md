@@ -245,7 +245,8 @@ code, walking the app's dependencies and theirs:
   module's `expo-module.config.json` can name its CMake target the same way. With no
   `macos.cmakeTarget` there, every source in the folder is compiled into the host as it is (a
   `CMakeLists.txt` beside them is ignored), and cannot link another framework. A module that needs
-  one (IOKit, say) names a target and supplies its `CMakeLists.txt`:
+  a framework the host does not already link (CoreBluetooth, say) names a target and supplies its
+  `CMakeLists.txt`. A named target is compiled with its own flags, so it turns ARC on itself:
 
   ```json
   { "macos": { "cmakeTarget": "sensors" } }
@@ -254,7 +255,8 @@ code, walking the app's dependencies and theirs:
   ```cmake
   # modules/sensors/macos/CMakeLists.txt
   add_library(sensors STATIC sensors.mm)
-  target_link_libraries(sensors PRIVATE "-framework IOKit")
+  target_compile_options(sensors PRIVATE -fobjc-arc)
+  target_link_libraries(sensors PRIVATE "-framework CoreBluetooth")
   ```
 
 - **`deny`** in the plugin options keeps a package out, whatever it ships.
@@ -359,8 +361,9 @@ Two things to know:
 
 - **Methods run on the JavaScript thread.** An AppKit API that needs the main thread (opening a
   panel, say) goes through `dispatch_async(dispatch_get_main_queue(), ...)`, or `dispatch_sync`
-  when the method answers with its result. Called from another thread, AppKit can fail without an
-  error.
+  when the method answers with its result, but not in a method a service calls as it is destroyed:
+  on quit the main thread waits for the JavaScript thread, and the two wait on each other. Called
+  from another thread, AppKit can fail without an error.
 - **Blocking work gets its own `std::thread`.** A GCD worker that waits on more GCD work can exhaust
   the pool, and its promises never resolve.
 
@@ -371,7 +374,8 @@ not for `modules/<name>/macos/`. So a view of your own is a local package:
 
 1. Make a package (`packages/my-view`) with a `codegenConfig` in its `package.json`, a
    `MyViewNativeComponent.ts` spec, and an `expo-module.config.json` naming the CMake target
-   (`{ "platforms": ["macos"], "macos": { "cmakeTarget": "my_view" } }`) beside its CMake fragment.
+   (`{ "platforms": ["macos"], "macos": { "cmakeTarget": "my_view" } }`) and its CMake fragment
+   in `desktop/CMakeLists.txt`, where autolinking looks for it unless `cmakeDir` says otherwise.
 2. Install it with `npm i ./packages/my-view`.
 3. Draw it with an `NGNView` subclass as above, and wire the element name to the component with
    `registerViewName('my-view', 'MyView')` from `@ng-native/fabric`.
