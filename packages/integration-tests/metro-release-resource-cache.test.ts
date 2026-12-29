@@ -13,7 +13,15 @@
 import assert from 'node:assert/strict';
 import { after, describe, it } from 'node:test';
 import { createRequire } from 'node:module';
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, unlinkSync, writeFileSync } from 'node:fs';
+import {
+  mkdirSync,
+  mkdtempSync,
+  realpathSync,
+  rmSync,
+  symlinkSync,
+  unlinkSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { named, sfnt } from './font-files.ts';
@@ -139,6 +147,23 @@ describe('a release build from a warm Metro cache', () => {
     assert.ok(shipped(code, 'second-rule'), 'the edit is in the bundle');
     assert.ok(!shipped(code, 'first-rule'), 'what the edit replaced is not');
     assert.ok(shipped(code, '"base"'), 'the stylesheet that did not change is still in the sheet');
+  });
+
+  it('ships a Sass partial edited since the last build, which only its stylesheet names', async () => {
+    const { root, cache } = project({
+      'index.ts': INDEX,
+      'card.ts': card(`template: '<view class="card"></view>', styleUrl: './card.scss'`),
+      'card.scss': "@use 'tokens';\n.card { opacity: tokens.$opacity; }",
+      '_tokens.scss': '$opacity: 0.25;',
+    });
+    mkdirSync(path.join(root, 'node_modules'));
+    symlinkSync(path.dirname(require.resolve('sass')), path.join(root, 'node_modules', 'sass'));
+    assert.ok(shipped(await releaseBuild(root, cache), '0.25'));
+
+    write(root, { '_tokens.scss': '$opacity: 0.75;' });
+    const code = await releaseBuild(root, cache);
+    assert.ok(shipped(code, '0.75'), 'the edit is in the bundle');
+    assert.ok(!shipped(code, '0.25'), 'what the edit replaced is not');
   });
 
   it('takes a template moved inline, and the file again once it is back with other text', async () => {
