@@ -100,3 +100,38 @@ TEST_CASE("A capture shows a view's box shadows: a blurred drop shadow, a ring a
     CHECK(layer.sublayers.count == 0);
   }
 }
+
+TEST_CASE("A capture shows a box shadow the right way up, an inset one cast downward at the top edge") {
+  MountedViews mounted;
+  constexpr int kWhite = static_cast<int>(0xFFFFFFFF);
+  constexpr int kBlue = static_cast<int>(0xFF0000FF);
+  // `box-shadow: inset 0 8px 0 blue` on a white card: a band along the top edge and none at the
+  // bottom. A shape that is the same both ways up would not show a picture drawn upside down.
+  folly::dynamic inset = folly::dynamic::array(
+      folly::dynamic::object("offsetX", 0)("offsetY", 8)("blurRadius", 0)("color", kBlue)("inset", true));
+  mounted.add(at(2, {{0, 0}, {200, 160}}, folly::dynamic::object("backgroundColor", kWhite)));
+  mounted.add(at(3, {{50, 50}, {100, 60}}, folly::dynamic::object("backgroundColor", kWhite)("boxShadow", inset)), 2);
+
+  auto capture = ngn::appkit::makeWindowCapture([&] { return mounted.window; },
+                                                [&](int64_t tag) -> NSView * { return mounted.view(tag); });
+  std::string png;
+  std::string error;
+  bool done = false;
+  capture->captureView(2, [&](std::string p, std::string e) {
+    png = std::move(p);
+    error = std::move(e);
+    done = true;
+  });
+  for (int i = 0; i < 100 && !done; ++i) {
+    CFRunLoopRunInMode(kCFRunLoopDefaultMode, 0.02, false);
+  }
+  REQUIRE(done);
+  REQUIRE(error.empty());
+  NSBitmapImageRep *rep = [NSBitmapImageRep imageRepWithData:[NSData dataWithBytes:png.data() length:png.size()]];
+  REQUIRE((rep != nil));
+
+  NSColor *top = colorAt(rep, 200, 100, 53);
+  CHECK(top.blueComponent > 0.9);
+  CHECK(top.greenComponent < 0.3);
+  CHECK([colorAt(rep, 200, 100, 106) greenComponent] > 0.99);
+}

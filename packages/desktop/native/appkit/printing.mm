@@ -371,10 +371,11 @@ void addShadowPictures(CALayer *layer, CGFloat scale, NSMutableArray<CALayer *> 
   if (layer.shadowPath != nil && layer.shadowColor != nil && layer.shadowOpacity > 0 &&
       CGSizeEqualToSize(layer.shadowOffset, CGSizeZero)) {
     NGNShadowPicture *picture = [[NGNShadowPicture alloc] initWithCaster:layer scale:scale];
+    // Under anything the layer holds, as its shadow is. Inserted before it draws, so it draws in
+    // the flipped geometry of the view tree, not upside down.
+    [layer insertSublayer:picture atIndex:0];
     [picture setNeedsDisplay];
     [picture displayIfNeeded];
-    // Under anything the layer holds, as its shadow is.
-    [layer insertSublayer:picture atIndex:0];
     layer.shadowOpacity = 0;
     [casters addObject:layer];
     [pictures addObject:picture];
