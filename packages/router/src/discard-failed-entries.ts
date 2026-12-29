@@ -4,6 +4,7 @@ import {
   NavigationCancel,
   NavigationCancellationCode,
   NavigationError,
+  NavigationSkipped,
   NavigationStart,
   Router,
   type Event,
@@ -49,6 +50,9 @@ export function discardFailedEntries(): void {
       event.code === NavigationCancellationCode.Redirect
     ) {
       redirected = true;
+    } else if (event instanceof NavigationSkipped) {
+      // A redirect to the page showing ends here, with no NavigationStart to clear the flag.
+      redirected = false;
     } else if (rolledBack(event) && history.ɵpages().length === depth + 1) history.ɵdiscard();
   });
   inject(DestroyRef).onDestroy(() => events.unsubscribe());

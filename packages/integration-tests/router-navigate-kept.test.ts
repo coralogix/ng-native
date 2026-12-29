@@ -641,6 +641,30 @@ describe('a navigation to a url further down the stack that fails or is cancelle
     assert.deepEqual(historyOf(), ['/', '/compose', '/user/1', '/gated']);
   });
 
+  it('leaves the history as it was for a refused Back after a redirect to the page showing', async () => {
+    const gate = mod['gate'] as { open: boolean; redirect: string | null };
+    await nav.push('/gated');
+    await nav.push('/user/2');
+    await idle();
+    gate.redirect = '/user/2';
+    try {
+      await router.navigateByUrl('/gated');
+      await idle();
+    } finally {
+      gate.redirect = null;
+    }
+    assert.equal(router.url, '/user/2');
+    gate.open = false;
+    try {
+      nav.back();
+      await idle();
+    } finally {
+      gate.open = true;
+    }
+    assert.equal(router.url, '/user/2');
+    assert.deepEqual(historyOf(), ['/', '/compose', '/user/1', '/gated', '/user/2']);
+  });
+
   it('leaves the history as it was for a Back whose guard redirects to a page that refuses', async () => {
     const gate = mod['gate'] as { open: boolean; redirect: string | null };
     await nav.push('/gated');
