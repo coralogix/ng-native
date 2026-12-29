@@ -61,7 +61,7 @@
     "@ng-native/device": "workspace:*",
     "@ng-native/fabric": "workspace:*",
     "@ng-native/platform": "workspace:*",
-    "parse5": "^7.3.0"
+    "parse5": "^8.1.1"
   },
   "peerDependencies": {
     "@angular/common": "^22.0.0",

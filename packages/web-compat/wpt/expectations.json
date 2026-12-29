@@ -2576,7 +2576,7 @@
     "html/syntax/parsing/adoption-agency-reparenting-shadow-cycle.html": {"status":"OK","pass":0,"fail":1,"total":1,"passed":"da39a3ee5e","names":"b0e87311f5","failed":["b0e87311"]},
     "html/syntax/parsing/adoption-agency-reparenting-template-cycle.html": {"status":"OK","pass":0,"fail":1,"total":1,"passed":"da39a3ee5e","names":"23559333ea","failed":["23559333"]},
     "html/syntax/parsing/adoption-agency-reparenting.html": {"status":"OK","pass":3,"fail":2,"total":5,"passed":"81463bbb04","names":"6f8d344ac5","failed":["660f64d6","d8f857a3"]},
-    "html/syntax/parsing/adoption_agency_check_the_end_tag_name.html": {"status":"OK","pass":0,"fail":1,"total":1,"passed":"da39a3ee5e","names":"b50ba64f97","failed":["b50ba64f"]},
+    "html/syntax/parsing/adoption_agency_check_the_end_tag_name.html": {"status":"OK","pass":1,"fail":0,"total":1,"passed":"b50ba64f97","names":"b50ba64f97","failed":[]},
     "html/syntax/parsing/ambiguous-ampersand.html": {"status":"ERROR","pass":0,"fail":0,"total":0,"passed":"da39a3ee5e","names":"da39a3ee5e","failed":[]},
     "html/syntax/parsing/cdata-in-integration-point-fragment.html": {"status":"OK","pass":5,"fail":10,"total":15,"passed":"381c4deb3c","names":"a38b962c2e","failed":["1a35cc0c","34ab1bd9","4e4164a0","521333aa","5b7511d0","642589b6","698bcc20","b2e719ed","e11d6089","f5d8abd9"]},
     "html/syntax/parsing/custom-element-reparenting-shadow-cycle.html": {"status":"OK","pass":0,"fail":1,"total":1,"passed":"da39a3ee5e","names":"e0b1493449","failed":["e0b14934"]},
