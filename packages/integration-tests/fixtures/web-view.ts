@@ -22,3 +22,22 @@ export class AskingWebView {
     allowNavigation(event, false);
   }
 }
+
+/** One that loads only pages from one origin. */
+@Component({
+  selector: 'x-listed-web-view',
+  imports: [WebView],
+  template: `<web-view nativeID="page" [originWhitelist]="['https://example.com']" />`,
+})
+export class ListedWebView {}
+
+/** One view that answers its navigations itself, refusing them, beside one that does not. */
+@Component({
+  selector: 'x-two-web-views',
+  imports: [WebView],
+  template: `
+    <web-view nativeID="asking" (shouldStartLoadWithRequest)="ask($event)" />
+    <web-view nativeID="bare" />
+  `,
+})
+export class TwoWebViews extends AskingWebView {}
