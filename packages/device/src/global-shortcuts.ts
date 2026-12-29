@@ -63,7 +63,7 @@ export class GlobalShortcuts {
   /**
    * Run `action` each time `shortcut` is pressed, whichever app is in front. Answers the function
    * that gives the shortcut back, or null where there are none or the OS refused it, as it does a
-   * chord another app holds. `mod` is Cmd. Where there are shortcuts, throws on one that names no
+   * chord this app already holds. A chord another app holds is not refused, and cannot be told. `mod` is Cmd. Where there are shortcuts, throws on one that names no
    * key, as `[shortcut]` does.
    */
   register(shortcut: string, action: () => void): (() => void) | null {

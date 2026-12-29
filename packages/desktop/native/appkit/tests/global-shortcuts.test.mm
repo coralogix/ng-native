@@ -50,3 +50,25 @@ TEST_CASE("AppKitGlobalShortcuts takes a chord from another thread, refuses a ke
   shortcuts.remove(3);
   CHECK_FALSE(shortcuts.add(4, GlobalChord{.key = "Hyper"}));
 }
+
+TEST_CASE("AppKitGlobalShortcuts gives a chord back from another thread while the main thread waits for it") {
+  [NSApplication sharedApplication];
+  GlobalChord chord{.key = "F18", .ctrl = true, .alt = true, .shift = true};
+  dispatch_semaphore_t done = dispatch_semaphore_create(0);
+  {
+    ngn::appkit::AppKitGlobalShortcuts shortcuts([](int) {});
+    REQUIRE(shortcuts.add(1, chord));
+    auto *backend = &shortcuts;
+    // As on quit: the main thread waits for the JavaScript thread, whose service gives the chord back.
+    dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+      backend->remove(1);
+      dispatch_semaphore_signal(done);
+    });
+    CHECK(dispatch_semaphore_wait(done, dispatch_time(DISPATCH_TIME_NOW, 2 * NSEC_PER_SEC)) == 0);
+  }
+  // The removal, and the destructor's, run once the main thread is free; the chord is free again.
+  [NSRunLoop.mainRunLoop runMode:NSDefaultRunLoopMode beforeDate:[NSDate dateWithTimeIntervalSinceNow:0.1]];
+  ngn::appkit::AppKitGlobalShortcuts again([](int) {});
+  CHECK(again.add(1, chord));
+  again.remove(1);
+}

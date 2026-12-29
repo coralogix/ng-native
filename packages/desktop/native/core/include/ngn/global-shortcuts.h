@@ -1,6 +1,7 @@
 // The app's system-wide shortcuts (`NgNativeGlobalShortcuts`): a chord that reaches the app while
 // another app is in front, as a launcher's summon key does. Each is the app's own until it
-// takes it back or reloads; a chord another app already holds is refused.
+// takes it back or reloads. A chord this app already holds is refused; one another app holds is
+// not, and both get it, since macOS cannot tell.
 //
 // JavaScript registers `register(id, chord)`, where the chord is `{ key, meta, ctrl, alt, shift }`
 // as @ng-native/device's parseShortcut reads it, and answers whether it was taken. A press arrives
@@ -34,8 +35,8 @@ std::optional<GlobalChord> parseGlobalChord(const folly::dynamic &chord);
 class GlobalShortcutBackend {
  public:
   virtual ~GlobalShortcutBackend() = default;
-  // Takes the chord under `id`; false when the OS refuses it (another app holds it, or the key is
-  // one the backend cannot name).
+  // Takes the chord under `id`; false when the OS refuses it (this app already holds it, or the key
+  // is one the backend cannot name).
   virtual bool add(int id, const GlobalChord &chord) = 0;
   virtual void remove(int id) = 0;
 };

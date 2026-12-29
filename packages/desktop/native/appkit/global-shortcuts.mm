@@ -19,13 +19,27 @@ void onMain(dispatch_block_t block) {
   }
 }
 
+// Without waiting: on quit the main thread waits for the JavaScript thread, which gives its
+// shortcuts back as the app's services are destroyed, so waiting here would hang. The main queue
+// runs in order, so an `add` made after still runs after it.
+void laterOnMain(dispatch_block_t block) {
+  if (NSThread.isMainThread) {
+    block();
+  } else {
+    dispatch_async(dispatch_get_main_queue(), block);
+  }
+}
+
 OSStatus onHotKey(EventHandlerCallRef, EventRef event, void *context) {
   EventHotKeyID hotKey{};
   GetEventParameter(event, kEventParamDirectObject, typeEventHotKeyID, nullptr, sizeof(hotKey), nullptr, &hotKey);
   if (hotKey.signature != kSignature) {
     return eventNotHandledErr;
   }
-  static_cast<const AppKitGlobalShortcuts *>(context)->pressed(static_cast<int>(hotKey.id));
+  auto *state = static_cast<const AppKitGlobalShortcuts::State *>(context);
+  if (state->pressed) {
+    state->pressed(static_cast<int>(hotKey.id));
+  }
   return noErr;
 }
 
@@ -61,24 +75,26 @@ uint32_t hotKeyModifiers(const GlobalChord &chord) {
       (chord.shift ? shiftKey : 0);
 }
 
-AppKitGlobalShortcuts::AppKitGlobalShortcuts(std::function<void(int)> pressed) : pressed_(std::move(pressed)) {
+AppKitGlobalShortcuts::AppKitGlobalShortcuts(std::function<void(int)> pressed)
+    : state_(std::make_shared<State>(State{std::move(pressed)})) {
+  auto state = state_;
   onMain(^{
     EventTypeSpec spec{kEventClassKeyboard, kEventHotKeyPressed};
     EventHandlerRef handler = nullptr;
-    InstallApplicationEventHandler(&onHotKey, 1, &spec, this, &handler);
-    handler_ = handler;
+    InstallApplicationEventHandler(&onHotKey, 1, &spec, state.get(), &handler);
+    state->handler = handler;
   });
 }
 
 AppKitGlobalShortcuts::~AppKitGlobalShortcuts() {
-  auto refs = refs_;
-  void *handler = handler_;
-  onMain(^{
-    for (const auto &[id, ref] : refs) {
+  // The block keeps the state, which the handler reads, until the handler is gone.
+  auto state = state_;
+  laterOnMain(^{
+    for (const auto &[id, ref] : state->refs) {
       UnregisterEventHotKey(static_cast<EventHotKeyRef>(ref));
     }
-    if (handler != nullptr) {
-      RemoveEventHandler(static_cast<EventHandlerRef>(handler));
+    if (state->handler != nullptr) {
+      RemoveEventHandler(static_cast<EventHandlerRef>(state->handler));
     }
   });
 }
@@ -89,31 +105,27 @@ bool AppKitGlobalShortcuts::add(int id, const GlobalChord &chord) {
     return false;
   }
   uint32_t modifiers = hotKeyModifiers(chord);
+  auto state = state_;
   __block EventHotKeyRef ref = nullptr;
   __block OSStatus status = noErr;
   onMain(^{
     status = RegisterEventHotKey(*code, modifiers, EventHotKeyID{kSignature, static_cast<UInt32>(id)},
                                  GetApplicationEventTarget(), 0, &ref);
     if (status == noErr && ref != nullptr) {
-      refs_[id] = ref;
+      state->refs[id] = ref;
     }
   });
   return status == noErr && ref != nullptr;
 }
 
 void AppKitGlobalShortcuts::remove(int id) {
-  onMain(^{
-    if (auto it = refs_.find(id); it != refs_.end()) {
+  auto state = state_;
+  laterOnMain(^{
+    if (auto it = state->refs.find(id); it != state->refs.end()) {
       UnregisterEventHotKey(static_cast<EventHotKeyRef>(it->second));
-      refs_.erase(it);
+      state->refs.erase(it);
     }
   });
-}
-
-void AppKitGlobalShortcuts::pressed(int id) const {
-  if (pressed_) {
-    pressed_(id);
-  }
 }
 
 } // namespace ngn::appkit

@@ -12,7 +12,7 @@ namespace {
 
 struct FakeShortcuts final : ngn::GlobalShortcutBackend {
   std::vector<std::string> log;
-  // A chord another app holds.
+  // A chord the OS refuses.
   std::string held = "F1";
   bool add(int id, const GlobalChord &chord) override {
     if (chord.key == held) {

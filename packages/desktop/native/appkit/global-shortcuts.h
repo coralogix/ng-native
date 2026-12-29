@@ -1,6 +1,6 @@
 // The app's system-wide shortcuts over Carbon's hot keys, as the core's GlobalShortcutBackend
-// (global-shortcuts.h). RegisterEventHotKey needs no Accessibility permission, takes only the exact
-// chord, and is refused one another app already holds.
+// (global-shortcuts.h). RegisterEventHotKey needs no Accessibility permission and takes only the
+// exact chord. It refuses a chord this app already holds, but not one another app holds: both get it.
 #pragma once
 
 #include "ngn/global-shortcuts.h"
@@ -8,6 +8,7 @@
 #include <cstdint>
 #include <functional>
 #include <map>
+#include <memory>
 #include <optional>
 #include <string>
 
@@ -25,16 +26,21 @@ class AppKitGlobalShortcuts final : public GlobalShortcutBackend {
   explicit AppKitGlobalShortcuts(std::function<void(int id)> pressed);
   ~AppKitGlobalShortcuts() override;
   // From any thread: Carbon's hot keys belong to the main thread's event loop, so each call runs
-  // there. Registered from another thread, a hot key reports success and never fires.
+  // there. Registered from another thread, a hot key reports success and never fires. `add` waits
+  // for its answer; `remove` and the destructor do not, so quitting never waits on the main thread.
   bool add(int id, const GlobalChord &chord) override;
   void remove(int id) override;
-  // A hot key's press, as Carbon reports it to the handler.
-  void pressed(int id) const;
+
+  // Read and written on the main thread only, and kept by the blocks queued there, so a removal
+  // that runs after the backend is gone still finds it.
+  struct State {
+    std::function<void(int)> pressed;
+    void *handler{nullptr};
+    std::map<int, void *> refs;
+  };
 
  private:
-  std::function<void(int)> pressed_;
-  void *handler_{nullptr};
-  std::map<int, void *> refs_;
+  std::shared_ptr<State> state_;
 };
 
 } // namespace ngn::appkit
