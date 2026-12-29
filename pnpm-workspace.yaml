@@ -29,6 +29,8 @@ overrides:
   # nx pins smol-toml 1.6.1, which a malformed TOML document can hang; 1.7.1
   # is the fix and a compatible minor.
   smol-toml: ^1.7.1
+  # nx pins undici 7.29.0, which has several high severity advisories; 7.30.1 is the fix.
+  'nx>undici': ^7.30.1
   # @bacons/xcode pins an Expo plist reader on 0.7, whose parser and serializer can be made to hang
   # or to write markup they were not given. Expo's own reader is on 0.8, the release with the fixes.
   '@xmldom/xmldom@~0.7.0': ^0.8.15

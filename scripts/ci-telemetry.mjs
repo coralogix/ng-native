@@ -1,5 +1,5 @@
 /**
- * Sends finished workflow runs, or one closed pull request, to Coralogix, so CI health and code
+ * Sends finished workflow runs and closed pull requests to Coralogix, so CI health and code
  * review can be followed over time: slow and failing jobs, queue time, re-runs, time to merge, and
  * what happened to each CodeRabbit finding.
  *
@@ -15,15 +15,19 @@
  *
  * Usage:
  *
+ *   node scripts/ci-telemetry.mjs all [--since=<time>] [--until=<time>]    # both of the next two, one window
  *   node scripts/ci-telemetry.mjs runs [--since=<time>] [--until=<time>]   # every run that finished in the window
+ *   node scripts/ci-telemetry.mjs prs [--since=<time>] [--until=<time>]    # every pull request closed in the window
  *   node scripts/ci-telemetry.mjs run <run id> [attempt]
- *   node scripts/ci-telemetry.mjs pr <number> [--closed-at=<time> --merged=<true|false>]
+ *   node scripts/ci-telemetry.mjs pr <number>
  *   node scripts/ci-telemetry.mjs run <run id> --dry-run    # print the counts and the first logs, send nothing
+ *
+ * `all` is what the schedule runs: it collects both before it sends either.
  *
  * `runs` sends each attempt that finished after `--since` up to and including `--until`, once. Unset,
  * `--until` is when the current run (GITHUB_RUN_ID) was created, or now, and `--since` is when the
  * last successful scheduled run of TELEMETRY_WORKFLOW (a workflow file name) was created, at most
- * 24 hours back (runs that finished before that are never sent), or an hour before `--until`.
+ * 24 hours back (what finished or closed before that is never sent), or an hour before `--until`.
  * A run that fails while collecting sends nothing, so the next one covers the same window. A failure
  * while sending can leave part of the batch delivered (logs sent, traces not), and the next run then
  * sends that part again, so a duplicate is possible and a gap is not. That window record is the only
@@ -33,14 +37,16 @@
  * Runs are found by when they were created, listed an hour at a time, 72 hours back from `--since`:
  * a re-run keeps its run's creation time, so a re-run of a run older than that is not found.
  *
- * `--closed-at` and `--merged` come from the close event; without them the pull request's current
- * state is used.
+ * `prs` sends each pull request that is closed now and was closed in the same window, in its state
+ * now. One reopened before it is sent goes out when it closes again.
  *
  * Environment: GITHUB_TOKEN (actions and pull requests read), CORALOGIX_SEND_DATA_KEY, and
  * optionally CORALOGIX_INGRESS (https://ingress.eu2.coralogix.com when unset) and GITHUB_REPOSITORY.
  *
  * It fails closed: a GitHub request that fails, a page it cannot finish, or data Coralogix rejects
- * exits 1, never a partial send that reads as complete.
+ * exits 1, never a partial send that reads as complete. The one thing a window leaves out is a pull
+ * request too long to read in full, which no later run could read either: a warning on the run names
+ * it, and the rest is sent.
  */
 import { createHash } from 'node:crypto';
 
@@ -69,8 +75,6 @@ const timeFlag = (name) => {
     throw new Error(`--${name}=${value} is not a time.`);
   return value;
 };
-const closedAtArg = flag('closed-at');
-const mergedArg = flag('merged');
 
 /** The workflows whose runs are sent; the telemetry workflows themselves are left out. */
 const WORKFLOWS = new Set([
@@ -97,13 +101,24 @@ const SLICE_MS = 3_600_000;
 
 async function main() {
   const numeric = /^\d+$/.test(id ?? '');
-  if (command === 'runs') await sendRuns();
+  if (command === 'all') await sendWindow({ runs: true, prs: true });
+  else if (command === 'runs') await sendWindow({ runs: true });
+  else if (command === 'prs') await sendWindow({ prs: true });
   else if (command === 'run' && numeric) await sendRun(id, attemptArg);
   else if (command === 'pr' && numeric) await sendPullRequest(Number(id));
   else
     throw new Error(
-      'usage: ci-telemetry.mjs runs [--since=<time>] [--until=<time>] | run <run id> [attempt] | pr <number> [--closed-at=<time> --merged=<true|false>] [--dry-run]',
+      'usage: ci-telemetry.mjs all|runs|prs [--since=<time>] [--until=<time>] | run <run id> [attempt] | pr <number> [--dry-run]',
     );
+}
+
+/** What happened in the window: all of it collected before any is sent, so a failed read sends nothing. */
+async function sendWindow({ runs, prs }) {
+  const { since, until } = await window();
+  const records = runs ? await collectRuns(since, until) : [];
+  const logs = prs ? await collectPullRequests(since, until) : [];
+  if (runs) await sendRecords(records);
+  if (prs) await sendPullRequestLogs(logs);
 }
 
 // ------------------------------------------------------------------------------ workflow runs
@@ -117,9 +132,8 @@ async function sendRun(runId, attemptArg) {
   await sendRecords([await buildRecord(run)].filter(Boolean));
 }
 
-/** Every attempt that finished in the window, sent as one batch. */
-async function sendRuns() {
-  const { since, until } = await window();
+/** The records of every attempt that finished in the window. */
+async function collectRuns(since, until) {
   console.log(`Runs finished after ${since} up to ${until}`);
   const runs = await listRuns(Date.parse(since) - LONGEST_RUN_HOURS * 3_600_000, Date.parse(until));
   const inWindow = (run) =>
@@ -140,7 +154,7 @@ async function sendRuns() {
   }
   const records = [];
   for (const run of attempts) records.push(await buildRecord(run));
-  await sendRecords(records.filter(Boolean));
+  return records.filter(Boolean);
 }
 
 /**
@@ -184,7 +198,7 @@ async function window() {
   }
   const oldest = new Date(Date.parse(until) - MAX_WINDOW_HOURS * 3_600_000).toISOString();
   if (since && since < oldest && !flag('since'))
-    console.warn(`The last send was before ${oldest}; runs that finished before it are not sent.`);
+    console.warn(`The last send was before ${oldest}; what finished before it is not sent.`);
   const fallback = new Date(Date.parse(until) - 3_600_000).toISOString();
   since = !since ? fallback : since < oldest && !flag('since') ? oldest : since;
   return { since, until };
@@ -508,6 +522,57 @@ const CATEGORY =
   /(Functional Correctness|Stability & Availability|Data Integrity & Integration|Maintainability & Code Quality|Performance & Scalability|Security & Privacy|Accessibility)/;
 
 async function sendPullRequest(number) {
+  await sendPullRequestLogs(await pullRequestLogs(number));
+}
+
+/** The logs of every pull request closed in the window. */
+async function collectPullRequests(since, until) {
+  console.log(`Pull requests closed after ${since} up to ${until}`);
+  const logs = [];
+  for (const number of await closedPullRequests(since, until)) {
+    try {
+      logs.push(...(await pullRequestLogs(number)));
+    } catch (error) {
+      if (!(error instanceof TooLongError)) throw error;
+      console.log(`::warning::Not sent: ${error.message}`);
+    }
+  }
+  return logs;
+}
+
+/**
+ * The pull requests closed in the window, lowest number first. The list has no filter for when one
+ * was closed, so it is read from the last updated back to `since`: closing one updates it, so none
+ * further back was closed in the window. One updated while this reads moves to the front, past a page
+ * already read, so the first page is read again after any other.
+ */
+async function closedPullRequests(since, until) {
+  const numbers = new Set();
+  const read = async (page) => {
+    const pulls = await github(
+      `/repos/${REPO}/pulls?state=closed&sort=updated&direction=desc&per_page=100&page=${page}`,
+    );
+    for (const pr of pulls) {
+      const closed = Date.parse(pr.closed_at);
+      if (closed > Date.parse(since) && closed <= Date.parse(until)) numbers.add(pr.number);
+    }
+    return pulls;
+  };
+  for (let page = 1; ; page++) {
+    const pulls = await read(page);
+    if (pulls.length && Date.parse(pulls.at(-1).updated_at) > Date.parse(since)) continue;
+    if (page > 1) await read(1);
+    return [...numbers].sort((a, b) => a - b);
+  }
+}
+
+async function sendPullRequestLogs(logs) {
+  if (dryRun) return printSample(logs);
+  if (logs.length) await sendLogs(logs);
+}
+
+/** A pull request's log, and one for each finding CodeRabbit made on it. */
+async function pullRequestLogs(number) {
   const pr = await fetchPullRequest(number);
   const author = pr.author?.login ?? 'ghost';
   const threads = pr.reviewThreads.nodes.filter(
@@ -516,9 +581,11 @@ async function sendPullRequest(number) {
   const findings = threads.map((thread) => findingLog(pr, thread, author));
   const logs = [...findings, pullRequestLog(pr, author, findings)];
   console.log(`PR #${number}: ${logs.length} logs (${threads.length} CodeRabbit findings)`);
-  if (dryRun) return printSample(logs);
-  await sendLogs(logs);
+  return logs;
 }
+
+/** A pull request with more in it than this script reads: it stays so, however often it is tried. */
+class TooLongError extends Error {}
 
 /** The pull request, failing on any GraphQL error and on any list it could not read in full. */
 async function fetchPullRequest(number) {
@@ -535,7 +602,7 @@ async function fetchPullRequest(number) {
     ...pr.reviewThreads.nodes.map((thread) => thread.comments),
   ];
   if (lists.some((list) => list.nodes.length < list.totalCount)) {
-    throw new Error(
+    throw new TooLongError(
       `#${number} has more than 100 labels, reviews, threads or replies in a thread; this script reads only the first page.`,
     );
   }
@@ -565,7 +632,8 @@ function findingLog(pr, thread, author) {
 }
 
 function pullRequestLog(pr, author, findings) {
-  const { state, time } = closedState(pr);
+  const { state } = pr;
+  const time = pr.mergedAt ?? pr.closedAt ?? pr.createdAt;
   const reviews = pr.reviews.nodes.filter((review) => review.submittedAt);
   const coderabbit = reviews.filter((review) => review.author?.login === CODERABBIT);
   const humans = [...new Set(reviews.map((review) => review.author?.login))]
@@ -616,16 +684,6 @@ function pullRequestLog(pr, author, findings) {
       url: `${REPO_URL}/pull/${pr.number}`,
     },
   };
-}
-
-/**
- * Whether the pull request merged, and when it closed: from the close event when the workflow
- * passes it, since the pull request may have been reopened since; from GitHub's current state when
- * run by hand.
- */
-function closedState(pr) {
-  if (closedAtArg) return { state: mergedArg === 'true' ? 'MERGED' : 'CLOSED', time: closedAtArg };
-  return { state: pr.state, time: pr.mergedAt ?? pr.closedAt ?? pr.createdAt };
 }
 
 /** A CodeRabbit thread's severity, category and title from its first comment, and how it ended. */

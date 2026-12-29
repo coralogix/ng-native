@@ -19,7 +19,7 @@ resize-observer                                                                3
 intersection-observer                                                          137        29 (21.2%)   17             148              337    43.9%
 domparsing                                                                     68         21 (30.9%)   20             614              1856   33.1%
 html/syntax/serializing-html-fragments                                         8          6 (75.0%)    1              368              375    98.1%
-html/syntax/parsing                                                            65         23 (35.4%)   20             2672             2739   97.6%
+html/syntax/parsing                                                            65         24 (36.9%)   20             2673             2739   97.6%
 html/syntax/parsing-html-fragments                                             13         2 (15.4%)    3              13               25     52.0%
 
 "all passing" is a file whose harness finished, with at least one subtest, every one passed.
