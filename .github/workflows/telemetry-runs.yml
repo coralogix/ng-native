@@ -1,22 +1,28 @@
 name: CI run telemetry
 
-# Sends the workflow runs that finished since the last successful scheduled run to Coralogix in one
-# batch through scripts/ci-telemetry.mjs, instead of a runner job for every finished run. A run that
-# fails while collecting sends nothing, so the next one covers its window; one that fails while sending
-# can leave part of the batch delivered, which the next run sends again. Closed pull requests go out
-# from telemetry.yml. A manual run with `since` or `until` sends that window again and can send a run
-# twice.
+# Sends the workflow runs that finished and the pull requests that closed since the last successful
+# scheduled run to Coralogix in one batch through scripts/ci-telemetry.mjs, instead of a runner job for
+# each. On a schedule, not on `pull_request_target`, which GitHub does not run in a public repository
+# unless a policy allows it. A run that fails while collecting sends nothing, so the next one covers
+# its window; one that fails while sending can leave part of the batch delivered, which the next run
+# sends again. A manual run with `since` or `until` sends that window again and can send a run or a
+# pull request twice.
 on:
   schedule:
     - cron: '*/30 * * * *'
   workflow_dispatch:
     inputs:
       since:
-        description: Send runs that finished after this time (ISO 8601). Default is the last successful scheduled run.
+        description: Send what finished after this time (ISO 8601). Default is the last successful scheduled run.
         required: false
       until:
-        description: Send runs that finished up to this time (ISO 8601). Default is now.
+        description: Send what finished up to this time (ISO 8601). Default is now.
         required: false
+      what:
+        description: What to send.
+        type: choice
+        options: [all, runs, prs]
+        default: all
       dry_run:
         description: Print what would be sent and send nothing.
         type: boolean
@@ -25,6 +31,7 @@ on:
 permissions:
   actions: read
   contents: read
+  pull-requests: read
 
 # One at a time, and never cancelled halfway through a send: the next run reads the last successful
 # one to find where to start.
@@ -57,12 +64,13 @@ jobs:
           SINCE: ${{ inputs.since }}
           UNTIL: ${{ inputs.until }}
           DRY_RUN: ${{ inputs.dry_run }}
+          WHAT: ${{ inputs.what || 'all' }}
         run: |
           args=()
           [ -z "$SINCE" ] || args+=("--since=$SINCE")
           [ -z "$UNTIL" ] || args+=("--until=$UNTIL")
           [ "$DRY_RUN" != true ] || args+=(--dry-run)
-          node scripts/ci-telemetry.mjs runs "${args[@]}"
+          node scripts/ci-telemetry.mjs "$WHAT" "${args[@]}"
 
   # One issue per workflow, or a comment on the one already open. A job of its own so `issues: write`
   # is on this job alone. See .github/actions/report-scheduled-failure.

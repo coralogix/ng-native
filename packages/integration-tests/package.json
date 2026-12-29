@@ -26,6 +26,7 @@
         "inputs": [
           "default",
           "^production",
+          "{workspaceRoot}/scripts/ci-telemetry.mjs",
           "{workspaceRoot}/scripts/coverage.mjs"
         ]
       }
