@@ -136,39 +136,45 @@ describe('the default node --test timeout', () => {
         return false;
       }
     };
-    const run = (dir: string, extra: Record<string, string> = {}) =>
-      spawnSync(process.execPath, [wrapper, '--test-reporter=spec', 'fixture.test.mjs'], {
+    const run = (dir: string, extra: Record<string, string> = {}, args = ['fixture.test.mjs']) =>
+      spawnSync(process.execPath, [wrapper, '--test-reporter=spec', ...args], {
         cwd: dir,
         encoding: 'utf8',
         timeout: 45_000,
         killSignal: 'SIGKILL',
         env: env({ NGN_NODE_TEST_FILE_TIMEOUT_MS: '2000', ...extra }),
       });
-    const stopped = (source: string) =>
+    const stopped = (source: string, check?: (dir: string) => void) =>
       inFixture(source, (dir) => {
         const result = run(dir);
         const output = result.stdout + result.stderr;
         assert.equal(result.status, 1, output);
         assert.match(output, /stopped fixture\.test\.mjs, still running after 2 seconds/, output);
+        check?.(dir);
         return output;
       });
 
     it('is stopped and named where a test blocks the process, with what it was waiting for', async () => {
-      const output = stopped(`import { it } from 'node:test';
-import { spawnSync } from 'node:child_process';
+      let pid = 0;
+      const output = stopped(
+        `import { it } from 'node:test';
+import { spawn } from 'node:child_process';
+import { writeFileSync } from 'node:fs';
 it('blocks', () => {
-  const wait = 'console.log(process.pid); setTimeout(() => {}, 60_000)';
-  spawnSync(process.execPath, ['-e', wait], { stdio: ['ignore', 'inherit', 'inherit'] });
+  const child = spawn(process.execPath, ['-e', 'setTimeout(() => {}, 60_000)']);
+  writeFileSync('child', String(child.pid));
+  // As spawnSync does, for a child that never ends.
+  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0);
 });
-`);
-      const pid = Number(/^(\d+)$/m.exec(output)?.[1]);
-      assert.ok(pid, output);
+`,
+        (dir) => (pid = Number(readFileSync(path.join(dir, 'child'), 'utf8'))),
+      );
+      assert.match(output, /It was running:\n.*setTimeout\(\(\) => \{\}, 60_000\)/, output);
       // Killed, it is still listed until the system has cleared it away.
       for (let waited = 0; alive(pid); waited += 50) {
         assert.ok(waited < 10_000, 'what the test started is still running');
         await new Promise((resolve) => setTimeout(resolve, 50));
       }
-      assert.match(output, /It was running:\n.*setTimeout\(\(\) => \{\}, 60_000\)/, output);
     });
 
     it('is stopped and named where every test ended, after a worker of its own did', () => {
@@ -184,31 +190,64 @@ it('leaves a timer', async () => {
       assert.match(output, /✔ leaves a timer/, output);
     });
 
-    it('is the run itself, stopped, where a file left a process that holds its output', () =>
-      inFixture(
-        `import { it } from 'node:test';
+    // A file that ends at once and leaves a process holding its output, started with `options`.
+    const leaving = (options: string) => `import { it } from 'node:test';
 import { spawn } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
 it('leaves a process', () => {
   const left = spawn(process.execPath, ['-e', 'setTimeout(() => {}, 60_000)'], {
     detached: true,
     stdio: 'inherit',
+    ${options}
   });
   writeFileSync('left', String(left.pid));
   left.unref();
 });
-`,
-        (dir) => {
-          try {
-            const result = run(dir);
-            const output = result.stdout + result.stderr;
-            assert.equal(result.status, 1, output);
-            assert.match(output, /stopped the run, .*\n.*\n  fixture\.test\.mjs/, output);
-          } finally {
-            process.kill(Number(readFileSync(path.join(dir, 'left'), 'utf8')), 'SIGKILL');
-          }
-        },
-      ));
+`;
+    const leftIn = (dir: string) => Number(readFileSync(path.join(dir, 'left'), 'utf8'));
+    const idle = { NGN_NODE_TEST_FILE_TIMEOUT_MS: '600000', NGN_NODE_TEST_IDLE_TIMEOUT_MS: '2000' };
+
+    it('has what it left behind stopped and named, however many files ended after it', async () => {
+      const dir = mkdtempSync(path.join(tmpdir(), 'node-test wrapper-'));
+      try {
+        writeFileSync(path.join(dir, 'a.test.mjs'), leaving(''));
+        for (let i = 0; i < 11; i++)
+          writeFileSync(
+            path.join(dir, `quick${i}.test.mjs`),
+            `import { it } from 'node:test'; it('quick', () => {});`,
+          );
+        const result = run(dir, idle, ['--test-concurrency=2', '*.test.mjs']);
+        const output = result.stdout + result.stderr;
+        assert.equal(result.status, 1, output);
+        assert.match(
+          output,
+          /^ {2}a\.test\.mjs left .*setTimeout\(\(\) => \{\}, 60_000\)$/m,
+          output,
+        );
+        assert.doesNotMatch(output, /quick\d+\.test\.mjs left/, output);
+        assert.doesNotMatch(result.stderr, /NGN_NODE_TEST/, 'an environment was printed');
+        // The runner got to its summary.
+        assert.match(output, /ℹ pass 12/, output);
+        for (let waited = 0; alive(leftIn(dir)); waited += 50) {
+          assert.ok(waited < 10_000, 'what the test left is still running');
+          await new Promise((resolve) => setTimeout(resolve, 50));
+        }
+      } finally {
+        rmSync(dir, { recursive: true, force: true });
+      }
+    });
+
+    it('ends the run, naming the last files, where what it left cannot be found', () =>
+      inFixture(leaving('env: {},'), (dir) => {
+        try {
+          const result = run(dir, idle);
+          const output = result.stdout + result.stderr;
+          assert.equal(result.status, 1, output);
+          assert.match(output, /stopped the run, .*\n.*\n  fixture\.test\.mjs/, output);
+        } finally {
+          process.kill(leftIn(dir), 'SIGKILL');
+        }
+      }));
 
     it('leaves alone another process that has the id of one that was killed', async () => {
       const other = spawn(process.execPath, ['-e', 'setTimeout(() => {}, 60_000)']);
