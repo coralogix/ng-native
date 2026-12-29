@@ -111,7 +111,7 @@
     "tailwindcss": "^4.3.3",
     "tailwindcss-v3": "npm:tailwindcss@^3.4.19",
     "typescript": "~6.0.3",
-    "vite": "^8.3.3",
+    "vite": "^8.3.7",
     "vitest": "^5.0.5",
     "yoga-layout": "3.2.1"
   }
