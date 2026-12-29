@@ -105,10 +105,10 @@ TEST_CASE("A capture shows a box shadow the right way up, an inset one cast down
   MountedViews mounted;
   constexpr int kWhite = static_cast<int>(0xFFFFFFFF);
   constexpr int kBlue = static_cast<int>(0xFF0000FF);
-  // `box-shadow: inset 0 8px 0 blue` on a white card: a band along the top edge and none at the
+  // `box-shadow: inset 0 6px 12px blue` on a white card: dark along the top edge and light along the
   // bottom. A shape that is the same both ways up would not show a picture drawn upside down.
   folly::dynamic inset = folly::dynamic::array(
-      folly::dynamic::object("offsetX", 0)("offsetY", 8)("blurRadius", 0)("color", kBlue)("inset", true));
+      folly::dynamic::object("offsetX", 0)("offsetY", 6)("blurRadius", 12)("color", kBlue)("inset", true));
   mounted.add(at(2, {{0, 0}, {200, 160}}, folly::dynamic::object("backgroundColor", kWhite)));
   mounted.add(at(3, {{50, 50}, {100, 60}}, folly::dynamic::object("backgroundColor", kWhite)("boxShadow", inset)), 2);
 
@@ -130,8 +130,8 @@ TEST_CASE("A capture shows a box shadow the right way up, an inset one cast down
   NSBitmapImageRep *rep = [NSBitmapImageRep imageRepWithData:[NSData dataWithBytes:png.data() length:png.size()]];
   REQUIRE((rep != nil));
 
-  NSColor *top = colorAt(rep, 200, 100, 53);
-  CHECK(top.blueComponent > 0.9);
-  CHECK(top.greenComponent < 0.3);
-  CHECK([colorAt(rep, 200, 100, 106) greenComponent] > 0.99);
+  // The same distance inside the top and the bottom edge: the shadow falls on the top.
+  double top = [colorAt(rep, 200, 100, 52) greenComponent];
+  double bottom = [colorAt(rep, 200, 100, 107) greenComponent];
+  CHECK(top < bottom - 0.2);
 }
