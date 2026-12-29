@@ -229,10 +229,12 @@ Then check what the upgrade left behind:
 - `npx expo install --check` passes. When the templates moved `react-native` or `expo` this release,
   an upgraded app that stays on the old version fails it, and that is a finding unless
   `guide/updating.md` says what to run.
-- On the desktop baseline, `npm run package`, then check which prebuilt host it took: the `url` and
-  `sha256` of the macOS `release` entry for the app's React Native version in the upgraded app's
-  `node_modules/@ng-native/desktop/prebuilt.json` match the new release's own `prebuilt.json`. A
-  release that reuses the previous host (`make-prebuilt.mjs --reuse`, when the native inputs did
+- On the desktop baseline, `npm run package`, then check which prebuilt host it took: the `url` of
+  the macOS `release` entry for the app's React Native version in the upgraded app's
+  `node_modules/@ng-native/desktop/prebuilt.json` is under `releases/download/v<new version>/`.
+  Comparing it with the new release's `prebuilt.json` proves nothing, as after the upgrade it is
+  that same file, and an entry that still points at an earlier release's URL is the finding. With
+  no entry for the app's React Native version the host builds from source. A release that reuses the previous host (`make-prebuilt.mjs --reuse`, when the native inputs did
   not change) republishes the same archive, so its cache folder, named after the archive's
   checksum, stays the same and no new folder is a correct upgrade. A host from an earlier release
   runs without this release's native changes. Compare that with what the release notes promise.
