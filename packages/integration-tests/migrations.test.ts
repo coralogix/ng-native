@@ -160,6 +160,8 @@ describe('sync-app-versions, through nx migrate, ng update and ng-native-migrate
         // An Expo of the same SDK that lists the old React Native moves with it, or
         // `npx expo install --check` fails the other way round.
         'apps/locked/package.json': app(older, earlierExpo),
+        // An exact Expo of the same SDK, as a workspace that saves exact versions has, moves too.
+        'apps/exact/package.json': app(older, earlierExpo.replace(/^[~^]/, '')),
         // An override of the old version moves with it; npm refuses an install where they differ.
         'apps/npm/package.json': app(older, expo, { overrides: { 'react-native': older } }),
         'apps/pnpm/package.json': app(older, expo, {
@@ -218,6 +220,8 @@ describe('sync-app-versions, through nx migrate, ng update and ng-native-migrate
     const manifest = (file: string) => JSON.parse(nx.files[file]!);
     assert.equal(reactNative('apps/locked/package.json'), pin);
     assert.equal(manifest('apps/locked/package.json').dependencies.expo, expo);
+    assert.equal(reactNative('apps/exact/package.json'), pin);
+    assert.equal(manifest('apps/exact/package.json').dependencies.expo, expo.replace(/^[~^]/, ''));
     assert.equal(manifest('apps/mobile/package.json').dependencies.expo, expo);
     assert.equal(manifest('apps/sdk/package.json').dependencies.expo, '~58.0.16');
     assert.equal(reactNative('apps/npm/package.json'), pin);

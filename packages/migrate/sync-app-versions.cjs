@@ -12,8 +12,9 @@
  * In a `package.json` that lists an `@ng-native/*` package, an exact `react`, `react-dom` or
  * `react-native` on an older patch of the minor a new app is given moves to the patch a new app gets
  * (`native-app.cjs`), so `npx expo install --check` agrees with the Expo SDK the app resolves. It
- * does so only when the same `package.json` has an `expo` range that overlaps a new app's: an older
- * Expo release expects the React Native the app already has. When `react-native` moves, an `expo`
+ * does so only when the same `package.json` has an `expo` on a new app's Expo SDK, a range that
+ * overlaps a new app's or a version of the same minor: an older Expo SDK expects the React Native
+ * the app already has. When `react-native` moves, an `expo`
  * range that allows an older Expo than a new app's is raised to it, since that Expo's bundled
  * modules still list the old React Native. An override of the old version (npm's `overrides`,
  * `pnpm.overrides`, Yarn's `resolutions`) moves with it, and an override of any other version keeps
@@ -100,6 +101,19 @@ function moved(dependencies) {
 const FIELDS = ['dependencies', 'devDependencies'];
 
 /**
+ * Whether an `expo` range is on the Expo SDK a new app's is: it overlaps it, or starts on the same
+ * minor, as an exact `58.1.0` below a new app's `~58.1.2` does.
+ *
+ * @param {string} range
+ * @param {string} newAppRange
+ */
+function sameSdk(range, newAppRange) {
+  if (semver.intersects(range, newAppRange)) return true;
+  const [lowest, wanted] = [semver.minVersion(range), semver.minVersion(newAppRange)];
+  return !!lowest && !!wanted && lowest.major === wanted.major && lowest.minor === wanted.minor;
+}
+
+/**
  * Moves the pinned packages in an Angular Native project's `manifest` (one that lists an
  * `@ng-native/*` package), and returns the note to rebuild its `ios/` folder when `react-native`
  * moved in an app that has one.
@@ -114,9 +128,7 @@ function movePinnedIn(host, file, manifest) {
     Object.keys(manifest[field] ?? {}).some((name) => name.startsWith('@ng-native/')),
   );
   const expo = FIELDS.map((field) => manifest[field]?.expo).find(Boolean);
-  if (!ngNative || !semver.validRange(expo) || !semver.intersects(expo, newApp['expo'])) {
-    return null;
-  }
+  if (!ngNative || !semver.validRange(expo) || !sameSdk(expo, newApp['expo'])) return null;
   const pinned = FIELDS.flatMap((field) => movePinned(manifest, manifest[field]));
   if (pinned.includes('react-native')) {
     for (const field of FIELDS) {
