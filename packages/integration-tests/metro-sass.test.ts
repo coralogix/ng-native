@@ -139,6 +139,23 @@ describe('a Sass styleUrl', () => {
     assert.match(code, /require\("\.\/card\.ttf"\)/, "the stylesheet's own url, unchanged");
   });
 
+  it("leaves a namespaced variable in a partial's url() for Sass to fill in", () => {
+    dir = mkdtempSync(path.join(realpathSync(tmpdir()), 'metro-sass-'));
+    mkdirSync(path.join(dir, 'shared'), { recursive: true });
+    mkdirSync(path.join(dir, 'feat'), { recursive: true });
+    writeFileSync(
+      path.join(dir, 'shared', '_config.scss'),
+      "$font: 'https://cdn.example/b.ttf';\n",
+    );
+    writeFileSync(
+      path.join(dir, 'shared', '_fonts.scss'),
+      "@use 'config';\n@font-face { font-family: brand; src: url(config.$font); }\n",
+    );
+    writeFileSync(path.join(dir, 'feat', 'card.scss'), "@use '../shared/fonts';\n");
+    const file = path.join(dir, 'feat', 'card.ts');
+    assert.doesNotThrow(() => transformAngular(component('card.scss'), file));
+  });
+
   it('names the stylesheet and the version needed when the installed sass is older than 1.71', () => {
     const { file } = project('card.scss', SCSS);
     const old = path.join(dir, 'node_modules', 'sass');

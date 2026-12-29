@@ -118,8 +118,9 @@ function find(at) {
 function rebased(text, from, to) {
   if (from === to) return text;
   return text.replace(/url\(\s*(['"]?)([^'")\s]+)\1\s*\)/g, (whole, quote, url) => {
-    // Absolute, with a scheme, a fragment, or Sass interpolation: not a path beside the file.
-    if (/^([a-z][a-z0-9+.-]*:|\/|#|\$)/i.test(url) || url.includes('#{')) return whole;
+    // Absolute, with a scheme, a fragment, a variable (`$x`, `ns.$x`) or Sass interpolation: not
+    // a path beside the file.
+    if (/^([a-z][a-z0-9+.-]*:|\/|#|\$|\w[\w-]*\.\$)/i.test(url) || url.includes('#{')) return whole;
     let moved = path.relative(to, path.join(from, url)).split(path.sep).join('/');
     if (!moved.startsWith('.')) moved = `./${moved}`;
     return `url(${quote}${moved}${quote})`;
