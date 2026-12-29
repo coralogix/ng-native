@@ -636,7 +636,10 @@ function allow(event: unknown): void {
  * ponytail: one module for the process, as the library's own is, so an app that imports the
  * library's JavaScript as well has one of the two.
  */
-type SentOnAndroid = { messagingModuleName?: string; nativeEvent?: { data?: unknown; url?: string } };
+type SentOnAndroid = {
+  messagingModuleName?: string;
+  nativeEvent?: { data?: unknown; url?: string };
+};
 type Route = { shouldStart?(sent: SentOnAndroid): void; message?(sent: SentOnAndroid): void };
 const ROUTES = Symbol.for('ng-native.webViewRoutes');
 let listening = false;

@@ -232,8 +232,8 @@ element, and lets each navigation to an origin `originWhitelist` lists go ahead 
 it, as React's `WebView` does. A template that binds `(shouldStartLoadWithRequest)` answers each
 itself, with `allowNavigation($event, true)` or `allowNavigation($event, false)`. On Android the
 library sends a navigation to a JavaScript module rather than to the view; `WebView` registers it
-and dispatches the event on the view, so the same binding works there. The desktop host draws it on macOS over
-WKWebView and on Linux over WebKitGTK, when the app has the library installed: see
+and dispatches the event on the view, so the same binding works there. The desktop host draws it
+on macOS over WKWebView and on Linux over WebKitGTK, when the app has the library installed: see
 [Libraries compiled in](/packages/desktop/views#libraries-compiled-in).
 
 `date-time-picker` is the library's native view, not its React component, so it takes what the
