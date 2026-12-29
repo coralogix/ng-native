@@ -436,6 +436,14 @@ describe('a face that covers a range of weights', () => {
     assert.equal(committed['fontFamily'], 'Inter-100to900');
   });
 
+  it('tells text that names no weight to draw the 400 in the range, not the default instance', () => {
+    const committed = props(`${face('Inter', '100 900')} .title { font-family: Inter }`);
+    assert.equal(committed['fontWeight'], '400');
+    assert.equal(committed['fontFamily'], 'Inter-100to900');
+    const heavy = props(`${face('Inter', '500 900')} .title { font-family: Inter }`);
+    assert.equal(heavy['fontWeight'], '500', 'the nearest weight the range has');
+  });
+
   it('picks between two files by the range each covers', () => {
     const sheet = `${face('Inter-Light', '100 400')} ${face('Inter-Heavy', '500 900')}`;
     const at = (weight: number) =>

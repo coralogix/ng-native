@@ -174,7 +174,14 @@ export class FontFaces {
     // upright one Android draws its system font slanted in place of the face, which iOS draws
     // upright anyway.
     delete style['fontStyle'];
-    // A face of one weight draws it. One that covers a range is told which, so the weight stays.
+    // A face of one weight draws it. One that covers a range is told which, so the weight stays,
+    // and text that names none is told the one it matched: left out, a desktop host draws the
+    // font's default instance, which in many variable fonts is Thin.
     if (face.weight !== undefined) delete style['fontWeight'];
+    else if (face.weightRange && style['fontWeight'] === undefined) {
+      style['fontWeight'] = String(
+        Math.min(Math.max(weight, face.weightRange[0]), face.weightRange[1]),
+      );
+    }
   }
 }
