@@ -569,7 +569,8 @@ function blendShadow(a: Shadow, b: Shadow, t: number): Shadow | null {
   for (const key of SHADOW_LENGTHS) {
     const value = tween(a[key] ?? 0, b[key] ?? 0, t);
     if (value === null) return null;
-    shadow[key] = value;
+    // An overshooting curve can take the blur below 0, which no shadow has (GTK asserts on it).
+    shadow[key] = key === 'blurRadius' && typeof value === 'number' ? Math.max(0, value) : value;
   }
   return shadow;
 }

@@ -54,6 +54,12 @@ describe('interpolating a box-shadow', () => {
     ]);
   });
 
+  it('keeps the blur at 0 when an overshooting curve takes it past its end', () => {
+    // Chrome clamps it on the same frame; GTK asserts on a negative blur and crashes the app.
+    const [eased] = at('0 0 8px red', '0 0 0 3px blue', 1.1) as { blurRadius: number }[];
+    assert.equal(eased!.blurRadius, 0);
+  });
+
   it('eases one out to none the same way', () => {
     // Chrome: rgba(59, 130, 246, 0.5) 0px 0px 0px 0.5px, rgba(0, 0, 0, 0.03) 0px 0.5px 1px 0px
     assert.deepEqual(at('0 0 0 1px rgb(59, 130, 246), 0 1px 2px rgba(0,0,0,.06)', 'none', 0.5), [
