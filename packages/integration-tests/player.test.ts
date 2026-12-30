@@ -9,7 +9,7 @@
 import assert from 'node:assert/strict';
 import { afterEach, describe, it } from 'node:test';
 import { Injector, runInInjectionContext } from '@angular/core';
-import { watchPlayer, type NativePlayer } from '@ng-native/expo/player';
+import { watchAudioPlayer, watchPlayer, type NativePlayer } from '@ng-native/expo/player';
 import { audioPlayer, audioRecorder } from '@ng-native/expo/audio';
 import { videoPlayer } from '@ng-native/expo/video';
 
@@ -298,6 +298,64 @@ describe('owning a player', () => {
     assert.equal(owned.state().status, 'error', 'an error wins over loading');
 
     injector.destroy();
+  });
+
+  it('keeps an audio player ended until it plays again, though expo-audio says it finished once', () => {
+    const native = player();
+    const { state } = watchAudioPlayer(native);
+    const stopped = {
+      playing: false,
+      mute: false,
+      duration: 120,
+      currentTime: 120,
+      isLoaded: true,
+      didJustFinish: false,
+      error: null,
+    };
+
+    native.emit('playbackStatusUpdate', stopped);
+    assert.equal(state().ended, false, 'stopped, and never finished');
+
+    native.emit('playbackStatusUpdate', { ...stopped, didJustFinish: true });
+    native.emit('playbackStatusUpdate', { ...stopped, mute: true });
+    assert.deepEqual([state().ended, state().muted], [true, true]);
+    native.emit('playbackStatusUpdate', { ...stopped, currentTime: 0 });
+    assert.equal(state().ended, true, 'rewound, and not playing yet');
+
+    native.emit('playbackStatusUpdate', { ...stopped, playing: true, currentTime: 1 });
+    assert.equal(state().ended, false);
+    native.emit('playbackStatusUpdate', { ...stopped, currentTime: 2 });
+    assert.equal(state().ended, false, 'paused partway');
+  });
+
+  it('clears an audio player ended when it is given another source, even one as long', () => {
+    const replaced: unknown[] = [];
+    const native = {
+      ...player(),
+      replace(this: unknown, source: unknown) {
+        replaced.push(this, source);
+      },
+    };
+    const { state } = watchAudioPlayer(native);
+    const finished = {
+      playing: false,
+      mute: false,
+      duration: 120,
+      currentTime: 120,
+      isLoaded: true,
+      didJustFinish: true,
+      error: null,
+    };
+
+    native.emit('playbackStatusUpdate', finished);
+    assert.equal(state().ended, true);
+
+    native.replace('next.mp3');
+    assert.deepEqual(replaced, [native, 'next.mp3'], 'the player still gets its source');
+    assert.equal(state().ended, false, 'before any status says so: iOS may send none yet');
+
+    native.emit('playbackStatusUpdate', { ...finished, currentTime: 0, didJustFinish: false });
+    assert.equal(state().ended, false, 'the next source has loaded, and is as long');
   });
 });
 

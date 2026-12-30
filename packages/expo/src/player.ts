@@ -30,6 +30,8 @@ export type PlayerStatus = 'idle' | 'loading' | 'readyToPlay' | 'error';
 export interface NativePlayer {
   addListener(event: string, listener: (payload: never) => void): { remove(): void };
   release?(): void;
+  /** Gives it another source. `expo-audio` has no event that says so. */
+  replace?(source: never, ...rest: never[]): void;
   /** Seconds between `timeUpdate` events. Zero, its default, means the event never fires. `expo-video` only. */
   timeUpdateEventInterval?: number;
   /** Read directly rather than from an event: `expo-audio`'s status carries no volume field. */
@@ -140,8 +142,8 @@ function listen<T>(player: NativePlayer, event: string, handler: (payload: T) =>
  *
  * `AudioPlayer` reports its whole state on `playbackStatusUpdate`, at the interval it was created
  * with, rather than splitting it across the several events `expo-video` uses - so unlike
- * `watchPlayer`, there is one listener, not several, and nothing to reset on a source change: the
- * next status update carries the new source's own state.
+ * `watchPlayer`, there is one listener, not several. No event says the source changed either, so
+ * `replace()` is wrapped to clear `ended`; the next status carries the rest of the new source's state.
  */
 export function watchAudioPlayer(player: NativePlayer | null): {
   state: Signal<PlayerState>;
@@ -151,7 +153,7 @@ export function watchAudioPlayer(player: NativePlayer | null): {
   if (!player) return { state: state.asReadonly(), stop: () => {} };
 
   const subscription = listen(player, 'playbackStatusUpdate', (status: NativeAudioStatus) =>
-    state.set({
+    state.update((last) => ({
       playing: status.playing,
       status: status.error !== null ? 'error' : status.isLoaded ? 'readyToPlay' : 'loading',
       currentTime: status.currentTime,
@@ -159,9 +161,20 @@ export function watchAudioPlayer(player: NativePlayer | null): {
       muted: status.mute,
       // Not on the status event; the player's own property is the current value.
       volume: player.volume ?? INITIAL.volume,
-      ended: status.didJustFinish,
-    }),
+      // Said once, as it finishes, so it is kept until the player plays again.
+      ended: status.didJustFinish || (last.ended && !status.playing),
+    })),
   );
+
+  // iOS may send no status for a new source until it has loaded, and then nothing in it tells the
+  // source from the old one, stopped and rewound.
+  const replace = player.replace;
+  if (replace) {
+    player.replace = (...args) => {
+      replace.apply(player, args);
+      state.update((last) => ({ ...last, ended: false }));
+    };
+  }
 
   return {
     state: state.asReadonly(),

@@ -79,9 +79,9 @@ Each returns a `Player<T>`:
   with nothing on screen.
 - **`state`** - a signal, updated from the player's own change events: `playing`, `status`
   (`'idle'`, `'loading'`, `'readyToPlay'`, `'error'`), `currentTime`, `duration`, `muted`,
-  `volume`, and `ended` (set once playback runs to the end, cleared when it starts again). Video
-  reports these across several named events; audio reports all of them together on one status
-  event, since that is how `expo-audio` emits them.
+  `volume`, and `ended` (set once playback runs to the end, cleared when it starts again or
+  gets another source). Video reports these across several named events; audio reports all of them
+  together on one status event, since that is how `expo-audio` emits them.
 
 ## `timeUpdate`
 
