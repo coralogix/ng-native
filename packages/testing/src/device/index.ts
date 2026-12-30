@@ -9,6 +9,7 @@ import {
   APP_BOOTSTRAP_LISTENER,
   ApplicationRef,
   createEnvironmentInjector,
+  ɵAfterRenderManager as AfterRenderManager,
   ɵEffectScheduler as EffectScheduler,
   ɵINJECTOR_SCOPE as INJECTOR_SCOPE,
   type ComponentRef,
@@ -75,6 +76,9 @@ export async function render<T>(
       { provide: INJECTOR_SCOPE, useValue: 'root' },
       // The host's ApplicationRef flushes its own scheduler when it runs change detection.
       { provide: EffectScheduler, useFactory: () => parent.get(EffectScheduler) },
+      // And its after-render hooks: `afterNextRender`, and the queue Angular runs `animate.enter`
+      // and `animate.leave` from, which would otherwise wait on a tick that never comes.
+      { provide: AfterRenderManager, useFactory: () => parent.get(AfterRenderManager) },
       ...(options.providers ?? []),
     ],
     parent,
