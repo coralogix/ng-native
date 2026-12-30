@@ -25,7 +25,9 @@ and `:host(<compound>)`. `:host-context(<compound>)`. `:first-child`, `:last-chi
 `:nth-child()` and `:nth-last-child()` (the `of <selector>` form is not supported).
 `:first-of-type`, `:last-of-type`, `:only-of-type`, `:nth-of-type()` and `:nth-last-of-type()`,
 which count the siblings with the element's own name. `:empty`.
-`:root`. `:disabled` (answered from the element's own `disabled` prop). `:focus` and `:active`,
+`:root`. `:disabled`, which a disabled `<pressable>`, `<touchable-opacity>`, `<native-button>`,
+`<switch>`, `<text-input>` or `PressBehavior` host matches, as a disabled `<button>` or `<input>`
+does in a browser, and a `readonly` or not `editable` field does not. `:focus` and `:active`,
 which the engine tracks itself from native focus, blur and press events. Every combinator CSS has
 works too: descendant (` `), child (`>`), next-sibling (`+`) and later-sibling (`~`).
 

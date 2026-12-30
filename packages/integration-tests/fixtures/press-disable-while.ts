@@ -18,6 +18,9 @@ import { Text } from '../../components/src/text.ts';
     :host([data-disabled]) {
       opacity: 0.5;
     }
+    :host(:disabled) {
+      margin-top: 3px;
+    }
   `,
 })
 export class LoadingButton {

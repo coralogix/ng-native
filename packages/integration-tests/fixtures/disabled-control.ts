@@ -1,4 +1,5 @@
 import { Component, signal } from '@angular/core';
+import { NativeButton } from '../../components/src/native-button.ts';
 import { Pressable } from '../../components/src/pressable.ts';
 import { Switch } from '../../components/src/switch.ts';
 import { Text } from '../../components/src/text.ts';
@@ -9,7 +10,7 @@ import { View } from '../../components/src/view.ts';
 /** A disabled control in every way a template can say so, and one that changes at runtime. */
 @Component({
   selector: 'x-disabled-control',
-  imports: [Pressable, Switch, Text, TextInput, TouchableOpacity, View],
+  imports: [NativeButton, Pressable, Switch, Text, TextInput, TouchableOpacity, View],
   template: `
     <view>
       <pressable testID="bound" accessibilityRole="button" class="p" [disabled]="true">
@@ -30,6 +31,10 @@ import { View } from '../../components/src/view.ts';
       </view>
       <touchable-opacity testID="fade" class="p" [disabled]="true"></touchable-opacity>
       <switch testID="switch" class="p" [disabled]="true" />
+      <text-input testID="input" class="p" [disabled]="off()" />
+      <text-input testID="input-not-editable" class="p" [editable]="false" />
+      <text-input testID="input-readonly" class="p" readonly />
+      <native-button testID="native" class="p" [disabled]="off()">Native</native-button>
       <text testID="text" class="p disabled:bg-gray-300" [disabled]="off()">Off</text>
       <text testID="pressable-text" class="p" pressable [disabled]="off()">Link</text>
       <text accessibilityRole="link" pressable [disabled]="off()">Terms</text>

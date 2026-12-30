@@ -28,6 +28,8 @@ import {
     <text testID="wins" pressable [disabled]="off()" [aria-disabled]="!off()">Wins</text>
     <pressable testID="own" [disabled]="off()" [aria-disabled]="!off()" />
     <native-button kind="cancel">Cancel</native-button>
+    <text-input testID="off-field" [disabled]="off()" />
+    <native-button testID="off-button" [disabled]="off()">Go</native-button>
   `,
 })
 export class ControlsApp {

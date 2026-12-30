@@ -227,6 +227,13 @@ function applyStyleObject(node: BrowserNode, value: unknown, clear: boolean): vo
 /** `ViewBase`'s own props: identical meaning on every element, whatever it committed as. */
 const VIEW_BASE_HANDLERS: Record<string, Handler> = {
   style: applyStyleObject,
+  // A control's `disabled`. On a `<button>` or an `<input>` it is the property, since the
+  // attribute disables one whatever its value; elsewhere the attribute, there only while true.
+  disabled: (n, v, c) => {
+    const off = !c && v === true;
+    if ('disabled' in el(n)) (el(n) as HTMLButtonElement).disabled = off;
+    else setOrRemove(n, 'disabled', '', !off);
+  },
   accessibilityLabel: (n, v, c) => setOrRemove(n, 'aria-label', v, c),
   accessibilityHint: (n, v, c) => setOrRemove(n, 'aria-description', v, c),
   accessibilityLabelledBy: (n, v, c) => setOrRemove(n, 'aria-labelledby', joinIfArray(v), c),
@@ -386,9 +393,6 @@ const SWITCH_HANDLERS: Record<string, Handler> = {
   },
   value: (n, v, c) => {
     (el(n) as HTMLInputElement).checked = !c && v === true;
-  },
-  disabled: (n, v, c) => {
-    (el(n) as HTMLInputElement).disabled = !c && v === true;
   },
 };
 

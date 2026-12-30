@@ -146,6 +146,33 @@ describe('a disabled <text pressable>', () => {
   });
 });
 
+describe('a control that is disabled, and one that is not', () => {
+  it('disables a real <input> and <button> while disabled, and never while enabled', async () => {
+    const { document, componentRef, applicationRef: appRef, app } = await bootstrapControls();
+    const find = (selector: string) => document.querySelector(selector) as HTMLButtonElement;
+    const field = find('[data-rn="text-input"]');
+    const cancel = find('[data-rn="native-button"]');
+    const controls = ['off-field', 'off-button'].map((id) => find(`[data-testid="${id}"]`));
+    const own = find('[data-testid="own"]');
+    assert.equal(field.disabled, false, 'a field never disabled');
+    assert.equal(cancel.disabled, false, 'a button never disabled');
+    for (const control of controls) assert.equal(control.disabled, true, control.tagName);
+    assert.equal(own.hasAttribute('disabled'), true, 'a disabled pressable');
+
+    app.off.set(false);
+    appRef.tick();
+    for (const control of controls) assert.equal(control.disabled, false, control.tagName);
+    assert.equal(own.hasAttribute('disabled'), false, 'an enabled pressable');
+
+    app.off.set(true);
+    appRef.tick();
+    for (const control of controls) assert.equal(control.disabled, true, control.tagName);
+    assert.equal(own.hasAttribute('disabled'), true);
+
+    componentRef.destroy();
+  });
+});
+
 describe('disabled and aria-disabled disagreeing', () => {
   it('writes the aria-disabled that disabled says, both ways', async () => {
     const { document, componentRef, applicationRef: appRef, app } = await bootstrapControls();
