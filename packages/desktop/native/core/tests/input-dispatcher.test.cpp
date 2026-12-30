@@ -596,6 +596,51 @@ TEST_CASE("a press that moves on a view with a drag item drags it out, and cance
   CHECK(only(f.input.events, "touch move").size() == 1);
 }
 
+TEST_CASE("a press on a drag region moves the window, and one on a view in it that takes clicks stays a press") {
+  Fixture f;
+  setProps(f.tree, 2, desktopView(folly::dynamic::object("appRegion", "drag")));
+  std::vector<int> moves;
+  f.input.onWindowDrag = [&](const ngn::PointerInput &input) { moves.push_back(input.clickCount); };
+  auto press = [&](Point p, int buttons = 1, int clicks = 1) {
+    auto input = Fixture::at(p);
+    input.buttons = buttons;
+    input.clickCount = clicks;
+    f.input.pointerDown(input);
+    f.input.pointerUp(input);
+  };
+
+  // On the region, and on a plain view in it: the window has the press, and the views see none.
+  press({15, 15});
+  press({35, 35});
+  CHECK(moves == std::vector<int>{1, 1});
+  CHECK(only(f.input.events, "touch").empty());
+  // The second click of a double-click is the title bar's, for the backend to act on.
+  press({15, 15}, 1, 2);
+  CHECK(moves == std::vector<int>{1, 1, 2});
+
+  // A secondary press is the view's, for its context menu.
+  moves.clear();
+  press({15, 15}, 2);
+  CHECK(moves.empty());
+  CHECK(only(f.input.events, "touch start").size() == 1);
+
+  // A focusable view in the region (a pressable) takes its own clicks; so does one marked no-drag.
+  setProps(f.tree, 3, desktopView(folly::dynamic::object("focusable", true)));
+  press({35, 35});
+  setProps(f.tree, 3, desktopView(folly::dynamic::object("appRegion", "no-drag")));
+  press({35, 35});
+  CHECK(moves.empty());
+  CHECK(only(f.input.events, "touch start").size() == 3);
+
+  // Outside the region, and with no backend to move the window, a press is a press.
+  press({120, 120});
+  setProps(f.tree, 3, desktopView(folly::dynamic::object()));
+  f.input.onWindowDrag = nullptr;
+  press({35, 35});
+  CHECK(moves.empty());
+  CHECK(only(f.input.events, "touch start").size() == 5);
+}
+
 TEST_CASE("a gesture handler sees the press, its moves and the pointer's hover, and one that activates cancels JavaScript's touch") {
   Fixture f;
   ngn::Gestures gestures(f.tree, nullptr);

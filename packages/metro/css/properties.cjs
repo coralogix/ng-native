@@ -2113,6 +2113,7 @@ const TRANSLATORS = new Map([
   ['scrollbar-width', scrollbarWidth],
   ['scrollbar-gutter', scrollbarGutter],
   ['scrollbar-color', scrollbarColor],
+  ['app-region', appRegion],
   ['corner-shape', cornerShape],
   ['font-weight', fontWeight],
 ]);
@@ -2215,6 +2216,21 @@ function scrollbarColor(property, value, out) {
   }
   // Not `scrollbarColor`: a prop named as a colour is read as one on its way to native.
   out.scrollbarsHidden = hidden;
+}
+
+/**
+ * `app-region`, for a desktop host: a press on a `drag` view moves the window and a double-click
+ * there does what the title bar's does, while a `no-drag` view inside one, or one that takes
+ * clicks, keeps its own. iOS and Android have no window to move.
+ */
+function appRegion(property, value, out) {
+  const word = typeof value === 'string' ? value : keyword(value, property);
+  if (!['drag', 'no-drag', 'none'].includes(word)) {
+    throw new CssUnsupported(
+      `${property}: ${word} is not supported. Native has drag, no-drag and none.`,
+    );
+  }
+  out.appRegion = word;
 }
 
 /**

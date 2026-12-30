@@ -235,6 +235,9 @@ struct SourceList {
 // The source lists among `parent`'s children: one for each run of neighbouring sections.
 std::vector<SourceList> sourceLists(const ViewTree &tree, Tag parent);
 
+// Whether a view takes a click itself: a focusable view (a pressable, a control) or a text input.
+bool takesClick(const ViewTree::Node &node);
+
 // Whether a click on `chain` (a hit test from a custom row's root, root first) is for the row's
 // content rather than for selecting the row: something under the root takes it, a focusable view
 // (a pressable, a control) or a text input.

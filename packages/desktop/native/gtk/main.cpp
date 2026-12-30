@@ -713,6 +713,7 @@ int main(int argc, char *argv[]) {
   gHost.input->onDragOut = [](facebook::react::Tag tag, const ngn::PointerInput &, const ngn::DragOutItem &item) {
     ngn::gtk::dragOutOfPointer(gHost.backend->view(tag), item);
   };
+  gHost.input->onWindowDrag = [](const ngn::PointerInput &input) { ngn::gtk::moveWindowOfPointer(input); };
 
   int width = static_cast<int>(ngn::kDefaultWindowWidth), height = static_cast<int>(ngn::kDefaultWindowHeight);
   gHost.appWindow = adw_application_window_new(gHost.application);
