@@ -1,4 +1,5 @@
 #include "ngn/text-input.h"
+#include "ngn/default-menu.h"
 #include "ngn/desktop-view-props.h"
 
 #include <react/renderer/components/iostextinput/conversions.h>
@@ -11,6 +12,13 @@
 using namespace facebook::react;
 
 namespace ngn {
+
+void sendKeyPress(const TextInputEventEmitter &emitter, const std::string &key, int eventCount, unsigned modifiers) {
+  emitter.dispatchEvent(
+      "keyPress",
+      folly::dynamic::object("key", key)("eventCount", eventCount)("shiftKey", (modifiers & Shift) != 0)(
+          "altKey", (modifiers & Option) != 0)("ctrlKey", (modifiers & Control) != 0)("metaKey", (modifiers & Command) != 0));
+}
 
 extern const char DesktopTextInputComponentName[] = "TextInput";
 
@@ -26,7 +34,10 @@ DesktopTextInputProps::DesktopTextInputProps(
           context, rawProps, "accessibilityDescribedBy", sourceProps.accessibilityDescribedBy, {})),
       aria(parseAriaFields(context, sourceProps.aria, rawProps)),
       fontSmoothing(
-          convertRawProp(context, rawProps, "fontSmoothing", sourceProps.fontSmoothing, FontSmoothing::Auto)) {}
+          convertRawProp(context, rawProps, "fontSmoothing", sourceProps.fontSmoothing, FontSmoothing::Auto)),
+      onKeyDown(convertRawProp(context, rawProps, "onKeyDown", sourceProps.onKeyDown, false)),
+      onKeyUp(convertRawProp(context, rawProps, "onKeyUp", sourceProps.onKeyUp, false)),
+      handledKeys(convertRawProp(context, rawProps, "handledKeys", sourceProps.handledKeys, folly::dynamic(nullptr))) {}
 
 namespace {
 

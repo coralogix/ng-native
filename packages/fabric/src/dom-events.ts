@@ -1,7 +1,7 @@
 /**
  * The DOM events a template can bind on an element that a host sends under another name: the
- * mouse events as React Native's pointer events, and `dblclick`, `contextmenu` and `wheel` as
- * element events of a desktop host. A binding of any other name listens for the engine event of
+ * mouse events as React Native's pointer events, and `dblclick`, `contextmenu`, `wheel`, `keydown`
+ * and `keyup` as element events of a desktop host. A binding of any other name listens for the engine event of
  * its own name, `(scroll)` for `topScroll`.
  *
  * `@ng-native/metro`'s `dom-events.cjs` is the build-time table the lint rule and the build
@@ -16,6 +16,8 @@ export const DOM_EVENT_TYPES: Readonly<Record<string, string>> = {
   dblclick: 'topDoubleClick',
   contextmenu: 'topContextMenu',
   wheel: 'topWheel',
+  keydown: 'topKeyDown',
+  keyup: 'topKeyUp',
 };
 
 /** The mouse events, which a finger's pointer events are not. */

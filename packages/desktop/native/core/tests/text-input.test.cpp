@@ -1,3 +1,4 @@
+#include "ngn/desktop-view-props.h"
 #include "ngn/text-input.h"
 
 #include <doctest/doctest.h>
@@ -242,4 +243,15 @@ TEST_CASE("newSelection applies a selection prop only when it is new, start befo
   mixed.selection = facebook::react::Selection{-2, 4};
   CHECK(ngn::newSelection(nullptr, negative) == std::make_pair(0, 0));
   CHECK(ngn::newSelection(nullptr, mixed) == std::make_pair(0, 4));
+}
+
+TEST_CASE("a text input's key event opt-ins and handled keys are its desktop props") {
+  Parser p;
+  auto chords = folly::dynamic::array(folly::dynamic::object("key", "Enter"));
+  auto props = p.clone(nullptr, folly::dynamic::object("onKeyDown", true)("handledKeys", chords));
+  auto desktop = ngn::desktopProps(*props);
+  CHECK(desktop.onKeyDown);
+  CHECK_FALSE(desktop.onKeyUp);
+  CHECK(desktop.handledKeys == chords);
+  CHECK(ngn::desktopProps(*p.clone(props, folly::dynamic::object("handledKeys", nullptr))).handledKeys.isNull());
 }

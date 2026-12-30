@@ -5,6 +5,7 @@
 #include "ngn/app-menus.h"
 #include "ngn/file-system.h"
 
+#include <unordered_map>
 #include <unordered_set>
 
 #include <react/renderer/components/view/TouchEventEmitter.h>
@@ -193,19 +194,7 @@ bool InputDispatcher::activate(SurfaceId surfaceId, Tag tag) {
   if (press_ || node == nullptr) {
     return false;
   }
-  // The container whose root is nearest above the view: a popover's, not the window's.
-  std::optional<ContainerId> holder;
-  size_t nearest = 0;
-  for (const auto &[id, container] : containers_) {
-    if (container.surfaceId != surfaceId) {
-      continue;
-    }
-    auto chain = tree_.chain(tag, container.root);
-    if (!chain.empty() && (!holder || chain.size() < nearest)) {
-      holder = id;
-      nearest = chain.size();
-    }
-  }
+  auto holder = holderOf(surfaceId, tag);
   if (!holder) {
     return false;
   }
@@ -220,6 +209,118 @@ bool InputDispatcher::activate(SurfaceId surfaceId, Tag tag) {
   sendTouch(TouchPhase::End, input);
   press_.reset();
   return true;
+}
+
+namespace {
+
+std::string codeIn(const std::unordered_map<unsigned, std::string> &codes, unsigned keyCode) {
+  auto it = codes.find(keyCode);
+  return it == codes.end() ? std::string() : it->second;
+}
+
+} // namespace
+
+std::string macKeyCode(unsigned keyCode) {
+  static const std::unordered_map<unsigned, std::string> codes{
+      {0, "KeyA"}, {1, "KeyS"}, {2, "KeyD"}, {3, "KeyF"}, {4, "KeyH"}, {5, "KeyG"}, {6, "KeyZ"}, {7, "KeyX"},
+      {8, "KeyC"}, {9, "KeyV"}, {10, "IntlBackslash"}, {11, "KeyB"}, {12, "KeyQ"}, {13, "KeyW"}, {14, "KeyE"},
+      {15, "KeyR"}, {16, "KeyY"}, {17, "KeyT"}, {18, "Digit1"}, {19, "Digit2"}, {20, "Digit3"}, {21, "Digit4"},
+      {22, "Digit6"}, {23, "Digit5"}, {24, "Equal"}, {25, "Digit9"}, {26, "Digit7"}, {27, "Minus"}, {28, "Digit8"},
+      {29, "Digit0"}, {30, "BracketRight"}, {31, "KeyO"}, {32, "KeyU"}, {33, "BracketLeft"}, {34, "KeyI"},
+      {35, "KeyP"}, {36, "Enter"}, {37, "KeyL"}, {38, "KeyJ"}, {39, "Quote"}, {40, "KeyK"}, {41, "Semicolon"},
+      {42, "Backslash"}, {43, "Comma"}, {44, "Slash"}, {45, "KeyN"}, {46, "KeyM"}, {47, "Period"}, {48, "Tab"},
+      {49, "Space"}, {50, "Backquote"}, {51, "Backspace"}, {53, "Escape"}, {54, "MetaRight"}, {55, "MetaLeft"},
+      {56, "ShiftLeft"}, {57, "CapsLock"}, {58, "AltLeft"}, {59, "ControlLeft"}, {60, "ShiftRight"},
+      {61, "AltRight"}, {62, "ControlRight"}, {63, "Fn"}, {64, "F17"}, {65, "NumpadDecimal"}, {67, "NumpadMultiply"},
+      {69, "NumpadAdd"}, {71, "NumLock"}, {75, "NumpadDivide"}, {76, "NumpadEnter"}, {78, "NumpadSubtract"},
+      {79, "F18"}, {80, "F19"}, {81, "NumpadEqual"}, {82, "Numpad0"}, {83, "Numpad1"}, {84, "Numpad2"},
+      {85, "Numpad3"}, {86, "Numpad4"}, {87, "Numpad5"}, {88, "Numpad6"}, {89, "Numpad7"}, {90, "F20"},
+      {91, "Numpad8"}, {92, "Numpad9"}, {93, "IntlYen"}, {94, "IntlRo"}, {95, "NumpadComma"}, {96, "F5"}, {97, "F6"},
+      {98, "F7"}, {99, "F3"}, {100, "F8"}, {101, "F9"}, {102, "Lang2"}, {103, "F11"}, {104, "Lang1"}, {105, "F13"},
+      {106, "F16"}, {107, "F14"}, {109, "F10"}, {110, "ContextMenu"}, {111, "F12"}, {113, "F15"}, {114, "Insert"},
+      {115, "Home"}, {116, "PageUp"}, {117, "Delete"}, {118, "F4"}, {119, "End"}, {120, "F2"}, {121, "PageDown"},
+      {122, "F1"}, {123, "ArrowLeft"}, {124, "ArrowRight"}, {125, "ArrowDown"}, {126, "ArrowUp"},
+  };
+  return codeIn(codes, keyCode);
+}
+
+std::string evdevKeyCode(unsigned keyCode) {
+  static const std::unordered_map<unsigned, std::string> codes{
+      {1, "Escape"}, {2, "Digit1"}, {3, "Digit2"}, {4, "Digit3"}, {5, "Digit4"}, {6, "Digit5"}, {7, "Digit6"},
+      {8, "Digit7"}, {9, "Digit8"}, {10, "Digit9"}, {11, "Digit0"}, {12, "Minus"}, {13, "Equal"}, {14, "Backspace"},
+      {15, "Tab"}, {16, "KeyQ"}, {17, "KeyW"}, {18, "KeyE"}, {19, "KeyR"}, {20, "KeyT"}, {21, "KeyY"}, {22, "KeyU"},
+      {23, "KeyI"}, {24, "KeyO"}, {25, "KeyP"}, {26, "BracketLeft"}, {27, "BracketRight"}, {28, "Enter"},
+      {29, "ControlLeft"}, {30, "KeyA"}, {31, "KeyS"}, {32, "KeyD"}, {33, "KeyF"}, {34, "KeyG"}, {35, "KeyH"},
+      {36, "KeyJ"}, {37, "KeyK"}, {38, "KeyL"}, {39, "Semicolon"}, {40, "Quote"}, {41, "Backquote"},
+      {42, "ShiftLeft"}, {43, "Backslash"}, {44, "KeyZ"}, {45, "KeyX"}, {46, "KeyC"}, {47, "KeyV"}, {48, "KeyB"},
+      {49, "KeyN"}, {50, "KeyM"}, {51, "Comma"}, {52, "Period"}, {53, "Slash"}, {54, "ShiftRight"},
+      {55, "NumpadMultiply"}, {56, "AltLeft"}, {57, "Space"}, {58, "CapsLock"}, {59, "F1"}, {60, "F2"}, {61, "F3"},
+      {62, "F4"}, {63, "F5"}, {64, "F6"}, {65, "F7"}, {66, "F8"}, {67, "F9"}, {68, "F10"}, {69, "NumLock"},
+      {70, "ScrollLock"}, {71, "Numpad7"}, {72, "Numpad8"}, {73, "Numpad9"}, {74, "NumpadSubtract"}, {75, "Numpad4"},
+      {76, "Numpad5"}, {77, "Numpad6"}, {78, "NumpadAdd"}, {79, "Numpad1"}, {80, "Numpad2"}, {81, "Numpad3"},
+      {82, "Numpad0"}, {83, "NumpadDecimal"}, {86, "IntlBackslash"}, {87, "F11"}, {88, "F12"}, {89, "IntlRo"},
+      {96, "NumpadEnter"}, {97, "ControlRight"}, {98, "NumpadDivide"}, {99, "PrintScreen"}, {100, "AltRight"},
+      {102, "Home"}, {103, "ArrowUp"}, {104, "PageUp"}, {105, "ArrowLeft"}, {106, "ArrowRight"}, {107, "End"},
+      {108, "ArrowDown"}, {109, "PageDown"}, {110, "Insert"}, {111, "Delete"}, {117, "NumpadEqual"}, {119, "Pause"},
+      {121, "NumpadComma"}, {124, "IntlYen"}, {125, "MetaLeft"}, {126, "MetaRight"}, {127, "ContextMenu"},
+      {183, "F13"}, {184, "F14"}, {185, "F15"}, {186, "F16"}, {187, "F17"}, {188, "F18"}, {189, "F19"}, {190, "F20"},
+      {191, "F21"}, {192, "F22"}, {193, "F23"}, {194, "F24"},
+  };
+  return codeIn(codes, keyCode);
+}
+
+std::optional<ContainerId> InputDispatcher::holderOf(SurfaceId surfaceId, Tag tag) const {
+  std::optional<ContainerId> holder;
+  size_t nearest = 0;
+  for (const auto &[id, container] : containers_) {
+    if (container.surfaceId != surfaceId) {
+      continue;
+    }
+    auto chain = tree_.chain(tag, container.root);
+    if (!chain.empty() && (!holder || chain.size() < nearest)) {
+      holder = id;
+      nearest = chain.size();
+    }
+  }
+  return holder;
+}
+
+bool InputDispatcher::key(SurfaceId surfaceId, Tag tag, bool down, const KeyInput &input) {
+  const std::string &id = input.code.empty() ? input.chord.key : input.code;
+  auto wasDown = pressedKeys_.find(id);
+  bool repeat = input.repeat.value_or(wasDown != pressedKeys_.end());
+  bool handled = false;
+  if (!down) {
+    if (wasDown == pressedKeys_.end()) {
+      return false;
+    }
+    handled = wasDown->second;
+    pressedKeys_.erase(wasDown);
+  }
+  auto holder = holderOf(surfaceId, tag);
+  if (!holder) {
+    return handled;
+  }
+  const auto &container = containers_[*holder];
+  auto chain = tree_.chain(tag, container.root);
+  unsigned held = input.chord.modifiers;
+  folly::dynamic payload = folly::dynamic::object("key", input.chord.key)("code", input.code)(
+      "shiftKey", (held & Shift) != 0)("altKey", (held & Option) != 0)("ctrlKey", (held & Control) != 0)(
+      "metaKey", (held & Command) != 0)("repeat", repeat);
+  sendElementEvent(container, chain, down ? &DesktopProps::onKeyDown : &DesktopProps::onKeyUp, down ? "keyDown" : "keyUp",
+                   std::move(payload));
+  if (!down) {
+    return handled;
+  }
+  KeyChord pressed{.key = normalKey(input.chord.key), .modifiers = held};
+  handled = std::any_of(chain.begin(), chain.end(), [&](Tag it) {
+    const auto *node = tree_.find(it);
+    auto chords = node && node->view.props ? desktopProps(*node->view.props).handledKeys : folly::dynamic(nullptr);
+    return chords.isArray() &&
+           std::any_of(chords.begin(), chords.end(), [&](const folly::dynamic &chord) { return parseChord(chord) == pressed; });
+  });
+  pressedKeys_[id] = handled;
+  return handled;
 }
 
 void InputDispatcher::pointerLeave(SurfaceId surfaceId, const PointerInput &input) {

@@ -47,6 +47,7 @@
 #include "secret-store.h"
 #include "status-notifier.h"
 #include "surface-input.h"
+#include "text-field.h"
 #include "system-access.h"
 #include "view-widget.h"
 #include "window-scale.h"
@@ -475,6 +476,24 @@ void runMenuItem(const ngn::MenuItem &item, GtkWindow *window) {
   gHost.menus->choose(item, window ? surfaceOfWindow(window) : std::nullopt);
 }
 
+// A key down or up on the window's focused view, as `(keydown)` or `(keyup)` (InputDispatcher::key):
+// the nearest view at or above the focus, so a text input's for its editor. A key down an input
+// method takes while it composes is the input method's, and so is its key up. GTK does not say
+// which presses repeat, so the dispatcher tells from the keys it holds down.
+bool sendKey(GtkWindow *window, const ngn::KeyChord &chord, guint keycode, bool down) {
+  for (GtkWidget *w = gtk_root_get_focus(GTK_ROOT(window)); w; w = gtk_widget_get_parent(w)) {
+    if (auto *view = ngn::gtk::viewData(w)) {
+      if (down && view->field && view->field->composing) {
+        return false;
+      }
+      // GDK's hardware keycode is the evdev code less 8, X11's offset, under Wayland too.
+      ngn::KeyInput input{.chord = chord, .code = keycode >= 8 ? ngn::evdevKeyCode(keycode - 8) : ""};
+      return gHost.input->key(view->surfaceId, view->tag, down, input);
+    }
+  }
+  return false;
+}
+
 // A window holding the app's surfaces: its menus, and its keys and side buttons routed as
 // menus.h's KeyRouting orders them.
 void routeWindow(GtkWidget *surfaceWidget) {
@@ -484,9 +503,12 @@ void routeWindow(GtkWidget *surfaceWidget) {
   }
   g_object_set_data(G_OBJECT(window), "ngn-keys", GINT_TO_POINTER(1));
   ngn::gtk::trackFocus(window);
+  // A key let go while another window has the keyboard is never heard here.
+  g_signal_connect(window, "notify::is-active", G_CALLBACK(+[](GObject *, GParamSpec *, gpointer) { gHost.input->releaseKeys(); }), nullptr);
   gHost.gtkMenus->attach(surfaceWidget);
   ngn::gtk::routeKeys(window, std::make_shared<ngn::gtk::KeyRouting>(ngn::gtk::KeyRouting{
       .shortcut = [](const ngn::KeyChord &chord, bool text) { return gHost.menus->keyDown(chord, text); },
+      .key = sendKey,
       .focus = [](GtkWindow *window, guint keyval, GdkModifierType state) {
         return ngn::gtk::moveFocusByKey(window, keyval, state, *gHost.backend, gHost.mounting->tree());
       },

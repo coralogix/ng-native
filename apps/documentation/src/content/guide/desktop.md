@@ -47,8 +47,9 @@ These work on both macOS and Linux, except where they say otherwise:
   beside it as a rounded card on the sidebar's backdrop. See
   [Sidebar](/packages/components/sidebar).
 - **The mouse and keyboard.** `:hover`, `:focus-visible`, `cursor`, `(mouseenter)`,
-  `(dblclick)`, `(contextmenu)` and Tab order all work, `<native-button>` is an AppKit or GTK
-  button, and `tooltip="Hide the sidebar"` on a view names an icon button for a resting pointer.
+  `(dblclick)`, `(contextmenu)`, `(keydown)` and Tab order all work, `<native-button>` is an
+  AppKit or GTK button, and `tooltip="Hide the sidebar"` on a view names an icon button for a
+  resting pointer.
 - **Drag and drop.** `(fileDrop)` takes files, text and urls dragged onto a view, and `[dragItem]`
   lets a view be dragged out. See [Drag and drop](/packages/components/drag-and-drop).
 - **The system.** A [tray icon](/packages/device/dock), on Linux where the desktop shows them, and

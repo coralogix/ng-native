@@ -10,7 +10,8 @@
 //   and passes the move on only when a view in the path listens for it.
 // - Double click, context menu and wheel are the element events `doubleClick`, `contextMenu` and
 //   `wheel`, sent to the deepest view when it or an ancestor opts in through its desktop props
-//   (desktop-view-props.h). The engine bubbles them up from there.
+//   (desktop-view-props.h). The engine bubbles them up from there. A key is `keyDown` or `keyUp`
+//   on the focused view, which the backend names, in the same way.
 //
 // - A drag of files, text or urls goes to the nearest view under it whose `fileDrop` prop is true,
 //   as `dropEnter` when it comes over that view, `dropLeave` when it goes off it without dropping
@@ -41,6 +42,7 @@
 #include <map>
 #include <optional>
 #include <string>
+#include <unordered_map>
 #include <vector>
 
 namespace ngn {
@@ -77,6 +79,20 @@ std::optional<DragOutItem> dragItemOf(const folly::dynamic &prop, const FileAcce
 
 // How far a press moves before it becomes a drag, in points (AppKit's own threshold).
 constexpr float kDragThreshold = 4;
+
+// A key pressed or released on the focused view: its chord (the key as the web names it, and the
+// modifiers held), the physical key as `KeyboardEvent.code` names it, and whether it repeats, or
+// none for a backend that cannot tell (a press of a key already down then repeats).
+struct KeyInput {
+  KeyChord chord;
+  std::string code;
+  std::optional<bool> repeat;
+};
+
+// `KeyboardEvent.code` for the physical key with AppKit's `keyCode` (a `kVK_` constant), and for
+// Linux's evdev key code (GDK's hardware keycode less 8). Empty for a key the web names no code for.
+std::string macKeyCode(unsigned keyCode);
+std::string evdevKeyCode(unsigned keyCode);
 
 class InputDispatcher : public InputSink {
  public:
@@ -116,6 +132,16 @@ class InputDispatcher : public InputSink {
   // the container of `surfaceId` nearest to it. False when no container holds it or a press is
   // already down.
   bool activate(SurfaceId surfaceId, Tag tag);
+  // A key down or up on the focused view `tag` of `surfaceId`: `keyDown` or `keyUp` with
+  // `{ key, code, shiftKey, altKey, ctrlKey, metaKey, repeat }` when it or an ancestor listens
+  // (`onKeyDown`, `onKeyUp`), as the engine bubbles it up from there. True for a key down whose
+  // chord the view or an ancestor names in `handledKeys`, exactly: the backend then does nothing
+  // else with the key, as a web page's `preventDefault()` keeps it from the browser. A key up goes
+  // only after a key down sent here, so one whose press went to a shortcut or an input method does
+  // not, and is handled when its press was.
+  bool key(SurfaceId surfaceId, Tag tag, bool down, const KeyInput &input);
+  // Forgets the keys held down, as their releases go elsewhere: when a window loses the keyboard.
+  void releaseKeys() { pressedKeys_.clear(); }
 
   // After a transaction: the views under a still pointer may have changed what cursor they ask
   // for.
@@ -136,7 +162,7 @@ class InputDispatcher : public InputSink {
   virtual void emitTouch(TouchPhase phase, const ViewTree::Node &target, const facebook::react::TouchEvent &event);
   virtual void emitPointer(PointerKind kind, const ViewTree::Node &node, const facebook::react::PointerEvent &event);
   // `name` without React Native's `top` prefix: `doubleClick`, `contextMenu`, `contextMenuSelect`,
-  // `wheel`, `dropEnter`, `dropLeave` or `dropPerform`.
+  // `wheel`, `keyDown`, `keyUp`, `dropEnter`, `dropLeave` or `dropPerform`.
   virtual void emitElementEvent(const ViewTree::Node &node, const std::string &name, folly::dynamic payload);
 
  private:
@@ -153,6 +179,8 @@ class InputDispatcher : public InputSink {
   // Whether a drag out starts from this move of the press; true when it did.
   bool startDragOut(const PointerInput &input);
 
+  // The container of `surfaceId` whose root is nearest above `tag`: a popover's, not the window's.
+  std::optional<ContainerId> holderOf(SurfaceId surfaceId, Tag tag) const;
   void updateHover(const Container &container, std::vector<Tag> chain, const PointerInput &input);
   void sendTouch(TouchPhase phase, const PointerInput &input);
   // Sends an element event to the deepest view of `chain` when it or an ancestor opted in.
@@ -196,6 +224,9 @@ class InputDispatcher : public InputSink {
   bool draggingOut_{false};
   // The surface the pointer is over, if any, and the cursor last asked for.
   std::optional<SurfaceId> pointerSurface_;
+  // The keys down whose press went to a view, by `code` (or key, for a key with none): whether the
+  // press was handled.
+  std::unordered_map<std::string, bool> pressedKeys_;
   std::optional<Cursor> cursor_;
   // The view a drag is over, and the container it came through.
   struct DropTarget {

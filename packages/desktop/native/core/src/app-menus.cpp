@@ -49,13 +49,6 @@ MenuCommand roleCommand(const std::string &role) {
   return it == commands.end() ? MenuCommand::AppItem : it->second;
 }
 
-std::string normalKey(std::string key) {
-  if (key.size() == 1) {
-    key[0] = static_cast<char>(std::tolower(static_cast<unsigned char>(key[0])));
-  }
-  return key;
-}
-
 MenuItem parseItem(const folly::dynamic &entry) {
   if (!entry.isObject() || flag(entry, "separator")) {
     return MenuItem{.separator = true};
@@ -98,6 +91,13 @@ const char *directionName(NavigationDirection direction) {
 }
 
 } // namespace
+
+std::string normalKey(std::string key) {
+  if (key.size() == 1) {
+    key[0] = static_cast<char>(std::tolower(static_cast<unsigned char>(key[0])));
+  }
+  return key;
+}
 
 bool editingChord(const KeyChord &chord, const HostOs &os) {
   static const std::vector<std::string> keys{"z", "x", "c", "v", "a"};

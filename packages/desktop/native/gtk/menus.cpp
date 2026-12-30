@@ -379,7 +379,7 @@ void routeKeys(GtkWindow *window, std::shared_ptr<KeyRouting> routing) {
   GtkEventController *first = gtk_event_controller_key_new();
   gtk_event_controller_set_propagation_phase(first, GTK_PHASE_CAPTURE);
   g_signal_connect_data(
-      first, "key-pressed", G_CALLBACK(+[](GtkEventControllerKey *c, guint keyval, guint, GdkModifierType state, gpointer data) -> gboolean {
+      first, "key-pressed", G_CALLBACK(+[](GtkEventControllerKey *c, guint keyval, guint keycode, GdkModifierType state, gpointer data) -> gboolean {
         auto *routing = static_cast<std::shared_ptr<KeyRouting> *>(data)->get();
         auto *window = GTK_WINDOW(gtk_event_controller_get_widget(GTK_EVENT_CONTROLLER(c)));
         // The browser keys some keyboards have go back and forward too.
@@ -402,9 +402,12 @@ void routeKeys(GtkWindow *window, std::shared_ptr<KeyRouting> routing) {
         if (routing->shortcut && routing->shortcut(chord, text)) {
           return TRUE;
         }
+        if (routing->key && routing->key(window, chord, keycode, true)) {
+          return TRUE;
+        }
         // A focused input's (keyPress) for Tab and Shift-Tab, which the focus keys take before it.
         if ((keyval == GDK_KEY_Tab || keyval == GDK_KEY_ISO_Left_Tab) && !(state & (GDK_CONTROL_MASK | GDK_ALT_MASK))) {
-          sendTabKeyPress(window);
+          sendTabKeyPress(window, state);
         }
         if (routing->focus && routing->focus(window, keyval, state)) {
           return TRUE;
@@ -420,6 +423,16 @@ void routeKeys(GtkWindow *window, std::shared_ptr<KeyRouting> routing) {
         }
         routing->choose(*item, window);
         return TRUE;
+      }),
+      new std::shared_ptr<KeyRouting>(routing), [](gpointer data, GClosure *) { delete static_cast<std::shared_ptr<KeyRouting> *>(data); },
+      GConnectFlags(0));
+  g_signal_connect_data(
+      first, "key-released", G_CALLBACK(+[](GtkEventControllerKey *c, guint keyval, guint keycode, GdkModifierType state, gpointer data) {
+        auto *routing = static_cast<std::shared_ptr<KeyRouting> *>(data)->get();
+        auto chord = chordOf(keyval, static_cast<GdkModifierType>(state & gtk_accelerator_get_default_mod_mask()));
+        if (routing->key && !chord.key.empty() && !(state & GDK_SUPER_MASK)) {
+          routing->key(GTK_WINDOW(gtk_event_controller_get_widget(GTK_EVENT_CONTROLLER(c))), chord, keycode, false);
+        }
       }),
       new std::shared_ptr<KeyRouting>(routing), [](gpointer data, GClosure *) { delete static_cast<std::shared_ptr<KeyRouting> *>(data); },
       GConnectFlags(0));
