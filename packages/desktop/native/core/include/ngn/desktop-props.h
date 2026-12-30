@@ -7,6 +7,10 @@
 #include <folly/dynamic.h>
 #include <react/renderer/components/view/primitives.h>
 #include <react/renderer/core/ReactPrimitives.h>
+#include <react/renderer/graphics/BackgroundImage.h>
+#include <react/renderer/graphics/BackgroundPosition.h>
+#include <react/renderer/graphics/BackgroundRepeat.h>
+#include <react/renderer/graphics/BackgroundSize.h>
 
 #include <optional>
 #include <string>
@@ -87,6 +91,17 @@ struct DesktopProps {
   // A Paragraph's and a native control's that draws text, such as the search field. The engine
   // commits it on macOS alone.
   FontSmoothing fontSmoothing{FontSmoothing::Auto};
+  // CSS's `clip-path` as the engine commits it (`experimental_clipPath`, view-box.h clipShape), or
+  // null for none.
+  folly::dynamic clipPath{nullptr};
+  // CSS's `mask-image`, `mask-size`, `mask-position` and `mask-repeat`: gradient layers placed in
+  // the border box, in the forms a background image takes. No layers is no mask. A size or a
+  // position can also be calc() of a share and points, as `[percent, points]`, which React
+  // Native's own forms have no room for, so they are kept as committed (view-box.h maskLayers).
+  std::vector<facebook::react::BackgroundImage> maskImage;
+  folly::dynamic maskSize{nullptr};
+  folly::dynamic maskPosition{nullptr};
+  std::vector<facebook::react::BackgroundRepeat> maskRepeat;
 
   bool operator==(const DesktopProps &other) const = default;
 };
@@ -101,7 +116,7 @@ struct HasDesktopProps {
 inline bool formsStackingContext(const DesktopProps &props) {
   return props.focusable.value_or(false) || props.tabIndex.has_value() || props.cursor.has_value() ||
       !props.role.empty() || !props.tooltip.empty() || !props.accessibilityDescribedBy.empty() || props.onDoubleClick || props.onContextMenu || props.onWheel || props.fileDrop || !props.dragItem.isNull() ||
-      !props.contextMenu.isNull();
+      !props.contextMenu.isNull() || !props.clipPath.isNull() || !props.maskImage.empty();
 }
 
 } // namespace ngn

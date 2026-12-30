@@ -12,6 +12,7 @@ import gradientsSource from '@ng-native/metro/css/gradients.cjs?raw';
 import propertiesSource from '@ng-native/metro/css/properties.cjs?raw';
 import shorthandsSource from '@ng-native/metro/css/shorthands.cjs?raw';
 import maskSource from '@ng-native/metro/css/mask.cjs?raw';
+import clipMaskSource from '@ng-native/metro/css/clip-mask.cjs?raw';
 import backgroundUrlSource from '@ng-native/metro/css/background-url.cjs?raw';
 import fontTokenSource from '@ng-native/metro/css/font-token.cjs?raw';
 import valuesSource from '@ng-native/metro/css/values.cjs?raw';
@@ -27,6 +28,7 @@ export const SOURCES: Readonly<Record<string, string>> = {
   './gradients.cjs': gradientsSource,
   './shorthands.cjs': shorthandsSource,
   './mask.cjs': maskSource,
+  './clip-mask.cjs': clipMaskSource,
   './background-url.cjs': backgroundUrlSource,
   './font-token.cjs': fontTokenSource,
   './filters.cjs': filtersSource,

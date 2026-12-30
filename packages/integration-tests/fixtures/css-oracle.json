@@ -6319,6 +6319,231 @@
     }
   },
   {
+    "name": "clip-path: circle(5px at 100% 100%) over circle(1px)",
+    "expected": {
+      "color": "rgb(0, 0, 0)",
+      "background-color": "rgba(0, 0, 0, 0)",
+      "clip-path": "circle(5px at 100% 100%)"
+    }
+  },
+  {
+    "name": "clip-path: circle() over circle(1px)",
+    "expected": {
+      "color": "rgb(0, 0, 0)",
+      "background-color": "rgba(0, 0, 0, 0)",
+      "clip-path": "circle()"
+    }
+  },
+  {
+    "name": "clip-path: circle(25% at left 2px top) over circle(1px)",
+    "expected": {
+      "color": "rgb(0, 0, 0)",
+      "background-color": "rgba(0, 0, 0, 0)",
+      "clip-path": "circle(1px)"
+    }
+  },
+  {
+    "name": "clip-path: circle(farthest-side at 10px 20%) over circle(1px)",
+    "expected": {
+      "color": "rgb(0, 0, 0)",
+      "background-color": "rgba(0, 0, 0, 0)",
+      "clip-path": "circle(farthest-side at 10px 20%)"
+    }
+  },
+  {
+    "name": "clip-path: ellipse(10px 50% at right 4px bottom 10%) over circle(1px)",
+    "expected": {
+      "color": "rgb(0, 0, 0)",
+      "background-color": "rgba(0, 0, 0, 0)",
+      "clip-path": "ellipse(10px 50% at calc(100% - 4px) 90%)"
+    }
+  },
+  {
+    "name": "clip-path: ellipse(closest-side farthest-side) over circle(1px)",
+    "expected": {
+      "color": "rgb(0, 0, 0)",
+      "background-color": "rgba(0, 0, 0, 0)",
+      "clip-path": "ellipse(closest-side farthest-side)"
+    }
+  },
+  {
+    "name": "clip-path: inset(1px 2px 3px 4px) over circle(1px)",
+    "expected": {
+      "color": "rgb(0, 0, 0)",
+      "background-color": "rgba(0, 0, 0, 0)",
+      "clip-path": "inset(1px 2px 3px 4px)"
+    }
+  },
+  {
+    "name": "clip-path: inset(10% round 4px 50%) over circle(1px)",
+    "expected": {
+      "color": "rgb(0, 0, 0)",
+      "background-color": "rgba(0, 0, 0, 0)",
+      "clip-path": "inset(10% round 4px 50%)"
+    }
+  },
+  {
+    "name": "clip-path: polygon(0 0, 100% 0, 50% calc(100% - 4px)) over circle(1px)",
+    "expected": {
+      "color": "rgb(0, 0, 0)",
+      "background-color": "rgba(0, 0, 0, 0)",
+      "clip-path": "polygon(0px 0px, 100% 0px, 50% calc(100% - 4px))"
+    }
+  },
+  {
+    "name": "clip-path: polygon(evenodd, 0 0, 10px 0, 0 10px) over circle(1px)",
+    "expected": {
+      "color": "rgb(0, 0, 0)",
+      "background-color": "rgba(0, 0, 0, 0)",
+      "clip-path": "polygon(evenodd, 0px 0px, 10px 0px, 0px 10px)"
+    }
+  },
+  {
+    "name": "clip-path: none over circle(1px)",
+    "expected": {
+      "color": "rgb(0, 0, 0)",
+      "background-color": "rgba(0, 0, 0, 0)",
+      "clip-path": "none"
+    }
+  },
+  {
+    "name": "clip-path: none written alone",
+    "expected": {
+      "color": "rgb(0, 0, 0)",
+      "background-color": "rgba(0, 0, 0, 0)",
+      "clip-path": "none"
+    }
+  },
+  {
+    "name": "mask: mask-image: radial-gradient(circle 9px at 100% 100%, rgba(0, 0, 0, 0) 8px, rgb(0, 0, 0) 8.5px) over mask: linear-gradient(rgb(255, 0, 0), rgb(0, 0, 255))",
+    "expected": {
+      "color": "rgb(0, 0, 0)",
+      "background-color": "rgba(0, 0, 0, 0)",
+      "mask-image": "radial-gradient(9px at 100% 100%, rgba(0, 0, 0, 0) 8px, rgb(0, 0, 0) 8.5px)",
+      "mask-size": "auto",
+      "mask-position": "0% 0%",
+      "mask-repeat": "repeat"
+    }
+  },
+  {
+    "name": "mask: mask: radial-gradient(circle 9px at 100% 100%, rgba(0, 0, 0, 0) 8px, rgb(0, 0, 0) 8.5px) no-repeat center / 50% 50% over mask: linear-gradient(rgb(255, 0, 0), rgb(0, 0, 255))",
+    "expected": {
+      "color": "rgb(0, 0, 0)",
+      "background-color": "rgba(0, 0, 0, 0)",
+      "mask-image": "radial-gradient(9px at 100% 100%, rgba(0, 0, 0, 0) 8px, rgb(0, 0, 0) 8.5px)",
+      "mask-size": "50% 50%",
+      "mask-position": "50% 50%",
+      "mask-repeat": "no-repeat"
+    }
+  },
+  {
+    "name": "mask: mask: radial-gradient(circle 9px at 100% 100%, rgba(0, 0, 0, 0) 8px, rgb(0, 0, 0) 8.5px) right 2px bottom / 10px no-repeat, linear-gradient(rgb(255, 0, 0), rgb(0, 0, 255)) over mask: linear-gradient(rgb(255, 0, 0), rgb(0, 0, 255))",
+    "expected": {
+      "color": "rgb(0, 0, 0)",
+      "background-color": "rgba(0, 0, 0, 0)",
+      "mask-image": "radial-gradient(9px at 100% 100%, rgba(0, 0, 0, 0) 8px, rgb(0, 0, 0) 8.5px), linear-gradient(rgb(255, 0, 0), rgb(0, 0, 255))",
+      "mask-size": "10px auto, auto",
+      "mask-position": "calc(100% - 2px) 100%, 0% 0%",
+      "mask-repeat": "no-repeat, repeat"
+    }
+  },
+  {
+    "name": "mask: mask-size: 10px 50%; mask-position: right 2px bottom; mask-repeat: repeat-x over mask: linear-gradient(rgb(255, 0, 0), rgb(0, 0, 255))",
+    "expected": {
+      "color": "rgb(0, 0, 0)",
+      "background-color": "rgba(0, 0, 0, 0)",
+      "mask-image": "linear-gradient(rgb(255, 0, 0), rgb(0, 0, 255))",
+      "mask-size": "10px 50%",
+      "mask-position": "0% 0%",
+      "mask-repeat": "repeat-x"
+    }
+  },
+  {
+    "name": "mask: mask-position: right 2px bottom 3px over mask: linear-gradient(rgb(255, 0, 0), rgb(0, 0, 255))",
+    "expected": {
+      "color": "rgb(0, 0, 0)",
+      "background-color": "rgba(0, 0, 0, 0)",
+      "mask-image": "linear-gradient(rgb(255, 0, 0), rgb(0, 0, 255))",
+      "mask-size": "auto",
+      "mask-position": "calc(100% - 2px) calc(100% - 3px)",
+      "mask-repeat": "repeat"
+    }
+  },
+  {
+    "name": "mask: mask-image: none over mask: linear-gradient(rgb(255, 0, 0), rgb(0, 0, 255))",
+    "expected": {
+      "color": "rgb(0, 0, 0)",
+      "background-color": "rgba(0, 0, 0, 0)",
+      "mask-image": "none",
+      "mask-size": "auto",
+      "mask-position": "0% 0%",
+      "mask-repeat": "repeat"
+    }
+  },
+  {
+    "name": "mask: mask: none over mask: linear-gradient(rgb(255, 0, 0), rgb(0, 0, 255))",
+    "expected": {
+      "color": "rgb(0, 0, 0)",
+      "background-color": "rgba(0, 0, 0, 0)",
+      "mask-image": "none",
+      "mask-size": "auto",
+      "mask-position": "0% 0%",
+      "mask-repeat": "repeat"
+    }
+  },
+  {
+    "name": "mask: mask-position: calc(100% - 10px) calc(50% + 2px) over mask: linear-gradient(rgb(255, 0, 0), rgb(0, 0, 255))",
+    "expected": {
+      "color": "rgb(0, 0, 0)",
+      "background-color": "rgba(0, 0, 0, 0)",
+      "mask-image": "linear-gradient(rgb(255, 0, 0), rgb(0, 0, 255))",
+      "mask-size": "auto",
+      "mask-position": "calc(100% - 10px) calc(50% + 2px)",
+      "mask-repeat": "repeat"
+    }
+  },
+  {
+    "name": "mask: mask-size: calc(100% - 24px) 100% over mask: linear-gradient(rgb(255, 0, 0), rgb(0, 0, 255))",
+    "expected": {
+      "color": "rgb(0, 0, 0)",
+      "background-color": "rgba(0, 0, 0, 0)",
+      "mask-image": "linear-gradient(rgb(255, 0, 0), rgb(0, 0, 255))",
+      "mask-size": "calc(100% - 24px) 100%",
+      "mask-position": "0% 0%",
+      "mask-repeat": "repeat"
+    }
+  },
+  {
+    "name": "mask: mask: linear-gradient(rgb(0, 0, 0), rgb(0, 0, 0)) 12px 0px / calc(100% - 24px) 100% no-repeat over mask: linear-gradient(rgb(255, 0, 0), rgb(0, 0, 255))",
+    "expected": {
+      "color": "rgb(0, 0, 0)",
+      "background-color": "rgba(0, 0, 0, 0)",
+      "mask-image": "linear-gradient(rgb(0, 0, 0), rgb(0, 0, 0))",
+      "mask-size": "calc(100% - 24px) 100%",
+      "mask-position": "12px 0px",
+      "mask-repeat": "no-repeat"
+    }
+  },
+  {
+    "name": "mask: mask-image: radial-gradient(13px at calc(100% - 12px) calc(100% - 12px), rgba(0, 0, 0, 0) 98%, rgb(0, 0, 0)) over mask: linear-gradient(rgb(255, 0, 0), rgb(0, 0, 255))",
+    "expected": {
+      "color": "rgb(0, 0, 0)",
+      "background-color": "rgba(0, 0, 0, 0)",
+      "mask-image": "radial-gradient(13px at calc(100% - 12px) calc(100% - 12px), rgba(0, 0, 0, 0) 98%, rgb(0, 0, 0))",
+      "mask-size": "auto",
+      "mask-position": "0% 0%",
+      "mask-repeat": "repeat"
+    }
+  },
+  {
+    "name": "clip-path: inset(calc(10% + 5px) round 50%) over circle(1px)",
+    "expected": {
+      "color": "rgb(0, 0, 0)",
+      "background-color": "rgba(0, 0, 0, 0)",
+      "clip-path": "inset(calc(10% + 5px) round 50%)"
+    }
+  },
+  {
     "name": "background: var() of a colour token is the background colour",
     "expected": {
       "color": "rgb(0, 0, 0)",

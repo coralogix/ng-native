@@ -59,6 +59,8 @@ export interface OracleCase {
   then?: Readonly<Record<string, string>>;
   /** The compiler refuses part of `css` with a warning, for a value native has no form for. */
   warns?: boolean;
+  /** The platform the sheet is built for, where it is not both of iOS and Android. */
+  platform?: 'macos';
 }
 
 /** The properties a case can measure beyond `PROPERTIES`, and the style key each lands in. */
@@ -105,6 +107,11 @@ export const EXTRA_KEYS = {
   'z-index': 'zIndex',
   'box-shadow': 'boxShadow',
   '-webkit-font-smoothing': 'fontSmoothing',
+  'clip-path': 'experimental_clipPath',
+  'mask-image': 'experimental_maskImage',
+  'mask-size': 'experimental_maskSize',
+  'mask-position': 'experimental_maskPosition',
+  'mask-repeat': 'experimental_maskRepeat',
 } as const;
 
 export type ExtraProperty = keyof typeof EXTRA_KEYS;
@@ -1558,6 +1565,66 @@ const RATIO_SIDE_CASES = [
   inStyle('aspect-ratio', value, 'aspect-ratio'),
 ]);
 
+/** A clip path, which the macOS desktop host draws, over a weaker one. */
+const clipped = (written: string, weaker = 'circle(1px)'): OracleCase => ({
+  name: `clip-path: ${written} over ${weaker}`,
+  css: `#probe { clip-path: ${weaker} } #probe.c { clip-path: ${written} }`,
+  tree: probe({ name: 'view', classes: ['c'] }),
+  platform: 'macos',
+  extra: ['clip-path'],
+});
+
+const MASKS = ['mask-image', 'mask-size', 'mask-position', 'mask-repeat'] as const;
+const CUT_OUT =
+  'radial-gradient(circle 9px at 100% 100%, rgba(0, 0, 0, 0) 8px, rgb(0, 0, 0) 8.5px)';
+
+/** A mask, which the macOS desktop host draws, over a weaker one. */
+const masked = (written: string, weaker = `mask: ${GRADIENT}`): OracleCase => ({
+  name: `mask: ${written} over ${weaker}`,
+  css: `#probe { ${weaker} } #probe.c { ${written} }`,
+  tree: probe({ name: 'view', classes: ['c'] }),
+  platform: 'macos',
+  extra: [...MASKS],
+});
+
+const CLIP_MASK_CASES: OracleCase[] = [
+  clipped('circle(5px at 100% 100%)'),
+  clipped('circle()'),
+  // Three values, which Chrome drops: the weaker clip stands.
+  { ...clipped('circle(25% at left 2px top)'), warns: true },
+  clipped('circle(farthest-side at 10px 20%)'),
+  clipped('ellipse(10px 50% at right 4px bottom 10%)'),
+  clipped('ellipse(closest-side farthest-side)'),
+  clipped('inset(1px 2px 3px 4px)'),
+  clipped('inset(10% round 4px 50%)'),
+  clipped('polygon(0 0, 100% 0, 50% calc(100% - 4px))'),
+  clipped('polygon(evenodd, 0 0, 10px 0, 0 10px)'),
+  clipped('none'),
+  { ...clipped('none', 'none'), name: 'clip-path: none written alone' },
+  masked(`mask-image: ${CUT_OUT}`),
+  masked(`mask: ${CUT_OUT} no-repeat center / 50% 50%`),
+  masked(`mask: ${CUT_OUT} right 2px bottom / 10px no-repeat, ${GRADIENT}`),
+  // Three values, which Chrome drops from the longhand and takes in the shorthand.
+  {
+    ...masked('mask-size: 10px 50%; mask-position: right 2px bottom; mask-repeat: repeat-x'),
+    warns: true,
+  },
+  masked('mask-position: right 2px bottom 3px'),
+  masked('mask-image: none'),
+  masked('mask: none'),
+  // calc() of a share and points, in a position, a size and the shorthand: a tab's middle.
+  masked('mask-position: calc(100% - 10px) calc(50% + 2px)'),
+  masked('mask-size: calc(100% - 24px) 100%'),
+  masked(
+    'mask: linear-gradient(rgb(0, 0, 0), rgb(0, 0, 0)) 12px 0px / calc(100% - 24px) 100% no-repeat',
+  ),
+  // An icon's cut-out, centred by calc() from the bottom right.
+  masked(
+    'mask-image: radial-gradient(13px at calc(100% - 12px) calc(100% - 12px), rgba(0, 0, 0, 0) 98%, rgb(0, 0, 0))',
+  ),
+  clipped('inset(calc(10% + 5px) round 50%)'),
+];
+
 export const CASES: OracleCase[] = [
   ...MATH_RANGE_CASES,
   ...SHEET_Z_INDEX_CASES,
@@ -2369,6 +2436,7 @@ export const CASES: OracleCase[] = [
   ...SHADOW_COLOUR_CASES,
   ...SHEET_FONT_CASES,
   ...REFUSED_AFTER_CASES,
+  ...CLIP_MASK_CASES,
   {
     name: 'background: var() of a colour token is the background colour',
     css: '#probe { --bg: rgb(1, 0, 0); background: var(--bg) }',
