@@ -93,8 +93,8 @@ export class Compose {
   }
 }
 
-/** Whether the guard of the `gated` route lets a navigation in. */
-export const gate = { open: true };
+/** Whether the guard of the `gated` route lets a navigation in, or sends it elsewhere. */
+export const gate: { open: boolean; redirect: string | null } = { open: true, redirect: null };
 
 /** Whether each `Compose` created is the screen in front, oldest first. */
 export const composeInFront: Signal<boolean>[] = [];
@@ -290,7 +290,11 @@ export const routes: Routes = [
     ],
   },
   { path: 'refused', component: Fine, canActivate: [() => false] },
-  { path: 'gated', component: Fine, canActivate: [() => gate.open] },
+  {
+    path: 'gated',
+    component: Fine,
+    canActivate: [() => (gate.redirect ? inject(Router).parseUrl(gate.redirect) : gate.open)],
+  },
   { path: 'moved', component: Fine, canActivate: [() => inject(Router).parseUrl('/user/5')] },
   {
     path: 'moved-broken',

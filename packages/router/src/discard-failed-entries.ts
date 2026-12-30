@@ -4,6 +4,7 @@ import {
   NavigationCancel,
   NavigationCancellationCode,
   NavigationError,
+  NavigationSkipped,
   NavigationStart,
   Router,
   type Event,
@@ -37,9 +38,11 @@ export function discardFailedEntries(): void {
   let back: HistoryMove | null = null;
   const events = inject(Router).events.subscribe((event) => {
     if (event instanceof NavigationStart) {
-      if (!redirected) depth = history.ɵpages().length;
+      if (!redirected) {
+        depth = history.ɵpages().length;
+        back = event.navigationTrigger === 'popstate' ? history.ɵlastMove() : null;
+      }
       redirected = false;
-      back = event.navigationTrigger === 'popstate' ? history.ɵlastMove() : null;
     } else if (rolledBack(event) && back) {
       history.ɵundo(back);
     } else if (
@@ -47,6 +50,9 @@ export function discardFailedEntries(): void {
       event.code === NavigationCancellationCode.Redirect
     ) {
       redirected = true;
+    } else if (event instanceof NavigationSkipped) {
+      // A redirect to the page showing ends here, with no NavigationStart to clear the flag.
+      redirected = false;
     } else if (rolledBack(event) && history.ɵpages().length === depth + 1) history.ɵdiscard();
   });
   inject(DestroyRef).onDestroy(() => events.unsubscribe());
