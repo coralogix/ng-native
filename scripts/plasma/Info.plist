@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+<key>CFBundleIdentifier</key><string>dev.ngnative.experiment.plasma</string>
+<key>CFBundleName</key><string>Angular Plasma</string>
+<key>CFBundleExecutable</key><string>Plasma</string>
+<key>CFBundlePackageType</key><string>APPL</string>
+<key>CFBundleVersion</key><string>1</string>
+<key>CFBundleShortVersionString</key><string>0.1</string>
+<key>MinimumOSVersion</key><string>17.4</string>
+<key>UILaunchScreen</key><dict/>
+<key>UIUserInterfaceStyle</key><string>Light</string>
+<key>UIApplicationSceneManifest</key><dict>
+<key>UIApplicationSupportsMultipleScenes</key><false/>
+<key>UISceneConfigurations</key><dict>
+<key>UIWindowSceneSessionRoleApplication</key><array><dict>
+<key>UISceneConfigurationName</key><string>Plasma</string>
+<key>UISceneDelegateClassName</key><string>Plasma.Scene</string>
+</dict></array></dict></dict>
+</dict></plist>
