@@ -231,10 +231,17 @@ a plain view and the desktop host's view registry reports it missing. Use `ui-sl
 and not of the library's React component: `newSource` for `source`, and `loadingStart`,
 `loadingFinish` and `loadingError` for `onLoadStart`, `onLoadEnd` and `onError`, each carrying the
 page's `url`, `title`, `loading`, `canGoBack` and `canGoForward`. `goBack`, `goForward`, `reload`
-and `stopLoading` are commands, sent with the engine's `dispatchCommand`. On iOS and the desktop a
-navigation waits until the app answers its `shouldStartLoadWithRequest` event through
-`RNCWebViewModule.shouldStartLoadWithLockIdentifier`. The desktop host draws it on macOS over
-WKWebView and on Linux over WebKitGTK, when the app has the library installed: see
+and `stopLoading` are commands, sent with the engine's `dispatchCommand`. A navigation waits until
+the app answers its `shouldStartLoadWithRequest` event through
+`RNCWebViewModule.shouldStartLoadWithLockIdentifier`, so a bare `<web-view>` never loads its page.
+Import `WebView` from `@ng-native/expo` into the component's `imports` instead: it registers the
+element, and lets each navigation to an origin `originWhitelist` lists go ahead (by default
+`http://*` and `https://*`), opening any other, such as a `mailto:` link, in the app that handles
+it, as React's `WebView` does. A template that binds `(shouldStartLoadWithRequest)` answers each
+itself, with `allowNavigation($event, true)` or `allowNavigation($event, false)`. On Android the
+library sends a navigation to a JavaScript module rather than to the view; `WebView` registers it
+and dispatches the event on the view, so the same binding works there. The desktop host draws it
+on macOS over WKWebView and on Linux over WebKitGTK, when the app has the library installed: see
 [Libraries compiled in](/packages/desktop/views#libraries-compiled-in).
 
 `date-time-picker` is the library's native view, not its React component, so it takes what the

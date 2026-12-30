@@ -33,6 +33,8 @@
  * - **`outputs`** map the component's outputs, by public name, to handlers. A name the component
  *   has no output for is an error naming the ones it does have, as `<ng-native-island>`'s is.
  * - **Errors** the page throws reach the app's `ErrorHandler`.
+ * - **Console output** the page logs is logged by the app too, in a debug build, after the page's
+ *   name: a web view's own console is only in Safari's inspector.
  * - **Only its own page is heard.** A message from any other page the web view shows, after a link
  *   in the content, say, is ignored, as is one that is not JSON, and a changed input is sent to
  *   its own page alone. The inputs given before the page loads are the web view's to hand out,
@@ -83,7 +85,11 @@ export interface DomComponentReference {
 type PageMessage =
   | { type: 'ready'; outputs: string[] }
   | { type: 'output'; name: string; value: unknown }
-  | { type: 'error'; message: string };
+  | { type: 'error'; message: string }
+  | { type: 'console'; level: string; args: string[] };
+
+/** The console calls a page forwards, each logged by the app's own. */
+const CONSOLE_LEVELS: readonly string[] = ['log', 'info', 'warn', 'error', 'debug'];
 
 @Component({
   selector: 'dom-component',
@@ -186,7 +192,18 @@ export class DomComponent {
       if (Object.hasOwn(outputs, message.name)) outputs[message.name]!(message.value as never);
     } else if (message.type === 'error') {
       throw new Error(`[angular-native] <dom-component> ${this.name()}: ${message.message}`);
+    } else if (message.type === 'console') {
+      this.log(message.level, message.args);
     }
+  }
+
+  /** A console call the page made, logged on the app's console in a debug build. */
+  private log(level: string, args: unknown): void {
+    if (!this.debuggable || !CONSOLE_LEVELS.includes(level)) return;
+    console[level as 'log'](
+      `[dom-component] ${this.name()}:`,
+      ...(Array.isArray(args) ? args : []),
+    );
   }
 
   private checkOutputs(declared: readonly string[]): void {

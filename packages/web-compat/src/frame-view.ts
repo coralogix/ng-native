@@ -629,24 +629,41 @@ function allow(event: unknown): void {
  * react-native-webview registers as its own JavaScript is imported, by the view's
  * `messagingModuleName`. That module is this one here.
  *
+ * `@ng-native/expo`'s `<web-view>` registers the same module for its own views. Each package adds
+ * the views it names to a set kept on the global, and the module asks each in turn, so whichever
+ * registers last, both are heard. A navigation neither claims goes ahead.
+ *
  * ponytail: one module for the process, as the library's own is, so an app that imports the
  * library's JavaScript as well has one of the two.
  */
+type SentOnAndroid = {
+  messagingModuleName?: string;
+  nativeEvent?: { data?: unknown; url?: string };
+};
+type Route = { shouldStart?(sent: SentOnAndroid): void; message?(sent: SentOnAndroid): void };
+const ROUTES = Symbol.for('ng-native.webViewRoutes');
 let listening = false;
 function listenOnAndroid(): void {
   if (listening || !host.RN$registerCallableModule) return;
   listening = true;
-  type Sent = { messagingModuleName?: string; nativeEvent?: { data?: unknown; url?: string } };
-  const viewOf = (event: Sent) => {
-    const node = byModule.get(event.messagingModuleName ?? '')?.deref();
-    return node ? views.get(node) : undefined;
+  const global = globalThis as { [ROUTES]?: Set<(name: string) => Route | undefined> };
+  const routes = (global[ROUTES] ??= new Set());
+  routes.add((name) => {
+    const node = byModule.get(name)?.deref();
+    const view = node ? views.get(node) : undefined;
+    if (!view) return undefined;
+    return { shouldStart: allow, message: (sent) => receive(view, sent.nativeEvent ?? {}) };
+  });
+  const find = (sent: SentOnAndroid) => {
+    for (const each of global[ROUTES] ?? []) {
+      const route = each(sent.messagingModuleName ?? '');
+      if (route) return route;
+    }
+    return undefined;
   };
   host.RN$registerCallableModule('RNCWebViewMessagingModule', () => ({
-    onShouldStartLoadWithRequest: (event: Sent) => allow(event),
-    onMessage(event: Sent) {
-      const view = viewOf(event);
-      if (view) receive(view, event.nativeEvent ?? {});
-    },
+    onShouldStartLoadWithRequest: (sent: SentOnAndroid) => (find(sent)?.shouldStart ?? allow)(sent),
+    onMessage: (sent: SentOnAndroid) => find(sent)?.message?.(sent),
   }));
 }
 
