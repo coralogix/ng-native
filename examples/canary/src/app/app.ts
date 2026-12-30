@@ -1,8 +1,9 @@
 import { Component, inject } from '@angular/core';
-import { SafeAreaProvider } from '@ng-native/components';
+import { OverlayTooltip, SafeAreaProvider } from '@ng-native/components';
 import { StatusBar } from '@ng-native/device';
 import { NativeStackOutlet } from '@ng-native/router';
 import { ToastHost } from './overlays/toast-host.ts';
+import { TooltipBubble } from './overlays/tooltip-bubble.ts';
 import { Settings } from './settings/settings-model.ts';
 
 /**
@@ -11,13 +12,33 @@ import { Settings } from './settings/settings-model.ts';
  */
 @Component({
   selector: 'app-root',
-  imports: [NativeStackOutlet, SafeAreaProvider, ToastHost],
+  imports: [NativeStackOutlet, OverlayTooltip, SafeAreaProvider, ToastHost, TooltipBubble],
   // The provider measures its own frame, so it has to be the thing filling the window. Nothing
   // needs it to inset a view - `<safe-area-view>` does that natively - only to read the numbers.
   template: `
     <safe-area-provider>
       <native-stack-outlet />
       <x-toast-host />
+      <ng-template
+        overlayTooltip
+        let-text
+        let-data="data"
+        let-side="side"
+        let-arrow="arrow"
+        let-availableWidth="availableWidth"
+        let-state="state"
+      >
+        <x-tooltip-bubble
+          [text]="text"
+          [side]="side"
+          [arrow]="arrow"
+          [availableWidth]="availableWidth"
+          [arrowSize]="data?.arrowSize ?? 14"
+          [keys]="data?.keys ?? null"
+          [state]="state"
+          [motion]="data?.motion ?? null"
+        />
+      </ng-template>
     </safe-area-provider>
   `,
   host: { class: 'screen' },
