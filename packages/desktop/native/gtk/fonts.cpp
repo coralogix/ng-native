@@ -35,6 +35,13 @@ std::optional<RegisteredFont> applicationFontAt(const std::string &path) {
     if (FcPatternGetString(fonts->fonts[i], FC_POSTSCRIPT_NAME, 0, &postScript) == FcResultMatch) {
       font.postScriptName = reinterpret_cast<const char *>(postScript);
     }
+    int weight = 0, slant = FC_SLANT_ROMAN;
+    if (FcPatternGetInteger(fonts->fonts[i], FC_WEIGHT, 0, &weight) == FcResultMatch) {
+      font.weight = FcWeightToOpenType(weight);
+    }
+    if (FcPatternGetInteger(fonts->fonts[i], FC_SLANT, 0, &slant) == FcResultMatch) {
+      font.italic = slant != FC_SLANT_ROMAN;
+    }
     return font;
   }
   return std::nullopt;

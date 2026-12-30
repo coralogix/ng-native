@@ -7,8 +7,9 @@
 //   is read only where `files` lets it (FileAccess::readFor), and refused in the same words
 //   whether or not it is there.
 // - isLoaded(name), getLoadedFonts(): the names loaded, in the order they were.
-// Text asks for a font by its name: FontLibrary::familyOf answers the family it stands for, as
-// expo-font's alias does on iOS, so text in that family picks its weight among the faces loaded.
+// Text asks for a font by its name: FontLibrary::fontOf answers the font loaded under it, which the
+// name draws, as expo-font's alias does on iOS, unless the text names a weight, which is picked
+// among the faces of the font's family.
 #pragma once
 
 #include "ngn/native-module.h"
@@ -27,6 +28,10 @@ namespace ngn {
 struct RegisteredFont {
   std::string family;
   std::string postScriptName;
+  // The face's weight (100 to 900) and whether it is slanted, where the registrar reads them: what
+  // a toolkit that finds a face by its family, weight and style alone (Pango) draws the name in.
+  std::optional<int> weight;
+  bool italic{false};
 };
 
 class FontRegistrar {

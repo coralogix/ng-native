@@ -127,22 +127,25 @@ PangoFontDescription *fontOf(const TextAttributes &a) {
   refreshFontMap();
   PangoFontDescription *font = pango_font_description_new();
   const std::string &family = a.fontFamily;
+  std::optional<RegisteredFont> loaded;
   if (family.empty() || family == "System" || family == "system-ui" || family == "sans-serif") {
     pango_font_description_set_family(font, "sans-serif");
   } else if (family == "monospace" || family == "Menlo" || family == "ui-monospace") {
     pango_font_description_set_family(font, "monospace");
   } else {
-    // A name a font was loaded under stands for that font's family, as on macOS.
+    // A name a font was loaded under draws that font, as on macOS: its family, in its weight where
+    // the text names none and slanted where it is, since the engine names the face it matched an
+    // @font-face to and drops the weight and style that face draws.
     auto library = fontLibrary();
-    auto loaded = library ? library->fontOf(family) : std::nullopt;
+    loaded = library ? library->fontOf(family) : std::nullopt;
     pango_font_description_set_family(font, (loaded ? loaded->family : family).c_str());
   }
   double size = (std::isnan(a.fontSize) ? 14 : a.fontSize) * scaleOf(a);
   // Absolute: a React Native font size is in points, which are the surface's logical pixels.
   pango_font_description_set_absolute_size(font, size * PANGO_SCALE);
-  int weight = static_cast<int>(a.fontWeight.value_or(FontWeight::Regular));
+  int weight = a.fontWeight ? static_cast<int>(*a.fontWeight) : loaded && loaded->weight ? *loaded->weight : 400;
   pango_font_description_set_weight(font, static_cast<PangoWeight>(weight <= 0 ? 400 : weight));
-  if (a.fontStyle.has_value() && *a.fontStyle != FontStyle::Normal) {
+  if ((a.fontStyle && *a.fontStyle != FontStyle::Normal) || (loaded && loaded->italic)) {
     pango_font_description_set_style(font, PANGO_STYLE_ITALIC);
   }
   return font;
