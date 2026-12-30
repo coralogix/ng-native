@@ -93,7 +93,7 @@ describe('the sync-app-versions migration', () => {
     const tree = workspace();
     tree.write('pnpm-lock.yaml', '');
     assert.deepEqual(await syncAppVersions(tree), [
-      'Run pnpm install to install the @ng-native versions the projects now list.',
+      'Run pnpm install to install the versions the projects now list.',
     ]);
     assert.deepEqual(await syncAppVersions(tree), []);
   });

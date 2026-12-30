@@ -31,7 +31,7 @@ const dependencies = {
   ...Object.fromEntries(FRAMEWORK.map((name) => [name, version])),
   '@angular/common': '^22.0.0',
   '@angular/core': '^22.0.0',
-  expo: '~58.1.0',
+  expo: '~58.1.2',
   'expo-status-bar': '~58.0.3',
   'expo-system-ui': '~58.0.6',
   react: '19.3.0',

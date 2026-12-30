@@ -3,7 +3,7 @@
   "schematics": {
     "sync-app-versions": {
       "version": "0.27.0",
-      "description": "Move the @ng-native packages each project's own package.json lists to the new version.",
+      "description": "Move the @ng-native packages each project's own package.json lists to the new version, and an app's react, react-dom and react-native to the patch a new app gets.",
       "factory": "./migrations/run.cjs#sync-app-versions"
     },
     "split-store-and-player": {
