@@ -1,15 +1,15 @@
 # Plasma on the iPhone simulator
 
 This experiment runs the [starter counter](../template/src/app/app.ts) with Angular Native and the
-[Plasma iOS renderer](https://github.com/erkamyaman/blood-native/tree/de33a32c107bd8bdddcf634cef0750146446350d/standalone/ios).
+[Plasma iOS renderer](https://github.com/erkamyaman/blood-native/tree/d40cfdca297fcbf9ca1675bc4c89c8c7d48e4b05/standalone/ios).
 It leaves the Expo app in place. Angular runs in Apple's JavaScriptCore. The app uses the Angular
 Native engine's commit and event interface, UIKit views and the Blood flexbox engine. It bundles
 neither Expo nor the React Native runtime. There is no WebView.
 
 ## Run the counter
 
-Use an Apple silicon Mac, Xcode, a booted iPhone simulator, Blood 0.0.27 and this workspace's
-pnpm dependencies. Set BLOOD_NATIVE to a Blood Native checkout at de33a32. The script compiles
+Use an Apple silicon Mac, Xcode, a booted iPhone simulator, Blood 0.0.28 and this workspace's
+pnpm dependencies. Set BLOOD_NATIVE to a Blood Native checkout at d40cfdc. The script compiles
 the layout and wave libraries from that checkout. The view declarations are selected from
 Modules.swift because the rest of the file expects the Blood application host.
 
@@ -18,7 +18,7 @@ export BLOOD_NATIVE=/path/to/blood-native
 bash scripts/plasma/build.sh
 xcrun simctl install booted dist/plasma/Plasma.app
 xcrun simctl launch booted dev.ngnative.experiment.plasma
-node --test scripts/plasma/manager.test.mjs
+pnpm test:plasma
 ```
 
 ## Compare the same app
@@ -40,6 +40,24 @@ label on a view with width. This excludes earlier process startup. Resident memo
 with ps two seconds later and can include shared pages. The tap measurement runs from the end of
 a touch to a display-link callback observing the new label, so it is quantized to frames.
 The ZIP uses deflate level 9. Simulator sizes cannot predict App Store downloads.
+
+## Simulator measurements
+
+On an iPhone 18 Pro simulator running iOS 27.3, the release builds produced these results.
+The Expo build used the template's regular bundler. Plasma used esbuild and JavaScriptCore.
+The comparison includes both the host and the bundler changes.
+
+| Starter counter                           |   Expo | Plasma |
+| ----------------------------------------- | -----: | -----: |
+| Bundle files (MB)                         |  34.17 |   2.69 |
+| ZIP (MB)                                  |  10.56 |   1.71 |
+| Bundled JavaScript (MB)                   |   4.17 |   0.93 |
+| Median app delegate to counter (ms)       | 111.93 |  94.99 |
+| Median resident memory (MiB)              | 255.84 | 202.11 |
+| Median tap to updated label (ms, 10 taps) |  33.20 |  16.61 |
+
+Both counters reached ten in Maestro. Launch times ranged from 103 to 116 ms for Expo and 88 to 144 ms for Plasma.
+The faster median did not hold on every launch.
 
 ## Limits
 
