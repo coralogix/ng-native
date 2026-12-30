@@ -1,0 +1,14 @@
+appId: ${APP_ID}
+---
+- launchApp
+- tapOn: 'Tapped 0 times'
+- tapOn: 'Tapped 1 times'
+- tapOn: 'Tapped 2 times'
+- tapOn: 'Tapped 3 times'
+- tapOn: 'Tapped 4 times'
+- tapOn: 'Tapped 5 times'
+- tapOn: 'Tapped 6 times'
+- tapOn: 'Tapped 7 times'
+- tapOn: 'Tapped 8 times'
+- tapOn: 'Tapped 9 times'
+- assertVisible: 'Tapped 10 times'

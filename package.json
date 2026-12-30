@@ -36,6 +36,7 @@
     "@nx/eslint-plugin": "^23.3.3",
     "@types/node": "^26.6.3",
     "chokidar": "^5.0.0",
+    "esbuild": "0.28.2",
     "eslint": "^10.11.0",
     "nx": "^23.3.3",
     "prettier": "^3.9.9",
