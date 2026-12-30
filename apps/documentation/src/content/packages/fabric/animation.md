@@ -74,11 +74,14 @@ left as written.
 A transition eases a value it can take between: numbers (`opacity`, the sizes, insets, margins,
 paddings, border widths and radii, `font-size`, `line-height`, `letter-spacing`), colors
 (`background-color`, `color`, the border colors), percentages, a `transform` and the individual
-`translate`, `rotate` and `scale` (named on their own, as above), and the amounts of a `filter`
-whose two ends list the same functions. `transition: all` covers whichever of these changed.
+`translate`, `rotate` and `scale` (named on their own, as above), the amounts of a `filter`
+whose two ends list the same functions, and a `box-shadow` list. A shadow list eases each shadow's
+offsets, blur, spread and color, and a shorter list is made up with transparent shadows of nothing,
+so a focus ring eases in from `none`. A pair of shadows where one is `inset` and the other is not
+changes at once, as in a browser. `transition: all` covers whichever of these changed.
 
 Every other value changes at once when the class lands, as a discrete property does in a browser:
-`background-image` and so every gradient, a `box-shadow` list, `transform-origin`, `display`,
+`background-image` and so every gradient, `transform-origin`, `display`,
 keywords, `auto`, and a pair that does not share a unit. CSS does not interpolate gradients either,
 so `transition: all 150ms` on a button whose gradient goes from 20% to 35% white snaps it.
 
