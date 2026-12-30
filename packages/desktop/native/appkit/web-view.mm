@@ -1,5 +1,7 @@
 #import "web-view.h"
 
+#import <objc/message.h>
+
 #include <set>
 
 using ngn::WebViewConfig;
@@ -40,6 +42,14 @@ bool sameScripts(const WebViewConfig &a, const WebViewConfig &b) {
       a.injectedJavaScriptObject == b.injectedJavaScriptObject && a.messagingEnabled == b.messagingEnabled;
 }
 
+// Sets a private WebKit BOOL property to NO, when this WebKit has it.
+void turnOff(id object, NSString *setter) {
+  SEL selector = NSSelectorFromString(setter);
+  if ([object respondsToSelector:selector]) {
+    reinterpret_cast<void (*)(id, SEL, BOOL)>(objc_msgSend)(object, selector, NO);
+  }
+}
+
 } // namespace
 
 // A weak hop for WKUserContentController, which keeps its script message handlers strongly.
@@ -62,6 +72,8 @@ bool sameScripts(const WebViewConfig &a, const WebViewConfig &b) {
   WKWebView *_webView;
   // The pick holding the page's file, open while the page is shown.
   std::shared_ptr<ngn::FileAccess::Use> _fileUse;
+  // Held while a page that runs when covered is open, so App Nap does not throttle its timers.
+  id<NSObject> _activity;
 }
 
 - (instancetype)initWithLocks:(std::shared_ptr<ngn::NavigationLocks>)locks
@@ -110,7 +122,24 @@ bool sameScripts(const WebViewConfig &a, const WebViewConfig &b) {
   if (!config.applicationNameForUserAgent.empty()) {
     configuration.applicationNameForUserAgent = ns(config.applicationNameForUserAgent);
   }
+  if (config.runsWhenCovered) {
+    // WebKit stops animation frames and throttles timers in a covered window, and slows timers
+    // further once the page has been hidden for some seconds. The private settings are the only
+    // way to turn the last three off; a WebKit without them throttles as before.
+    if (@available(macOS 14.0, *)) {
+      configuration.preferences.inactiveSchedulingPolicy = WKInactiveSchedulingPolicyNone;
+    }
+    turnOff(configuration.preferences, @"_setDOMTimersThrottlingEnabled:");
+    turnOff(configuration.preferences, @"_setHiddenPageDOMTimerThrottlingEnabled:");
+    turnOff(configuration.preferences, @"_setPageVisibilityBasedProcessSuppressionEnabled:");
+    _activity = [NSProcessInfo.processInfo beginActivityWithOptions:NSActivityUserInitiatedAllowingIdleSystemSleep
+                                                             reason:@"A DOM component runs while its window is covered"];
+  }
   _webView = [[WKWebView alloc] initWithFrame:NSZeroRect configuration:configuration];
+  if (config.runsWhenCovered) {
+    // Occlusion is apart from the inactive policy: a covered window is suspended whatever it says.
+    turnOff(_webView, @"_setWindowOcclusionDetectionEnabled:");
+  }
   _webView.navigationDelegate = self;
   _webView.UIDelegate = self;
   [_webView addObserver:self forKeyPath:@"estimatedProgress" options:NSKeyValueObservingOptionNew context:nil];
@@ -198,11 +227,16 @@ bool sameScripts(const WebViewConfig &a, const WebViewConfig &b) {
   [_webView loadRequest:request];
 }
 
-- (void)apply:(const WebViewConfig &)config {
-  bool fresh = _webView == nil;
-  if (fresh) {
+- (void)prepare:(const WebViewConfig &)config {
+  if (_webView == nil) {
     [self makeWebView:config];
   }
+}
+
+- (void)apply:(const WebViewConfig &)config {
+  // A view made by prepare: has loaded nothing yet.
+  bool fresh = !_config || _webView == nil;
+  [self prepare:config];
   if (fresh || !sameScripts(*_config, config)) {
     [self installScripts:config];
   }
@@ -257,6 +291,10 @@ bool sameScripts(const WebViewConfig &a, const WebViewConfig &b) {
     _locks->settle(lock, false);
   }
   _held.clear();
+  if (_activity != nil) {
+    [NSProcessInfo.processInfo endActivity:_activity];
+    _activity = nil;
+  }
   if (_webView != nil) {
     [_webView removeObserver:self forKeyPath:@"estimatedProgress"];
     [_webView.configuration.userContentController removeScriptMessageHandlerForName:@"ReactNativeWebView"];

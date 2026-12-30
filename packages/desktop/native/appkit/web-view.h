@@ -21,6 +21,9 @@
                openExternally:(std::function<void(const std::string &url)>)openExternally;
 // The web view, made on the first apply.
 @property (nonatomic, readonly) WKWebView *webView;
+// Makes the web view for `config` when there is none yet, without loading anything, so it can be
+// put in its window before its first page starts.
+- (void)prepare:(const ngn::WebViewConfig &)config;
 // Applies a config: the scripts when they change, and the source when it does.
 - (void)apply:(const ngn::WebViewConfig &)config;
 // One of the library's commands: goBack, goForward, reload, stopLoading, injectJavaScript,

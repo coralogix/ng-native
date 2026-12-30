@@ -26,7 +26,7 @@ TEST_CASE("<dom-component>'s view is a component of the host, by @expo/dom-webvi
   CHECK(mounting->hasComponent(ngn::DomWebViewComponentName));
 }
 
-TEST_CASE("domWebViewConfig reads Expo's props, with the bridge on and no navigation held for the app") {
+TEST_CASE("domWebViewConfig reads Expo's props, with the bridge on, no navigation held for the app, and running when covered") {
   Parser p;
   auto props = p.props(folly::dynamic::object("source", folly::dynamic::object("uri", "http://localhost:8081/_expo/@dom/note.ts"))(
       "injectedJavaScriptObject", R"({"inputs":{"label":"Draft"}})")("injectedJavaScript", "after();")(
@@ -43,6 +43,7 @@ TEST_CASE("domWebViewConfig reads Expo's props, with the bridge on and no naviga
   CHECK(config->webviewDebuggingEnabled);
   CHECK(config->messagingEnabled);
   CHECK_FALSE(config->asksApp);
+  CHECK(config->runsWhenCovered);
   CHECK_FALSE(config->originWhitelist);
   CHECK(ngn::navigationStep(*config, "http://localhost:8081/_expo/@dom/note.ts", true, "other") == ngn::NavigationStep::Allow);
   CHECK(ngn::navigationStep(*config, "https://example.com/", true, "click") == ngn::NavigationStep::Allow);

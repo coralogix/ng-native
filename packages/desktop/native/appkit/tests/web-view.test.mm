@@ -130,6 +130,24 @@ TEST_CASE("NGNWebViewController loads Expo's DOM web view's page without asking 
   CHECK(harness.messages()[1] == "got:Final");
 }
 
+TEST_CASE("NGNWebViewController keeps a page that runs when covered unthrottled, and only that one") {
+  if (@available(macOS 14.0, *)) {
+    Harness plain;
+    [plain.controller apply:page("<p>Plain</p>")];
+    CHECK(plain.controller.webView.configuration.preferences.inactiveSchedulingPolicy != WKInactiveSchedulingPolicyNone);
+
+    Harness running;
+    auto config = page("<p>Running</p>");
+    config.runsWhenCovered = true;
+    [running.controller apply:config];
+    WKPreferences *preferences = running.controller.webView.configuration.preferences;
+    CHECK(preferences.inactiveSchedulingPolicy == WKInactiveSchedulingPolicyNone);
+    if ([preferences respondsToSelector:NSSelectorFromString(@"_domTimersThrottlingEnabled")]) {
+      CHECK([[preferences valueForKey:@"_domTimersThrottlingEnabled"] boolValue] == NO);
+    }
+  }
+}
+
 TEST_CASE("NGNWebViewController stops a navigation the app refuses, and refuses what it still holds when invalidated") {
   Harness harness;
   harness.allow = false;
