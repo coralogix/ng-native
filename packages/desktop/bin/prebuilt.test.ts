@@ -151,7 +151,7 @@ describe('the prebuilt manifest', () => {
       if (!(name in entries)) throw new Error(`ENOENT ${name}`);
       return JSON.stringify(entries[name]);
     };
-    const manifest = withReleaseHosts({ version: 1, hosts: [] }, read);
+    const manifest = withReleaseHosts(read);
     assert.equal(manifest.hosts.length, 6 * HOST_REACT_NATIVE.length);
     for (const reactNative of HOST_REACT_NATIVE) {
       assert.equal(
@@ -168,19 +168,46 @@ describe('the prebuilt manifest', () => {
     const entry = entries[name];
     delete entries[name];
     assert.throws(
-      () => withReleaseHosts({ version: 1, hosts: [] }, read),
+      () => withReleaseHosts(read),
       /ENOENT prebuilt-host-rn-0.88.2-linux-arm64-release/,
     );
     entries[name] = { ...entry, arch: 'x64' };
     assert.throws(
-      () => withReleaseHosts({ version: 1, hosts: [] }, read),
+      () => withReleaseHosts(read),
       /prebuilt-host-rn-0.88.2-linux-arm64-release.json is not the React Native 0.88.2 linux-arm64 release host/,
     );
     // A host built against another React Native is not this slot's either.
     entries[name] = { ...entry, reactNative: '0.88.0' };
     assert.throws(
-      () => withReleaseHosts({ version: 1, hosts: [] }, read),
+      () => withReleaseHosts(read),
       /is not the React Native 0.88.2 linux-arm64 release host/,
+    );
+  });
+
+  it("ships only this release's hosts, so an app on another React Native builds from source", () => {
+    const entries = Object.fromEntries(
+      RELEASE_HOSTS.map((slot) => [
+        entryName(slot),
+        {
+          ...HOST,
+          reactNative: slot.reactNative,
+          flavour: slot.flavour,
+          ...(slot.os === 'linux' && { os: slot.os, arch: slot.arch }),
+        },
+      ]),
+    );
+    const manifest = withReleaseHosts((name) => JSON.stringify(entries[name]));
+    assert.deepEqual(manifest.hosts, Object.values(entries));
+    assert.deepEqual(
+      choosePrebuilt(manifest, {
+        reactNative: '0.80.1',
+        flavour: 'release',
+        linked: 0,
+        libraries: {},
+        deny: [],
+        env: {},
+      }),
+      { reason: 'no prebuilt release host for React Native 0.80.1' },
     );
   });
 

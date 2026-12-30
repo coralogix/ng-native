@@ -32,7 +32,7 @@ import { fileURLToPath } from 'node:url';
 
 import { desktopAppConfig } from './app-config.mjs';
 import { desktopLinks, linkWarnings } from './autolink.mjs';
-import { choosePrebuilt, fetchPrebuilt, readManifest } from './prebuilt.mjs';
+import { choosePrebuilt, fetchPrebuilt, HOST_REACT_NATIVE, readManifest } from './prebuilt.mjs';
 import { checkToolchain, FIRST_BUILD_NOTE, LINUX_FIRST_BUILD_NOTE } from './toolchain.mjs';
 
 export const packageDir = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
@@ -442,9 +442,17 @@ function hostBuildDir(sys, reactNative, build) {
   });
   if (prebuilt.dir) return { dir: prebuilt.dir, prebuilt: true };
   if (os === 'linux' && !buildsLinuxHere(sys, arch)) {
+    // Prebuilt hosts exist only for the React Native versions this release builds them for.
+    const version = versionIn(sys, reactNative);
+    const move =
+      version && !HOST_REACT_NATIVE.includes(version)
+        ? ` Or move the app to React Native ${HOST_REACT_NATIVE.join(' or ')}, which has ` +
+          'prebuilt hosts (npx expo install --fix).'
+        : '';
     throw new UsageError(
       `The Linux desktop host builds on Linux only for now, on the architecture it is for, and no ` +
-        `prebuilt Linux ${arch} host fits this app (${prebuilt.reason}). Run this on Linux on ${arch}.`,
+        `prebuilt Linux ${arch} host fits this app (${prebuilt.reason}). Run this on Linux on ${arch}.` +
+        move,
     );
   }
   // The reason says how long a build from source takes, so the first build's note is not repeated.

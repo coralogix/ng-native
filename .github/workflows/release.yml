@@ -304,11 +304,10 @@ jobs:
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           # The release commit goes out only under its tag, never onto `main`, so `main` still has
           # the version plans earlier releases consumed: every plan the last release was made from
-          # is dropped here. And the last release's prebuilt.json, which the hosts below go into.
+          # is dropped here.
           set -o pipefail
           git ls-tree --name-only "$PREVIOUS^" .nx/version-plans/ |
             xargs -r git rm -q --ignore-unmatch --
-          git show "$PREVIOUS:packages/desktop/prebuilt.json" > packages/desktop/prebuilt.json
           # Lockstep: every package and the template move to the same version, in one commit and
           # one tag. `--preid` only matters for a bump; an exact version already carries it.
           npx nx release version "$VERSION" --preid alpha
@@ -326,16 +325,13 @@ jobs:
           # Each prebuilt desktop host's entry, with its SHA-256, into the manifest
           # @ng-native/desktop ships, so the package names the archives the GitHub release below
           # serves: both flavours for macOS and for Linux on x64 and arm64, for each React Native
-          # version (RELEASE_HOSTS). An entry
+          # version (RELEASE_HOSTS), and no other: a release ships only the hosts it builds. An entry
           # missing or for another host fails the step, so no release ships without one.
           node --input-type=module -e "
             import { readFileSync, writeFileSync } from 'node:fs';
-            import { readManifest, withReleaseHosts } from './packages/desktop/bin/prebuilt.mjs';
-            const file = 'packages/desktop/prebuilt.json';
-            const manifest = withReleaseHosts(readManifest(readFileSync(file, 'utf8')), (name) =>
-              readFileSync('.prebuilt/' + name, 'utf8'),
-            );
-            writeFileSync(file, JSON.stringify(manifest, null, 2) + '\\n');
+            import { withReleaseHosts } from './packages/desktop/bin/prebuilt.mjs';
+            const manifest = withReleaseHosts((name) => readFileSync('.prebuilt/' + name, 'utf8'));
+            writeFileSync('packages/desktop/prebuilt.json', JSON.stringify(manifest, null, 2) + '\\n');
           "
           git add packages/desktop/prebuilt.json
           # The version plans left in .nx/version-plans become this release's notes, in a CHANGELOG.md

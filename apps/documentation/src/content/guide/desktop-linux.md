@@ -130,7 +130,8 @@ Everything an app's tests do on Linux works from a Mac, at three depths.
   [In-app tests](/packages/testing/in-app-tests#what-a-run-does-on-linux).
 
 - **A package.** `npm run package -- --os linux` makes the app folder and the `deb` on a Mac with
-  no tools. The `rpm` and the Flatpak run in containers, through Docker or Podman.
+  no tools, for an app on React Native 0.88.2, which has prebuilt Linux hosts. The `rpm` and the
+  Flatpak run in containers, through Docker or Podman.
 
 What the container cannot show is on a real desktop: Orca, Wayland, input methods, fractional
 scaling and the KDE conventions.
@@ -221,9 +222,10 @@ new package.
 
 ## Prebuilt hosts
 
-`run` and `package` use a prebuilt host for x64 or arm64 when the app links no native desktop code
-of its own, so a Mac packages such an app for Linux with no Linux machine. An app with native
-desktop code builds its host on Linux of each architecture it packages for. See [Prebuilt
+`run` and `package` use a prebuilt host for x64 or arm64 when the app is on React Native 0.88.2 and
+links no native desktop code of its own, so a Mac packages such an app for Linux with no Linux
+machine. An app on another React Native version (`npx expo install --fix` moves it), or with native
+desktop code, builds its host on Linux of each architecture it packages for. See [Prebuilt
 hosts](/packages/desktop/packaging#prebuilt-hosts).
 
 ## What differs on Linux
