@@ -28,6 +28,7 @@ import {
   Dialogs,
   Direction,
   Dock,
+  GlobalShortcuts,
   HardwareBack,
   Keyboard,
   LayoutAnimation,
@@ -170,6 +171,7 @@ const RAW: Readonly<Record<string, Raw>> = {
   LayoutAnimation: device(LayoutAnimation, 'layout-animation'),
   AppWindows: desktop(AppWindows, 'app-windows'),
   Dock: desktop(Dock, 'dock'),
+  GlobalShortcuts: desktop(GlobalShortcuts, 'global-shortcuts'),
   Processes: desktop(Processes, 'processes'),
   Shell: desktop(Shell, 'shell'),
   Tray: desktop(Tray, 'tray'),
@@ -347,6 +349,7 @@ const EVERY_DESKTOP_MODULE: readonly string[] = [
   'NgNativeUndo',
   'NgNativeTray',
   'NgNativeDock',
+  'NgNativeGlobalShortcuts',
 ];
 
 /**

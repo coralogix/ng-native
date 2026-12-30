@@ -79,6 +79,7 @@ add_library(ngn_appkit OBJECT
     svg-icon.mm
     cg-canvas.mm
     tray-and-dock.mm
+    global-shortcuts.mm
     store-review.mm
     system.mm
     system-access.mm
@@ -95,7 +96,7 @@ add_library(ngn_appkit OBJECT
 target_link_libraries(ngn_appkit PUBLIC ngn_core_runtime ngn_libraries)
 target_compile_options(ngn_appkit PUBLIC -fobjc-arc -Wall -Wno-unused-parameter)
 set(NGN_APPKIT_FRAMEWORKS
-    "-framework AppKit" "-framework Foundation" "-framework CoreText" "-framework ImageIO" "-framework QuartzCore" "-framework Security" "-framework IOKit" "-framework UniformTypeIdentifiers" "-framework UserNotifications" "-framework LocalAuthentication" "-framework CoreLocation" "-framework CoreServices" "-framework SystemConfiguration" "-framework Network" "-framework AuthenticationServices" "-framework Vision" "-framework EventKit" "-framework StoreKit" "-framework AVFoundation" "-framework CoreMedia" "-framework Photos" "-framework PhotosUI" "-framework AppTrackingTransparency" "-framework AdSupport" "-framework MapKit" "-framework WebKit" "-framework PDFKit" "-framework CoreImage" "-framework AVKit")
+    "-framework AppKit" "-framework Foundation" "-framework CoreText" "-framework ImageIO" "-framework QuartzCore" "-framework Security" "-framework IOKit" "-framework UniformTypeIdentifiers" "-framework UserNotifications" "-framework LocalAuthentication" "-framework CoreLocation" "-framework CoreServices" "-framework SystemConfiguration" "-framework Network" "-framework AuthenticationServices" "-framework Vision" "-framework EventKit" "-framework StoreKit" "-framework AVFoundation" "-framework CoreMedia" "-framework Photos" "-framework PhotosUI" "-framework AppTrackingTransparency" "-framework AdSupport" "-framework MapKit" "-framework WebKit" "-framework PDFKit" "-framework CoreImage" "-framework AVKit" "-framework Carbon")
 
 add_executable(ngn-macos
     main.mm)

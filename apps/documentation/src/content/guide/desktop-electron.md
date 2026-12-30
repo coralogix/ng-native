@@ -29,7 +29,7 @@ Linux works the same way, and the rows below say where it differs. Windows is pl
 | `Menu.setApplicationMenu()`                    | `<menu-bar>` with `<menu-group>` and `<menu-item>`                                                                              |
 | `Menu.popup()` for a context menu              | `[contextMenu]` with a template of `<menu-item>`s                                                                               |
 | An accelerator on a menu item                  | `shortcut="mod+s"` on `<menu-item>`, or `[shortcut]` on any element                                                             |
-| `globalShortcut`                               | None: a shortcut works while the app is in front                                                                                |
+| `globalShortcut`                               | `GlobalShortcuts.register()` on macOS; none on Linux                                                                            |
 | `new Tray()`                                   | `<tray-icon>`; on Linux a StatusNotifierItem, where a watcher runs                                                              |
 | `app.dock.setMenu()`, `app.dock.bounce()`      | `Dock.setMenu()`, `Dock.bounce()`; Linux has no Dock                                                                            |
 | `dialog.showOpenDialog()`                      | `DocumentPicker.pick()` or `DocumentPicker.pickDirectory()`                                                                     |

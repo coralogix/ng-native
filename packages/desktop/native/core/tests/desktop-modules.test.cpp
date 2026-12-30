@@ -51,6 +51,7 @@ TEST_CASE("addDesktopModules registers or names as absent each desktop module, u
       "NgNativeDevice",
       "NgNativeDocumentPicker",
       "NgNativeDock",
+      "NgNativeGlobalShortcuts",
       "NgNativeFileSystem",
       "NgNativeFont",
       "NgNativeHaptics",

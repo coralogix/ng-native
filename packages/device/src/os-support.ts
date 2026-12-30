@@ -152,6 +152,12 @@ export const OS_SUPPORT: readonly OsSupportRow[] = [
   row('`Dock`', ['Dock'], ['yes', 'absent', 'absent', 'absent', 'absent', 'absent'], {
     Dock: 'NgNativeDock',
   }),
+  row(
+    '`GlobalShortcuts`',
+    ['GlobalShortcuts'],
+    ['yes', 'absent', 'absent', 'absent', 'absent', 'absent'],
+    { GlobalShortcuts: 'NgNativeGlobalShortcuts' },
+  ),
   withFallback(
     row(
       '`<split-view>`, `<sidebar>`',
